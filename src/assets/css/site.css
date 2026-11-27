@@ -227,3 +227,7 @@ details.yontem li { margin-bottom: .35rem; }
   .hesap-izgara { grid-template-columns: minmax(0, 1fr); }
   body { background: #fff; }
 }
+
+/* Hakkımda: İngilizce bölüm */
+.dil-blok { margin-top: 2.6rem; padding-top: 1.4rem; border-top: 1px solid var(--cizgi); }
+.dil-blok h2 { margin-top: 0; }
