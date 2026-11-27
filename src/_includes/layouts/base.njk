@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if title %}{{ title }} | {% endif %}{{ site.ad }}</title>
+  <meta name="description" content="{{ description or site.aciklama }}">
+  <link rel="canonical" href="{{ site.url }}{{ page.url }}">
+  <meta property="og:type" content="{% if layout == 'layouts/post.njk' %}article{% else %}website{% endif %}">
+  <meta property="og:title" content="{{ title or site.ad }}">
+  <meta property="og:description" content="{{ description or site.aciklama }}">
+  <meta property="og:url" content="{{ site.url }}{{ page.url }}">
+  <meta property="og:locale" content="tr_TR">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/site.css">
+</head>
+<body class="{{ bodyClass or '' }}">
+  <a class="atla" href="#icerik">İçeriğe geç</a>
+  <header class="ust">
+    <div class="kap ust-ic">
+      <a class="isim" href="/">{{ site.ad }}</a>
+      <nav aria-label="Ana menü">
+        <ul>
+          {%- set menu = [["/hesaplamalar/", "Hesaplamalar"], ["/yazilar/", "Yazılar"], ["/hakkimda/", "Hakkımda"]] %}
+          {%- for m in menu %}
+          <li><a href="{{ m[0] }}"{% if page.url.startsWith(m[0]) %} aria-current="page"{% endif %}>{{ m[1] }}</a></li>
+          {%- endfor %}
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="icerik">
+    {{ content | safe }}
+  </main>
+  <footer class="alt">
+    <div class="kap alt-ic">
+      <p>{{ site.ad }}, {{ site.unvan | lower }}</p>
+      <p class="sessiz">Hesap araçları ön boyutlandırma içindir. Uygulama için yetkin bir mühendisin projesi gerekir.</p>
+    </div>
+  </footer>
+  {% if scripts %}{% for s in scripts %}<script src="{{ s }}"></script>
+  {% endfor %}{% endif %}
+</body>
+</html>

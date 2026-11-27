@@ -1,0 +1,14 @@
+{
+  "name": "mehmethilmitutumlu-site",
+  "version": "1.0.0",
+  "description": "mehmethilmitutumlu.com kişisel sitesi",
+  "scripts": {
+    "build": "eleventy",
+    "serve": "eleventy --serve"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^3.1.8"
+  },
+  "private": true,
+  "type": "module"
+}

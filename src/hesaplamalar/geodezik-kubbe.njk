@@ -1,0 +1,113 @@
+---
+layout: layouts/base.njk
+permalink: /hesaplamalar/geodezik-kubbe/
+title: Geodezik kubbe hesabı
+description: Geodezik kubbe hesaplayıcı. 2V–6V frekans, 3/8, 1/2, 5/8 kesitler için çubuk kesim listesi, düğüm sayıları, kaplama alanı ve 3B görünüm.
+scripts:
+  - /assets/js/kubbe-geo.js
+  - /assets/js/kubbe-cizim.js
+  - /assets/js/kubbe.js
+---
+<section class="kap hesap">
+  <header class="hesap-bas">
+    <h1>Geodezik kubbe</h1>
+    <p class="giris">Ölçüyü ve frekansı seçin; çubuk tipleri, kesim boyları ve adetler anında hesaplanır. Görünümü sürükleyerek döndürebilirsiniz.</p>
+  </header>
+
+  <div class="hesap-izgara">
+    <form class="girdi" id="kubbe-form" autocomplete="off" onsubmit="return false">
+      <fieldset>
+        <legend>Ölçü</legend>
+        <div class="alan">
+          <label for="olcu-tur">Verilen ölçü</label>
+          <select id="olcu-tur">
+            <option value="taban">Taban çapı</option>
+            <option value="kure">Küre çapı</option>
+          </select>
+        </div>
+        <div class="alan">
+          <label for="olcu">Çap <span class="birim">(m)</span></label>
+          <input id="olcu" type="number" min="0.5" max="100" step="0.1" value="6" inputmode="decimal">
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Geometri</legend>
+        <div class="alan">
+          <label for="frekans">Frekans</label>
+          <select id="frekans">
+            <option value="2">2V</option>
+            <option value="3" selected>3V</option>
+            <option value="4">4V</option>
+            <option value="5">5V</option>
+            <option value="6">6V</option>
+          </select>
+        </div>
+        <div class="alan">
+          <label for="kesit">Kesit</label>
+          <select id="kesit"></select>
+        </div>
+        <label class="secim" id="duzle-kap"><input type="checkbox" id="duzle" checked> <span>Tabanı düzle (taban düğümlerini aynı kota indir)</span></label>
+        <p class="ipucu">Frekans arttıkça çubuklar kısalır, kubbe küreye yaklaşır ama çubuk tipi ve düğüm sayısı artar.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Uygulama</legend>
+        <div class="alan">
+          <label for="baglanti">Bağlantı</label>
+          <select id="baglanti">
+            <option value="hub">Düğüm elemanı (hub)</option>
+            <option value="ezme">Ezilip delinen boru</option>
+          </select>
+        </div>
+        <div class="alan">
+          <label for="pay" id="pay-etiket">Uçtan düşülecek pay <span class="birim">(mm)</span></label>
+          <input id="pay" type="number" min="0" max="500" step="1" value="0" inputmode="numeric">
+        </div>
+        <p class="ipucu" id="pay-ipucu">Kiriş boyu düğüm merkezleri arasıdır. Çubuk ucu düğüm merkezine kadar uzanmıyorsa, her uçtan aradaki mesafeyi girin.</p>
+        <div class="alan">
+          <label for="birim-agirlik">Çubuk birim ağırlığı <span class="birim">(kg/m)</span></label>
+          <input id="birim-agirlik" type="number" min="0" step="0.01" value="0.68" inputmode="decimal">
+        </div>
+        <p class="ipucu">Örnek: Ø20×1,5 mm çelik boru ≈ 0,68 kg/m; 5×10 cm çam kereste ≈ 2,5 kg/m.</p>
+        <div class="alan">
+          <label for="fire">Kaplama fire payı <span class="birim">(%)</span></label>
+          <input id="fire" type="number" min="0" max="100" step="1" value="10" inputmode="numeric">
+        </div>
+      </fieldset>
+    </form>
+
+    <div class="sonuc" aria-live="polite">
+      <div class="gorunum">
+        <canvas id="kubbe-3b" width="800" height="500" role="img" aria-label="Kubbenin döndürülebilir tel kafes görünümü, çubuklar tiplerine göre renkli"></canvas>
+        <p>Döndürmek için sürükleyin</p>
+      </div>
+
+      <dl class="ozet-izgara" id="ozet"></dl>
+      <div id="notlar"></div>
+
+      <h2>Çubuk kesim listesi</h2>
+      <div class="tablo-kap"><table class="cizelge" id="cubuk-tablo"></table></div>
+
+      <h2>Düğümler</h2>
+      <div class="tablo-kap"><table class="cizelge" id="dugum-tablo"></table></div>
+
+      <h2>Üçgen paneller</h2>
+      <div class="tablo-kap"><table class="cizelge" id="ucgen-tablo"></table></div>
+
+      <details class="yontem">
+        <summary>Hesap yöntemi ve kabuller</summary>
+        <div>
+          <ul>
+            <li>Kubbe, ikosahedronun her yüzünün düz olarak <em>n</em> (frekans) eşit parçaya bölünüp noktaların küre yüzeyine izdüşürülmesiyle (Class I, yöntem 1) üretilir. İkosahedronun bir köşesi tepededir.</li>
+            <li><strong>Kiriş katsayısı</strong>, çubuk boyunun küre yarıçapına oranıdır. Kiriş boyu = katsayı × R; düğüm merkezleri arasındaki uzaklıktır.</li>
+            <li><strong>Uç açısı</strong>, çubuk ekseni ile düğümdeki teğet düzlem arasındaki açıdır: <code>asin(katsayı / 2)</code>. Boru ezme yönteminde uçların bükülme açısıdır.</li>
+            <li>Tek frekanslarda (3V, 5V) kesit düzlemi tam bir düğüm sırasına denk gelmez; taban düğümleri arasında küçük kot farkı olur. “Tabanı düzle” seçiliyse taban düğümleri en alttaki kota, aynı meridyen üzerinde küre yüzeyinde kaydırılır. Bu, birkaç ek çubuk tipi doğurur.</li>
+            <li>Kaplama alanı, düz üçgen panellerin alanları toplamıdır. Hacim, küresel başlık formülüyle yaklaşık hesaplanır.</li>
+            <li>Taban alanı, taban düğümlerinden geçen düzgün çokgenin alanıdır.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>

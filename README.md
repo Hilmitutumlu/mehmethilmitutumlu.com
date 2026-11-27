@@ -1,0 +1,52 @@
+# mehmethilmitutumlu.com
+
+Kişisel site: hesap araçları (geodezik kubbe, ferrocement), hakkımda ve yazılar.
+Site [Eleventy](https://www.11ty.dev/) ile derlenir; `main` dalına yapılan her değişiklikten sonra GitHub Actions siteyi otomatik olarak yayınlar (1–2 dakika).
+
+## Yeni yazı eklemek (GitHub üzerinden)
+
+1. Depoda `src/yazilar/` klasörünü açın.
+2. **Add file → Create new file** seçin.
+3. Dosya adını tarih ve kısa başlıkla verin: `2026-12-05-zaman-uzerine.md`
+   (Tarih yazının tarihi olur; adres `/yazilar/zaman-uzerine/` olur.)
+4. İçeriği şu şekilde yazın:
+
+   ```markdown
+   ---
+   title: Zaman üzerine
+   kategori: Felsefe
+   ---
+
+   Yazının ilk paragrafı.
+
+   İkinci paragraf. Paragraflar arasında bir boş satır bırakın.
+
+   > Alıntılar için satırın başına > koyun.
+
+   ## Ara başlık
+   ```
+
+5. **Commit changes** ile kaydedin. Birkaç dakika içinde sitede görünür.
+
+Kategori örnekleri: `Felsefe`, `Din`, `Mühendislik`, `Genel`.
+Bir yazıyı yayımlamadan saklamak için başlığın altına `taslak: true` satırını ekleyin.
+
+## Yazıyı düzeltmek ya da silmek
+
+`src/yazilar/` içindeki dosyayı açıp kalem simgesiyle düzenleyin ya da çöp kutusu simgesiyle silin.
+
+## Klasörler
+
+- `src/index.njk`: ana sayfa
+- `src/hakkimda.md`: hakkımda sayfası
+- `src/yazilar/`: yazılar
+- `src/hesaplamalar/`: hesap sayfaları
+- `src/assets/js/`: hesap kodları (`kubbe-geo.js`, `kubbe.js`, `ferrocement.js`)
+- `src/assets/css/site.css`: görünüm
+
+## Bilgisayarda çalıştırmak
+
+```bash
+npm install
+npm run serve   # http://localhost:8080
+```

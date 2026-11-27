@@ -1,0 +1,13 @@
+---
+layout: layouts/base.njk
+---
+<article class="kap yazi">
+  <header class="yazi-bas">
+    <p class="yazi-meta"><time datetime="{{ page.date | isoTarih }}">{{ page.date | trTarih }}</time>{% if kategori %}<span class="kategori">{{ kategori }}</span>{% endif %}</p>
+    <h1>{{ title }}</h1>
+  </header>
+  <div class="metin">
+    {{ content | safe }}
+  </div>
+  <p class="geri"><a href="/yazilar/">Tüm yazılar</a></p>
+</article>

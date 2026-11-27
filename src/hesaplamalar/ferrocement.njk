@@ -1,0 +1,112 @@
+---
+layout: layouts/base.njk
+permalink: /hesaplamalar/ferrocement/
+title: Ferrocement hesabı
+description: Ferrocement kubbe kabuk, silindirik su deposu ve panel için malzeme metrajı, donatı hacim oranı ve özgül yüzey kontrolü, membran gerilmeleri, burkulma ve çember çekmesi.
+scripts:
+  - /assets/js/ferrocement.js
+---
+<section class="kap hesap">
+  <header class="hesap-bas">
+    <h1>Ferrocement yapılar</h1>
+    <p class="giris">Eleman tipini seçip ölçüleri girin. Malzeme metrajı, donatı parametreleri ve temel gerilme kontrolleri birlikte hesaplanır.</p>
+  </header>
+
+  <div class="hesap-izgara">
+    <form class="girdi" id="fc-form" autocomplete="off" onsubmit="return false">
+      <div class="sekme" role="radiogroup" aria-label="Eleman tipi">
+        <input type="radio" name="tur" id="tur-kubbe" value="kubbe" checked><label for="tur-kubbe">Kubbe</label>
+        <input type="radio" name="tur" id="tur-depo" value="depo"><label for="tur-depo">Su deposu</label>
+        <input type="radio" name="tur" id="tur-panel" value="panel"><label for="tur-panel">Panel</label>
+      </div>
+
+      <fieldset>
+        <legend>Geometri</legend>
+        <div data-tur="kubbe">
+          <div class="alan"><label for="k-D">Taban çapı <span class="birim">(m)</span></label><input id="k-D" type="number" min="0.5" step="0.1" value="4"></div>
+          <div class="alan"><label for="k-f">Kubbe yüksekliği <span class="birim">(m)</span></label><input id="k-f" type="number" min="0.1" step="0.05" value="1.6"></div>
+          <div class="alan"><label for="k-bosluk">Kapı, pencere boşluğu <span class="birim">(m²)</span></label><input id="k-bosluk" type="number" min="0" step="0.1" value="2"></div>
+        </div>
+        <div data-tur="depo" hidden>
+          <div class="alan"><label for="d-D">İç çap <span class="birim">(m)</span></label><input id="d-D" type="number" min="0.5" step="0.1" value="2.5"></div>
+          <div class="alan"><label for="d-H">Duvar (su) yüksekliği <span class="birim">(m)</span></label><input id="d-H" type="number" min="0.3" step="0.1" value="2"></div>
+          <div class="alan"><label for="d-tt">Taban kalınlığı <span class="birim">(mm)</span></label><input id="d-tt" type="number" min="20" step="5" value="75"></div>
+          <div class="alan"><label for="d-kapak">Kapak</label>
+            <select id="d-kapak"><option value="kubbe">Kubbe</option><option value="duz">Düz plak</option><option value="yok">Yok</option></select></div>
+          <div class="alan" id="d-kf-kap"><label for="d-kf">Kapak kubbe yüksekliği <span class="birim">(m)</span></label><input id="d-kf" type="number" min="0.05" step="0.05" value="0.4"></div>
+        </div>
+        <div data-tur="panel" hidden>
+          <div class="alan"><label for="p-L">Uzunluk <span class="birim">(m)</span></label><input id="p-L" type="number" min="0.1" step="0.1" value="2"></div>
+          <div class="alan"><label for="p-B">Yükseklik <span class="birim">(m)</span></label><input id="p-B" type="number" min="0.1" step="0.1" value="1"></div>
+          <div class="alan"><label for="p-n">Adet</label><input id="p-n" type="number" min="1" step="1" value="10"></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Kesit ve donatı</legend>
+        <div class="alan"><label for="t">Kalınlık <span class="birim">(mm)</span></label><input id="t" type="number" min="6" step="1"></div>
+        <div class="alan"><label for="N">Hasır kat sayısı</label><input id="N" type="number" min="1" step="1"></div>
+        <div class="alan"><label for="db">Hasır tel çapı <span class="birim">(mm)</span></label><input id="db" type="number" min="0.3" step="0.1"></div>
+        <div class="alan"><label for="s">Hasır göz aralığı <span class="birim">(mm)</span></label><input id="s" type="number" min="3" step="0.5"></div>
+        <div class="alan"><label for="dr">İskelet donatı çapı <span class="birim">(mm)</span></label><input id="dr" type="number" min="0" step="1"></div>
+        <div class="alan"><label for="sr">İskelet donatı aralığı <span class="birim">(mm)</span></label><input id="sr" type="number" min="20" step="10"></div>
+        <p class="ipucu">Kare gözlü hasır ve her iki yönde aynı aralıkla iskelet donatısı kabul edilir. İskelet donatısı yoksa çapı 0 girin.</p>
+        <div class="alan"><label for="c">Paspayı <span class="birim">(mm)</span></label><input id="c" type="number" min="0" step="0.5" value="3"></div>
+        <div class="alan"><label for="bindirme">Hasır bindirme payı <span class="birim">(%)</span></label><input id="bindirme" type="number" min="0" step="1" value="10"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Malzeme</legend>
+        <div class="alan"><label for="kum">Kum / çimento <span class="birim">(ağırlıkça)</span></label><input id="kum" type="number" min="0.5" step="0.1" value="2"></div>
+        <div class="alan"><label for="wc">Su / çimento</label><input id="wc" type="number" min="0.25" max="0.8" step="0.01" value="0.45"></div>
+        <div class="alan"><label for="fc">Harç basınç dayanımı f′c <span class="birim">(MPa)</span></label><input id="fc" type="number" min="10" step="1" value="35"></div>
+        <div class="alan"><label for="fy">Hasır akma dayanımı <span class="birim">(MPa)</span></label><input id="fy" type="number" min="100" step="10" value="400"></div>
+        <div class="alan"><label for="fyr">İskelet donatı akma dayanımı <span class="birim">(MPa)</span></label><input id="fyr" type="number" min="200" step="10" value="420"></div>
+        <div class="alan"><label for="gamma">Birim hacim ağırlık <span class="birim">(kN/m³)</span></label><input id="gamma" type="number" min="15" step="0.5" value="24"></div>
+        <div class="alan"><label for="fire">Harç fire payı <span class="birim">(%)</span></label><input id="fire" type="number" min="0" step="1" value="10"></div>
+      </fieldset>
+
+      <fieldset data-tur="kubbe">
+        <legend>Yükler</legend>
+        <div class="alan"><label for="g-ek">Ek ölü yük (yalıtım, kaplama) <span class="birim">(kN/m²)</span></label><input id="g-ek" type="number" min="0" step="0.05" value="0.5"></div>
+        <div class="alan"><label for="q-kar">Kar / hareketli yük, yatay izdüşümde <span class="birim">(kN/m²)</span></label><input id="q-kar" type="number" min="0" step="0.05" value="0.75"></div>
+        <div class="alan"><label for="kb">Burkulma kusur katsayısı</label><input id="kb" type="number" min="0.05" max="1" step="0.05" value="0.2"></div>
+      </fieldset>
+
+      <details>
+        <summary class="ipucu">Emniyet sınırları</summary>
+        <div class="alan"><label for="a-bas">Harç basınç sınırı <span class="birim">(× f′c)</span></label><input id="a-bas" type="number" min="0.1" max="1" step="0.05" value="0.45"></div>
+        <div class="alan"><label for="a-cek">Donatı çekme sınırı <span class="birim">(× fy)</span></label><input id="a-cek" type="number" min="0.1" max="1" step="0.05" value="0.6"></div>
+        <div class="alan"><label for="a-su">Su tutan yapıda donatı gerilme sınırı <span class="birim">(MPa)</span></label><input id="a-su" type="number" min="50" step="10" value="200"></div>
+        <div class="alan"><label for="a-burk">Hedef burkulma güvenliği</label><input id="a-burk" type="number" min="1" step="0.5" value="3"></div>
+      </details>
+    </form>
+
+    <div class="sonuc" aria-live="polite">
+      <h2>Malzeme metrajı</h2>
+      <dl class="ozet-izgara" id="metraj"></dl>
+      <div class="tablo-kap"><table class="cizelge" id="parca-tablo"></table></div>
+
+      <h2>Donatı parametreleri</h2>
+      <div class="tablo-kap"><table class="cizelge" id="donati-tablo"></table></div>
+
+      <h2 id="yapisal-baslik">Yapısal kontrol</h2>
+      <div id="yapisal"></div>
+
+      <details class="yontem">
+        <summary>Hesap yöntemi ve kabuller</summary>
+        <div>
+          <ul>
+            <li><strong>Donatı hacim oranı</strong>, kare gözlü hasır için <code>V<sub>f</sub> = N·π·d<sub>b</sub>² / (2·s·t)</code> (iki yön toplamı); iskelet donatısı da aynı biçimde eklenir. <strong>Özgül yüzey</strong> <code>S<sub>r</sub> = 4·V<sub>f</sub> / d</code>.</li>
+            <li>Sınırlar ACI 549.1R esas alınarak varsayılmıştır: genel elemanlarda S<sub>r</sub> ≥ 0,08 mm⁻¹; su tutan yapılarda V<sub>f</sub> ≥ %3,5 ve S<sub>r</sub> ≥ 0,16 mm⁻¹, donatı gerilmesi ≤ 200 MPa; hasır göz aralığı kesit kalınlığını aşmamalı. Emniyet sınırları formdan değiştirilebilir.</li>
+            <li><strong>Harç</strong> mutlak hacim yöntemiyle: çimento özgül ağırlığı 3,15, kum 2,65, %2 hava. Kumun hacmi 1600 kg/m³ gevşek birim ağırlıkla yaklaşık verilir. Çimento torbası 50 kg.</li>
+            <li><strong>Kubbe kabuk</strong>: küresel başlık, membran teorisi. Öz ağırlık için <code>N<sub>φ</sub> = −gR/(1+cosφ)</code>, <code>N<sub>θ</sub> = gR[1/(1+cosφ) − cosφ]</code>; yatay izdüşümde düzgün yük için <code>N<sub>φ</sub> = −pR/2</code>, <code>N<sub>θ</sub> = −(pR/2)·cos2φ</code>. Kenarda mesnet halkası, meridyen kuvvetinin yatay bileşenini çember çekmesi olarak taşır.</li>
+            <li><strong>Burkulma</strong>: klasik kritik basınç <code>q<sub>kl</sub> = 2E(t/R)² / √(3(1−ν²))</code>, ν = 0,2, <code>E = 4700√f′c</code>. Kusurlar ve sünme için kusur katsayısıyla azaltılır.</li>
+            <li><strong>Su deposu</strong>: taban serbest kabulüyle en büyük çember çekmesi tabanda <code>T = γ<sub>w</sub>·H·r</code>. Taban duvara ankastre ise çember çekmesi daha küçük olur ve daha yukarıda oluşur; ancak tabanda düşey eğilme doğar. Bu hesap çember çekmesi için güvenli taraftadır.</li>
+            <li>Bu araç ön boyutlandırma içindir. Eğilme, mesnet bölgeleri, boşluk kenarları ve deprem etkileri ayrıca değerlendirilmelidir.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>

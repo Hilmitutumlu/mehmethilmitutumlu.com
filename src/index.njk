@@ -1,0 +1,58 @@
+---
+layout: layouts/base.njk
+bodyClass: ana
+scripts:
+  - /assets/js/kubbe-geo.js
+  - /assets/js/kubbe-cizim.js
+  - /assets/js/hero.js
+---
+<section class="kap hero">
+  <div class="hero-metin">
+    <h1>{{ site.ad }}</h1>
+    <p class="unvan">{{ site.unvan }}</p>
+    <p class="giris">Zemin mekaniği, zemin stabilizasyonu ve altyapı kazıları üzerine çalışıyorum. Burada bağ ve bahçe yapıları için hazırladığım hesap araçlarını ve felsefe ile din üzerine yazılarımı paylaşıyorum.</p>
+    <p class="eylemler">
+      <a class="dugme" href="/hesaplamalar/">Hesaplamaları aç</a>
+      <a class="bag" href="/yazilar/">Yazıları oku</a>
+    </p>
+  </div>
+  <figure class="hero-cizim" aria-hidden="true">
+    <canvas id="hero-kubbe" width="640" height="520"></canvas>
+  </figure>
+</section>
+
+<section class="kap bolum">
+  <h2>Hesaplamalar</h2>
+  <ul class="arac-liste">
+    <li>
+      <a href="/hesaplamalar/geodezik-kubbe/">
+        <span class="arac-ad">Geodezik kubbe</span>
+        <span class="arac-tanim">Çap ve frekansa göre çubuk kesim listesi, düğüm sayıları, kaplama alanı ve döndürülebilir 3B görünüm.</span>
+      </a>
+    </li>
+    <li>
+      <a href="/hesaplamalar/ferrocement/">
+        <span class="arac-ad">Ferrocement yapılar</span>
+        <span class="arac-tanim">Kubbe kabuk, su deposu ve panel için harç, çimento, kum, hasır metrajı; donatı oranı ve gerilme kontrolleri.</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+<section class="kap bolum">
+  <h2>Son yazılar</h2>
+  {% set son = collections.yazilar | ilk(5) %}
+  {% if son.length %}
+  <ul class="yazi-liste">
+    {% for y in son %}
+    <li>
+      <time datetime="{{ y.date | isoTarih }}">{{ y.date | trTarih }}</time>
+      <div><a href="{{ y.url }}">{{ y.data.title }}</a>{% if y.data.kategori %}<span class="kategori">{{ y.data.kategori }}</span>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if collections.yazilar.length > 5 %}<p><a class="bag" href="/yazilar/">Tüm yazılar</a></p>{% endif %}
+  {% else %}
+  <p class="sessiz">Henüz yazı yok.</p>
+  {% endif %}
+</section>

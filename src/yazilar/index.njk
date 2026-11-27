@@ -1,0 +1,26 @@
+---
+layout: layouts/base.njk
+permalink: /yazilar/
+title: Yazılar
+description: Mehmet Hilmi Tutumlu'nun felsefe, din ve mühendislik üzerine yazıları.
+---
+<section class="kap sayfa">
+  <h1>Yazılar</h1>
+  <p class="giris">Felsefe, din ve zaman zaman mühendislik üzerine.</p>
+  {% if collections.yazilar.length %}
+  <ul class="yazi-liste genis">
+    {% for y in collections.yazilar %}
+    <li>
+      <time datetime="{{ y.date | isoTarih }}">{{ y.date | trTarih }}</time>
+      <div>
+        <a href="{{ y.url }}">{{ y.data.title }}</a>
+        {% if y.data.kategori %}<span class="kategori">{{ y.data.kategori }}</span>{% endif %}
+        <p class="ozet">{{ y.data.ozet or (y.content | ozet) }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="sessiz">Henüz yazı yok.</p>
+  {% endif %}
+</section>
