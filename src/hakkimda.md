@@ -14,7 +14,7 @@ Mühendisliğin yanında 3D tasarım ve üretimle uğraşıyorum. Python ile par
 
 Bu sitede bağ ve bahçe yapıları için hazırladığım [hesaplayıcıları](/hesaplamalar/) bulacaksınız. Jeodezik kubbeler de bunların arasında. Zaman zaman felsefi ve dini konularda [yazılar](/yazilar/) da paylaşacağım.
 
-Sorularınız ya da önerileriniz için bana yazabilirsiniz.
+Sorularınız ya da önerileriniz için bana yazabilirsiniz: <a href="mailto:{{ site.eposta }}">{{ site.eposta }}</a>
 
 <div lang="en" class="dil-blok">
 
@@ -26,7 +26,7 @@ Alongside engineering, I do 3D design and make things. I build parametric models
 
 On this site you'll find my [calculators](/hesaplamalar/) for vineyard and garden structures, including geodesic domes. I'll also post from time to time about philosophical and religious topics.
 
-Feel free to reach out with questions or suggestions.
+Feel free to reach out with questions or suggestions: <a href="mailto:{{ site.eposta }}">{{ site.eposta }}</a>
 
 </div>
 

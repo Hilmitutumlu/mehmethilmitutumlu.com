@@ -1,6 +1,6 @@
 # mehmethilmitutumlu.com
 
-Kişisel site: hesap araçları (geodezik kubbe, ferrocement), hakkımda ve yazılar.
+Kişisel site: hesap araçları (jeodezik kubbe, ferrocement), hakkımda ve yazılar.
 Site [Eleventy](https://www.11ty.dev/) ile derlenir; `main` dalına yapılan her değişiklikten sonra GitHub Actions siteyi otomatik olarak yayınlar (1–2 dakika).
 
 ## Yeni yazı eklemek (GitHub üzerinden)
