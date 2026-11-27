@@ -4,6 +4,7 @@ permalink: /hesaplamalar/ferrocement/
 title: Ferrocement hesabı
 description: Ferrocement kubbe kabuk, silindirik su deposu ve panel için malzeme metrajı, donatı hacim oranı ve özgül yüzey kontrolü, membran gerilmeleri, burkulma ve çember çekmesi.
 scripts:
+  - /assets/js/cizim3b.js
   - /assets/js/ferrocement.js
 ---
 <section class="kap hesap">
@@ -83,6 +84,11 @@ scripts:
     </form>
 
     <div class="sonuc" aria-live="polite">
+      <div class="gorunum">
+        <canvas id="fc-3b" width="800" height="460" role="img" aria-label="Seçilen ferrocement elemanın döndürülebilir 3B görünümü"></canvas>
+        <p id="fc-3b-not">Döndürmek için sürükleyin</p>
+      </div>
+
       <h2>Malzeme metrajı</h2>
       <dl class="ozet-izgara" id="metraj"></dl>
       <div class="tablo-kap"><table class="cizelge" id="parca-tablo"></table></div>

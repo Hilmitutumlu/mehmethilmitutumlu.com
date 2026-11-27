@@ -41,6 +41,106 @@
     return { R: R, phi0: phi0, alan: 2 * Math.PI * R * f };
   }
 
+  // ---------- 3B model ----------
+  var HARC = "#C9C2B3", HALKA = "#857D70", TABAN = "#B3AC9D", SU = "#4F86B5";
+  function dortgen(a, b, c, d, renk, saydam) { return { p: [a, b, c, d], renk: renk, saydam: saydam }; }
+
+  // Küresel başlık yüzeyi: taban yarıçapı a, yükseklik f, taban kotu z0
+  function baslikYuzey(a, f, z0, renk, saydam, nTh, nPhi) {
+    var R = (a * a + f * f) / (2 * f), phi0 = Math.acos(Math.max(-1, Math.min(1, (R - f) / R)));
+    var zc = z0 + f - R, out = [];
+    function nk(ph, th) { return [R * Math.sin(ph) * Math.cos(th), R * Math.sin(ph) * Math.sin(th), zc + R * Math.cos(ph)]; }
+    for (var i = 0; i < nPhi; i++) {
+      var p1 = phi0 * i / nPhi, p2 = phi0 * (i + 1) / nPhi;
+      for (var j = 0; j < nTh; j++) {
+        var t1 = 2 * Math.PI * j / nTh, t2 = 2 * Math.PI * (j + 1) / nTh;
+        if (i === 0) out.push({ p: [nk(0, 0), nk(p2, t1), nk(p2, t2)], renk: renk, saydam: saydam });
+        else out.push(dortgen(nk(p1, t1), nk(p2, t1), nk(p2, t2), nk(p1, t2), renk, saydam));
+      }
+    }
+    return out;
+  }
+  function silindir(r, z1, z2, n, nz, renk, saydam) {
+    var out = [];
+    for (var k = 0; k < nz; k++) {
+      var za = z1 + (z2 - z1) * k / nz, zb = z1 + (z2 - z1) * (k + 1) / nz;
+      for (var j = 0; j < n; j++) {
+        var a1 = 2 * Math.PI * j / n, a2 = 2 * Math.PI * (j + 1) / n;
+        out.push(dortgen([r * Math.cos(a1), r * Math.sin(a1), za], [r * Math.cos(a2), r * Math.sin(a2), za],
+          [r * Math.cos(a2), r * Math.sin(a2), zb], [r * Math.cos(a1), r * Math.sin(a1), zb], renk, saydam));
+      }
+    }
+    return out;
+  }
+  function disk(r, z, n, renk, saydam) {
+    var out = [];
+    for (var j = 0; j < n; j++) {
+      var a1 = 2 * Math.PI * j / n, a2 = 2 * Math.PI * (j + 1) / n;
+      out.push({ p: [[0, 0, z], [r * Math.cos(a1), r * Math.sin(a1), z], [r * Math.cos(a2), r * Math.sin(a2), z]], renk: renk, saydam: saydam, cizgi: false });
+    }
+    return out;
+  }
+  // Izgaraya bölünmüş düz dikdörtgen (x-z düzleminde, y sabit)
+  function izgaraYuz(x1, x2, z1, z2, y, adim, renk) {
+    var nx = Math.max(1, Math.min(30, Math.round((x2 - x1) / adim))), nz = Math.max(1, Math.min(30, Math.round((z2 - z1) / adim)));
+    var out = [];
+    for (var i = 0; i < nx; i++) for (var k = 0; k < nz; k++) {
+      var xa = x1 + (x2 - x1) * i / nx, xb = x1 + (x2 - x1) * (i + 1) / nx, za = z1 + (z2 - z1) * k / nz, zb = z1 + (z2 - z1) * (k + 1) / nz;
+      out.push(dortgen([xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb], renk));
+    }
+    return out;
+  }
+
+  function modelKur() {
+    var m = { yuzeyler: [], zemin: null }, f = m.yuzeyler, not = "";
+    var t = Math.max(1, oku("t")) / 1000;
+    if (tur === "kubbe") {
+      var a = Math.max(0.1, oku("k-D") / 2), h = Math.max(0.05, oku("k-f"));
+      var hb = Math.min(0.2, Math.max(0.08, a * 0.05)); // mesnet halkası yüksekliği (görsel)
+      [].push.apply(f, baslikYuzey(a, h, 0, HARC, 1, 32, 10));
+      [].push.apply(f, silindir(a, -hb, 0, 32, 1, HALKA, 1));
+      m.zemin = { r: a * 1.35, z: -hb };
+      not = "Taban çapı " + sayi(2 * a, 2) + " m, yükseklik " + sayi(h, 2) + " m, kalınlık " + sayi(t * 1000, 0) + " mm. Koyu bant mesnet halkasıdır.";
+    } else if (tur === "depo") {
+      var r = Math.max(0.1, oku("d-D") / 2), H = Math.max(0.1, oku("d-H")), tf = Math.max(0.02, oku("d-tt") / 1000);
+      [].push.apply(f, silindir(r, 0, H, 36, 4, HARC, 0.42));
+      [].push.apply(f, silindir(r, -tf, 0, 36, 1, TABAN, 1));
+      [].push.apply(f, disk(r, 0, 36, TABAN, 1));
+      [].push.apply(f, silindir(r * 0.97, 0.005, H * 0.9, 36, 1, SU, 0.28).map(function (y) { y.cizgi = false; return y; }));
+      [].push.apply(f, disk(r * 0.97, H * 0.9, 36, SU, 0.5));
+      var kapak = $("d-kapak").value;
+      if (kapak === "duz") [].push.apply(f, disk(r, H, 36, HARC, 0.55));
+      if (kapak === "kubbe") [].push.apply(f, baslikYuzey(r, Math.max(0.02, oku("d-kf")), H, HARC, 0.55, 36, 5));
+      m.zemin = { r: r * 1.45, z: -tf };
+      not = "İç çap " + sayi(2 * r, 2) + " m, duvar yüksekliği " + sayi(H, 2) + " m, kapak: " + { kubbe: "kubbe", duz: "düz plak", yok: "yok" }[kapak] + ". Duvar, içindeki su görünsün diye yarı saydam çizildi.";
+    } else {
+      var L = Math.max(0.05, oku("p-L")), B = Math.max(0.05, oku("p-B")), n = Math.max(1, Math.round(oku("p-n")));
+      var y1 = -t / 2, y2 = t / 2, x1 = -L / 2, x2 = L / 2;
+      var adim = oku("dr") > 0 && oku("sr") > 0 ? oku("sr") / 1000 : 0.25;
+      [].push.apply(f, izgaraYuz(x1, x2, 0, B, y1, adim, HARC));
+      [].push.apply(f, izgaraYuz(x1, x2, 0, B, y2, adim, HARC));
+      f.push(dortgen([x1, y1, B], [x2, y1, B], [x2, y2, B], [x1, y2, B], HARC));
+      f.push(dortgen([x1, y1, 0], [x2, y1, 0], [x2, y2, 0], [x1, y2, 0], HARC));
+      f.push(dortgen([x1, y1, 0], [x1, y2, 0], [x1, y2, B], [x1, y1, B], HARC));
+      f.push(dortgen([x2, y1, 0], [x2, y2, 0], [x2, y2, B], [x2, y1, B], HARC));
+      m.zemin = { r: Math.max(L, B) * 0.75, z: 0 };
+      not = sayi(L, 2) + " × " + sayi(B, 2) + " m, kalınlık " + sayi(t * 1000, 0) + " mm, " + n + " adet." + (oku("dr") > 0 ? " Çizgiler iskelet donatısı aralığını gösterir." : "");
+    }
+    m.not = not;
+    return m;
+  }
+
+  var gorunum = { az: -0.6, el: 0.42 }, model = null, cv = $("fc-3b"), cc = null;
+  function ciz3b() {
+    if (!cv) return;
+    if (!cc) cc = Cizim3B.hazirla(cv, 0.58);
+    Cizim3B.ciz(cc, model, gorunum.az, gorunum.el);
+  }
+  if (cv && window.Cizim3B) {
+    Cizim3B.dondur(cv, gorunum, ciz3b);
+    window.addEventListener("resize", function () { cc = Cizim3B.hazirla(cv, 0.58); ciz3b(); });
+  }
+
   function hesapla() {
     var t = oku("t"), N = Math.max(0, Math.round(oku("N"))), db = oku("db"), s = oku("s");
     var dr = oku("dr"), sr = oku("sr"), cov = oku("c");
@@ -197,6 +297,12 @@
       html = '<div class="not"><p>Panelde eğilme açıklığa ve mesnet koşullarına bağlıdır. Bu araç panel için yalnız metraj ve donatı parametrelerini verir.</p></div>';
     }
     $("yapisal").innerHTML = html;
+
+    if (window.Cizim3B && cv) {
+      model = modelKur();
+      $("fc-3b-not").textContent = model.not + " Döndürmek için sürükleyin.";
+      ciz3b();
+    }
   }
 
   form.addEventListener("change", function (e) {
