@@ -5,6 +5,9 @@ export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ "src/robots.txt": "robots.txt" });
 
   // Yazılar: src/yazilar/*.md, yeniden eskiye
+  // Önbellek kırıcı: her derlemede değişen sürüm etiketi
+  eleventyConfig.addGlobalData("surum", () => Date.now().toString(36));
+
   eleventyConfig.addCollection("yazilar", (api) =>
     api.getFilteredByGlob("src/yazilar/*.md")
       .filter((p) => !p.data.taslak)

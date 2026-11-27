@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/site.css?v={{ surum }}">
 </head>
 <body class="{{ bodyClass or '' }}">
   <a class="atla" href="#icerik">İçeriğe geç</a>
@@ -41,7 +41,7 @@
       <p class="sessiz">Hesap araçları ön boyutlandırma içindir. Uygulama için yetkin bir mühendisin projesi gerekir.</p>
     </div>
   </footer>
-  {% if scripts %}{% for s in scripts %}<script src="{{ s }}"></script>
+  {% if scripts %}{% for s in scripts %}<script src="{{ s }}?v={{ surum }}"></script>
   {% endfor %}{% endif %}
 </body>
 </html>
