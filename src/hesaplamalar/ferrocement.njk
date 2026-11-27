@@ -2,7 +2,7 @@
 layout: layouts/base.njk
 permalink: /hesaplamalar/ferrocement/
 title: Ferrocement hesabı
-description: Ferrocement kubbe kabuk, silindirik su deposu ve panel için malzeme metrajı, donatı hacim oranı ve özgül yüzey kontrolü, membran gerilmeleri, burkulma ve çember çekmesi.
+description: Ferrocement kubbe kabuk, silindirik su deposu ve sera tipi bağ evi için malzeme metrajı, donatı hacim oranı ve özgül yüzey kontrolü, membran gerilmeleri, burkulma ve çember çekmesi.
 scripts:
   - /assets/js/cizim3b.js
   - /assets/js/ferrocement.js
@@ -18,7 +18,7 @@ scripts:
       <div class="sekme" role="radiogroup" aria-label="Eleman tipi">
         <input type="radio" name="tur" id="tur-kubbe" value="kubbe" checked><label for="tur-kubbe">Kubbe</label>
         <input type="radio" name="tur" id="tur-depo" value="depo"><label for="tur-depo">Su deposu</label>
-        <input type="radio" name="tur" id="tur-panel" value="panel"><label for="tur-panel">Panel</label>
+        <input type="radio" name="tur" id="tur-sera" value="sera"><label for="tur-sera">Sera / bağ evi</label>
       </div>
 
       <fieldset>
@@ -36,10 +36,15 @@ scripts:
             <select id="d-kapak"><option value="kubbe">Kubbe</option><option value="duz">Düz plak</option><option value="yok">Yok</option></select></div>
           <div class="alan" id="d-kf-kap"><label for="d-kf">Kapak kubbe yüksekliği <span class="birim">(m)</span></label><input id="d-kf" type="number" min="0.05" step="0.05" value="0.4"></div>
         </div>
-        <div data-tur="panel" hidden>
-          <div class="alan"><label for="p-L">Uzunluk <span class="birim">(m)</span></label><input id="p-L" type="number" min="0.1" step="0.1" value="2"></div>
-          <div class="alan"><label for="p-B">Yükseklik <span class="birim">(m)</span></label><input id="p-B" type="number" min="0.1" step="0.1" value="1"></div>
-          <div class="alan"><label for="p-n">Adet</label><input id="p-n" type="number" min="1" step="1" value="10"></div>
+        <div data-tur="sera" hidden>
+          <div class="alan"><label for="s-B">Açıklık (iç genişlik) <span class="birim">(m)</span></label><input id="s-B" type="number" min="1" step="0.1" value="5"></div>
+          <div class="alan"><label for="s-f">Kemer yüksekliği <span class="birim">(m)</span></label><input id="s-f" type="number" min="0.3" step="0.1" value="2.5"></div>
+          <div class="alan"><label for="s-L">Uzunluk <span class="birim">(m)</span></label><input id="s-L" type="number" min="1" step="0.5" value="8"></div>
+          <div class="alan"><label for="s-hw">Yan duvar yüksekliği <span class="birim">(m)</span></label><input id="s-hw" type="number" min="0" step="0.1" value="0.5"></div>
+          <div class="alan"><label for="s-alin">Alın duvarları</label>
+            <select id="s-alin"><option value="bir">Biri cam / polikarbonat</option><option value="iki">İkisi cam / polikarbonat</option><option value="yok">İkisi ferrocement</option></select></div>
+          <div class="alan"><label for="s-bosluk">Kapı, pencere boşluğu <span class="birim">(m²)</span></label><input id="s-bosluk" type="number" min="0" step="0.1" value="2"></div>
+          <p class="ipucu">Tünel sera biçiminde, parabolik kesitli tonoz. Kemer yüksekliği yan duvarın üstünden ölçülür.</p>
         </div>
       </fieldset>
 
@@ -67,11 +72,11 @@ scripts:
         <div class="alan"><label for="fire">Harç fire payı <span class="birim">(%)</span></label><input id="fire" type="number" min="0" step="1" value="10"></div>
       </fieldset>
 
-      <fieldset data-tur="kubbe">
+      <fieldset data-tur="kubbe sera">
         <legend>Yükler</legend>
         <div class="alan"><label for="g-ek">Ek ölü yük (yalıtım, kaplama) <span class="birim">(kN/m²)</span></label><input id="g-ek" type="number" min="0" step="0.05" value="0.5"></div>
         <div class="alan"><label for="q-kar">Kar / hareketli yük, yatay izdüşümde <span class="birim">(kN/m²)</span></label><input id="q-kar" type="number" min="0" step="0.05" value="0.75"></div>
-        <div class="alan"><label for="kb">Burkulma kusur katsayısı</label><input id="kb" type="number" min="0.05" max="1" step="0.05" value="0.2"></div>
+        <div class="alan" data-tur="kubbe"><label for="kb">Burkulma kusur katsayısı</label><input id="kb" type="number" min="0.05" max="1" step="0.05" value="0.2"></div>
       </fieldset>
 
       <details>
@@ -109,6 +114,7 @@ scripts:
             <li><strong>Kubbe kabuk</strong>: küresel başlık, membran teorisi. Öz ağırlık için <code>N<sub>φ</sub> = −gR/(1+cosφ)</code>, <code>N<sub>θ</sub> = gR[1/(1+cosφ) − cosφ]</code>; yatay izdüşümde düzgün yük için <code>N<sub>φ</sub> = −pR/2</code>, <code>N<sub>θ</sub> = −(pR/2)·cos2φ</code>. Kenarda mesnet halkası, meridyen kuvvetinin yatay bileşenini çember çekmesi olarak taşır.</li>
             <li><strong>Burkulma</strong>: klasik kritik basınç <code>q<sub>kl</sub> = 2E(t/R)² / √(3(1−ν²))</code>, ν = 0,2, <code>E = 4700√f′c</code>. Kusurlar ve sünme için kusur katsayısıyla azaltılır.</li>
             <li><strong>Su deposu</strong>: taban serbest kabulüyle en büyük çember çekmesi tabanda <code>T = γ<sub>w</sub>·H·r</code>. Taban duvara ankastre ise çember çekmesi daha küçük olur ve daha yukarıda oluşur; ancak tabanda düşey eğilme doğar. Bu hesap çember çekmesi için güvenli taraftadır.</li>
+            <li><strong>Sera / bağ evi</strong>: parabolik kesitli tonoz, 1 m genişliğinde iki mafsallı kemer şeridi olarak hesaplanır. Öz ağırlık yay uzunluğu oranıyla yatay izdüşüme çevrilir: <code>q = g·s/B + p</code>. Düzgün yükte <code>H = qB²/(8f)</code>, <code>V = qB/2</code>. Yarım açıklıkta kar için yaklaşık <code>M = pB²/64</code>. Düzlem içi burkulma <code>q<sub>kr</sub> = γ·EI/B³</code>, γ iki mafsallı parabolik kemer için Timoshenko ve Gere'nin tablosundan f/B oranına göre alınır.</li>
             <li>Bu araç ön boyutlandırma içindir. Eğilme, mesnet bölgeleri, boşluk kenarları ve deprem etkileri ayrıca değerlendirilmelidir.</li>
           </ul>
         </div>

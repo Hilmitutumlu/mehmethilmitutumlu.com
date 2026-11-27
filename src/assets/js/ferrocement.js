@@ -23,14 +23,14 @@
   var DEGER = {
     kubbe: { t: 25, N: 4, db: 0.8, s: 10, dr: 6, sr: 150 },
     depo:  { t: 35, N: 8, db: 1.0, s: 9,  dr: 6, sr: 150 },
-    panel: { t: 25, N: 4, db: 0.8, s: 10, dr: 0, sr: 150 }
+    sera:  { t: 25, N: 4, db: 0.8, s: 10, dr: 6, sr: 150 }
   };
   var tur = "kubbe";
   function kesitYukle(t) { KESIT.forEach(function (k) { $(k).value = DEGER[t][k]; }); }
   function kesitSakla(t) { KESIT.forEach(function (k) { DEGER[t][k] = $(k).value; }); }
 
   function turGoster() {
-    document.querySelectorAll("[data-tur]").forEach(function (el) { el.hidden = el.getAttribute("data-tur") !== tur; });
+    document.querySelectorAll("[data-tur]").forEach(function (el) { el.hidden = el.getAttribute("data-tur").split(" ").indexOf(tur) < 0; });
     $("d-kf-kap").hidden = $("d-kapak").value !== "kubbe";
   }
 
@@ -41,8 +41,37 @@
     return { R: R, phi0: phi0, alan: 2 * Math.PI * R * f };
   }
 
+  // Parabolik kemer y = f·(1 − (2x/B)²): yay uzunluğu
+  function parabolYay(B, f) {
+    var n = 400, s = 0;
+    for (var i = 0; i < n; i++) {
+      var x = -B / 2 + B * (i + 0.5) / n, d = 8 * f * x / (B * B);
+      s += Math.sqrt(1 + d * d) * B / n;
+    }
+    return s;
+  }
+  // İki mafsallı parabolik kemer, düzgün yayılı yükte düzlem içi burkulma katsayısı
+  // q_kr = γ·EI/B³ (Timoshenko & Gere, Theory of Elastic Stability)
+  var GAMMA = [[0.1, 28.5], [0.2, 45.4], [0.3, 46.5], [0.4, 43.9], [0.5, 38.4], [0.6, 30.5], [0.8, 20.0], [1.0, 14.1]];
+  function gammaKemer(fB) {
+    if (fB <= GAMMA[0][0]) return GAMMA[0][1];
+    for (var i = 1; i < GAMMA.length; i++) {
+      if (fB <= GAMMA[i][0]) {
+        var a = GAMMA[i - 1], b = GAMMA[i];
+        return a[1] + (b[1] - a[1]) * (fB - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return GAMMA[GAMMA.length - 1][1];
+  }
+  function seraGeo() {
+    var B = Math.max(0.5, oku("s-B")), f = Math.max(0.2, oku("s-f")), L = Math.max(0.5, oku("s-L")), hw = Math.max(0, oku("s-hw"));
+    var alin = $("s-alin").value;
+    var nFc = alin === "yok" ? 2 : alin === "bir" ? 1 : 0;
+    return { B: B, f: f, L: L, hw: hw, alin: alin, nFc: nFc, nCam: 2 - nFc, yay: parabolYay(B, f), alinAlan: 2 / 3 * B * f + B * hw };
+  }
+
   // ---------- 3B model ----------
-  var HARC = "#C9C2B3", HALKA = "#857D70", TABAN = "#B3AC9D", SU = "#4F86B5";
+  var HARC = "#C9C2B3", HALKA = "#857D70", TABAN = "#B3AC9D", SU = "#4F86B5", CAM = "#7FB2C9", KAPI = "#5A4A3A";
   function dortgen(a, b, c, d, renk, saydam) { return { p: [a, b, c, d], renk: renk, saydam: saydam }; }
 
   // Küresel başlık yüzeyi: taban yarıçapı a, yükseklik f, taban kotu z0
@@ -114,17 +143,38 @@
       m.zemin = { r: r * 1.45, z: -tf };
       not = "İç çap " + sayi(2 * r, 2) + " m, duvar yüksekliği " + sayi(H, 2) + " m, kapak: " + { kubbe: "kubbe", duz: "düz plak", yok: "yok" }[kapak] + ". Duvar, içindeki su görünsün diye yarı saydam çizildi.";
     } else {
-      var L = Math.max(0.05, oku("p-L")), B = Math.max(0.05, oku("p-B")), n = Math.max(1, Math.round(oku("p-n")));
-      var y1 = -t / 2, y2 = t / 2, x1 = -L / 2, x2 = L / 2;
-      var adim = oku("dr") > 0 && oku("sr") > 0 ? oku("sr") / 1000 : 0.25;
-      [].push.apply(f, izgaraYuz(x1, x2, 0, B, y1, adim, HARC));
-      [].push.apply(f, izgaraYuz(x1, x2, 0, B, y2, adim, HARC));
-      f.push(dortgen([x1, y1, B], [x2, y1, B], [x2, y2, B], [x1, y2, B], HARC));
-      f.push(dortgen([x1, y1, 0], [x2, y1, 0], [x2, y2, 0], [x1, y2, 0], HARC));
-      f.push(dortgen([x1, y1, 0], [x1, y2, 0], [x1, y2, B], [x1, y1, B], HARC));
-      f.push(dortgen([x2, y1, 0], [x2, y2, 0], [x2, y2, B], [x2, y1, B], HARC));
-      m.zemin = { r: Math.max(L, B) * 0.75, z: 0 };
-      not = sayi(L, 2) + " × " + sayi(B, 2) + " m, kalınlık " + sayi(t * 1000, 0) + " mm, " + n + " adet." + (oku("dr") > 0 ? " Çizgiler iskelet donatısı aralığını gösterir." : "");
+      var g = seraGeo(), B = g.B, fk = g.f, L = g.L, hw = g.hw;
+      var nA = 18, nL = Math.max(2, Math.min(20, Math.round(L)));
+      function kz(y) { return hw + fk * (1 - Math.pow(2 * y / B, 2)); }
+      // tonoz kabuk
+      for (var i = 0; i < nL; i++) {
+        var xa = -L / 2 + L * i / nL, xb = -L / 2 + L * (i + 1) / nL;
+        for (var j = 0; j < nA; j++) {
+          var ya = -B / 2 + B * j / nA, yb = -B / 2 + B * (j + 1) / nA;
+          f.push(dortgen([xa, ya, kz(ya)], [xb, ya, kz(ya)], [xb, yb, kz(yb)], [xa, yb, kz(yb)], HARC));
+        }
+        if (hw > 0) {
+          f.push(dortgen([xa, -B / 2, 0], [xb, -B / 2, 0], [xb, -B / 2, hw], [xa, -B / 2, hw], HARC));
+          f.push(dortgen([xa, B / 2, 0], [xb, B / 2, 0], [xb, B / 2, hw], [xa, B / 2, hw], HARC));
+        }
+      }
+      // alın duvarları: ön (+x) saydam olabilir
+      function alin(x, saydam) {
+        var out = [];
+        for (var j = 0; j < nA; j++) {
+          var ya = -B / 2 + B * j / nA, yb = -B / 2 + B * (j + 1) / nA;
+          out.push({ p: [[x, ya, 0], [x, yb, 0], [x, yb, kz(yb)], [x, ya, kz(ya)]], renk: saydam ? CAM : HARC, saydam: saydam ? 0.45 : 1, cizgi: saydam });
+        }
+        return out;
+      }
+      [].push.apply(f, alin(L / 2, g.nCam >= 1));
+      [].push.apply(f, alin(-L / 2, g.nCam >= 2));
+      // kapı (ön alın)
+      var kw = Math.min(0.9, B * 0.3), kh = Math.min(2.0, (hw + fk) * 0.8), xk = L / 2 + 0.01;
+      f.push({ p: [[xk, -kw / 2, 0], [xk, kw / 2, 0], [xk, kw / 2, kh], [xk, -kw / 2, kh]], renk: KAPI, saydam: g.nCam >= 1 ? 0.85 : 1, ust: [1, 0, 0] });
+      m.zemin = { r: Math.max(L, B) * 0.72, z: 0 };
+      not = "Açıklık " + sayi(B, 2) + " m, kemer yüksekliği " + sayi(fk, 2) + " m, uzunluk " + sayi(L, 2) + " m, yan duvar " + sayi(hw, 2) + " m. " +
+        (g.nCam ? (g.nCam === 2 ? "İki alın duvarı" : "Kapılı alın duvarı") + " cam/polikarbonat (mavi)." : "Alın duvarları ferrocement.");
     }
     m.not = not;
     return m;
@@ -166,7 +216,12 @@
       if (kapak === "kubbe") parcalar.push({ ad: "Kapak (kubbe)", alan: baslik(r, Math.max(0.01, oku("d-kf"))).alan, t: t });
       ek.depo = { r: r, H: H, hacim: Math.PI * r * r * H };
     } else {
-      parcalar.push({ ad: "Panel", alan: oku("p-L") * oku("p-B") * Math.max(1, Math.round(oku("p-n"))), t: t });
+      var sg = seraGeo(), bos = Math.max(0, oku("s-bosluk"));
+      parcalar.push({ ad: "Tonoz kabuk", alan: sg.yay * sg.L, t: t });
+      if (sg.hw > 0) parcalar.push({ ad: "Yan duvarlar", alan: 2 * sg.hw * sg.L, t: t });
+      if (sg.nFc > 0) parcalar.push({ ad: "Alın duvarı (" + sg.nFc + " adet, boşluk düşülmüş)", alan: Math.max(0, sg.nFc * sg.alinAlan - bos), t: t });
+      ek.sera = sg;
+      ek.sera.cam = Math.max(0, sg.nCam * sg.alinAlan - (sg.nFc > 0 ? 0 : bos));
     }
 
     // ---- Metraj
@@ -193,6 +248,10 @@
     ];
     if (dr > 0) m.push(["İskelet donatı Ø" + sayi(dr, 0), sayi(iskeletM, 0), "m (" + sayi(iskeletKg, 0) + " kg)"]);
     m.push(["Eleman ağırlığı", sayi(agirlik, 1), "kN"]);
+    if (ek.sera) {
+      m.push(["Taban alanı (iç)", sayi(ek.sera.B * ek.sera.L, 1), "m²"]);
+      if (ek.sera.cam > 0) m.push(["Cam / polikarbonat", sayi(ek.sera.cam, 1), "m²"]);
+    }
     if (ek.depo) m.push(["Depo hacmi", sayi(ek.depo.hacim, 2), "m³ (" + sayi(ek.depo.hacim * 1000, 0) + " L)"]);
     $("metraj").innerHTML = m.map(function (o) { return "<div><dt>" + o[0] + "</dt><dd>" + o[1] + " <small>" + o[2] + "</small></dd></div>"; }).join("");
     $("parca-tablo").innerHTML = "<thead><tr><th>Parça</th><th>Alan (m²)</th><th>Kalınlık (mm)</th><th>Harç, firesiz (m³)</th></tr></thead><tbody>" +
@@ -294,7 +353,57 @@
         "</tbody></table></div>";
       html += '<div class="not"><p>Su tutan yapılarda çatlak genişliği 0,05 mm ile sınırlıdır; bunun için özgül yüzeyin yüksek, tel çapının ve göz aralığının küçük tutulması gerekir. Taban-duvar birleşiminde düşey eğilme oluşur; bu bölgede ek filiz donatısı ve pah önerilir.</p><p>Hasır metrajında taban ve kapak da duvarla aynı kat sayısıyla hesaplanır.</p></div>';
     } else {
-      html = '<div class="not"><p>Panelde eğilme açıklığa ve mesnet koşullarına bağlıdır. Bu araç panel için yalnız metraj ve donatı parametrelerini verir.</p></div>';
+      var S = ek.sera, Bs = S.B, fs_ = S.f;
+      var gS = gamma * t / 1000 + oku("g-ek");        // kN/m² yüzey
+      var pS = oku("q-kar");                          // kN/m² yatay izdüşüm
+      var qS = gS * S.yay / Bs + pS;                  // kN/m², yatay izdüşümde eşdeğer
+      var Hs = qS * Bs * Bs / (8 * fs_);              // kN/m
+      var Vs = qS * Bs / 2;
+      var egim = 4 * fs_ / Bs;                        // mesnette eğim
+      var Nmes = Math.sqrt(Hs * Hs + Vs * Vs);
+      var sigN = Nmes / t;                            // MPa
+      // yarım açıklıkta kar
+      var Masim = pS * Bs * Bs / 64;                  // kNm/m
+      var Ha = (gS * S.yay / Bs) * Bs * Bs / (8 * fs_) + pS * Bs * Bs / (16 * fs_);
+      var Nq = Ha * Math.sqrt(1 + Math.pow(2 * fs_ / Bs, 2));
+      var sig1 = Nq / t + 6000 * Masim / (t * t), sig2 = Nq / t - 6000 * Masim / (t * t);
+      var Tc = sig2 < 0 ? Math.max(0, Masim * 1000 / (0.8 * t) - Nq / 2) : 0; // kN/m
+      var fsC = Tc > 0 && As > 0 ? Tc * 1000 / (As / 2) : 0;
+      var fsLim = aCek * fyEtkin;
+      // burkulma
+      var Es = 4700 * Math.sqrt(fc) * 1000, EI = Es * Math.pow(t / 1000, 3) / 12;
+      var gmm = gammaKemer(fs_ / Bs), qkr = gmm * EI / Math.pow(Bs, 3), gkS = qkr / qS;
+      // gergi
+      var AsGergi = Hs * 1000 / (aCek * fyr);         // mm² / m
+      html += '<dl class="ozet-izgara">' +
+        "<div><dt>Yükseklik / açıklık</dt><dd>" + sayi(fs_ / Bs, 2) + "</dd></div>" +
+        "<div><dt>Yay uzunluğu</dt><dd>" + sayi(S.yay, 2) + " <small>m</small></dd></div>" +
+        "<div><dt>Eşdeğer yük q</dt><dd>" + sayi(qS, 2) + " <small>kN/m²</small></dd></div>" +
+        "<div><dt>Toplam düşey yük</dt><dd>" + sayi(qS * Bs * S.L, 1) + " <small>kN</small></dd></div>" +
+        "</dl>";
+      html += '<div class="tablo-kap"><table class="cizelge"><thead><tr><th>Kontrol (1 m şerit)</th><th>Değer</th><th>Sınır</th><th>Durum</th></tr></thead><tbody>' +
+        "<tr><td class=\"sol\">Mesnette yatay itki H</td><td>" + sayi(Hs, 2) + " kN/m</td><td></td><td><span class=\"durum bilgi\">Gergi</span></td></tr>" +
+        "<tr><td class=\"sol\">Mesnette düşey kuvvet V</td><td>" + sayi(Vs, 2) + " kN/m</td><td></td><td></td></tr>" +
+        "<tr><td class=\"sol\">Simetrik yükte basınç gerilmesi (mesnet)</td><td>" + sayi(sigN, 2) + " MPa</td><td>" + sayi(sigmaBasSinir, 1) + " MPa</td><td>" + durum(sigN <= sigmaBasSinir) + "</td></tr>" +
+        (pS > 0 ? "<tr><td class=\"sol\">Yarım açıklıkta kar: eğilme momenti ≈ pB²/64</td><td>" + sayi(Masim, 3) + " kNm/m</td><td></td><td></td></tr>" +
+          "<tr><td class=\"sol\">Bileşik gerilme, basınç yüzü</td><td>" + sayi(sig1, 2) + " MPa</td><td>" + sayi(sigmaBasSinir, 1) + " MPa</td><td>" + durum(sig1 <= sigmaBasSinir) + "</td></tr>" +
+          "<tr><td class=\"sol\">Bileşik gerilme, öbür yüz</td><td>" + sayi(sig2, 2) + " MPa</td><td></td><td><span class=\"durum bilgi\">" + (sig2 < 0 ? "Çekme" : "Basınç") + "</span></td></tr>" +
+          (sig2 < 0 ? "<tr><td class=\"sol\">Çekme yüzündeki donatı gerilmesi (çatlamış kesit, yaklaşık)</td><td>" + sayi(fsC, 1) + " MPa</td><td>" + sayi(fsLim, 0) + " MPa</td><td>" + durum(fsC <= fsLim) + "</td></tr>" : "") : "") +
+        "<tr><td class=\"sol\">Burkulma: kritik yük q<sub>kr</sub> = γ·EI/B³ (γ = " + sayi(gmm, 1) + ")</td><td>" + sayi(qkr, 2) + " kN/m²</td><td></td><td></td></tr>" +
+        "<tr><td class=\"sol\">Burkulma güvenliği q<sub>kr</sub> / q</td><td>" + sayi(gkS, 1) + "</td><td>≥ " + sayi(aBurk, 1) + "</td><td>" + durum(gkS >= aBurk) + "</td></tr>" +
+        "</tbody></table></div>";
+      html += "<h2>Gergi / bağ kirişi</h2>";
+      html += '<div class="tablo-kap"><table class="cizelge"><thead><tr><th>Büyüklük</th><th>Değer</th></tr></thead><tbody>' +
+        "<tr><td class=\"sol\">Uzunluk boyunca toplam itki (bir kenarda)</td><td>" + sayi(Hs * S.L, 1) + " kN</td></tr>" +
+        "<tr><td class=\"sol\">Gereken gergi donatısı, metre başına (" + sayi(aCek, 2) + "·f<sub>y</sub>)</td><td>" + sayi(AsGergi, 0) + " mm²/m</td></tr>" +
+        "<tr><td class=\"sol\">Örnek: 2 m aralıklı gergi başına</td><td>" + sayi(2 * AsGergi, 0) + " mm² <small>(" + Math.max(1, Math.ceil(2 * AsGergi / 113.1)) + " Ø12 ya da " + Math.max(1, Math.ceil(2 * AsGergi / 201.1)) + " Ø16)</small></td></tr>" +
+        "</tbody></table></div>";
+      var nt = [];
+      nt.push("Parabolik kesit, düzgün yükte eğilmesiz, yalnız basınçla çalışır. Asıl zorlayıcı durum tek tarafa yığılan kar ya da rüzgârdır.");
+      if (S.hw > 0) nt.push("Kemer yan duvarların üstünden başladığı için itki duvarların tepesine gelir. İnce yan duvarlar bu itkiyi tek başına taşıyamaz; kemer ayaklarını gergiyle ya da yan duvarları temelde bağ kirişiyle birbirine bağlayın.");
+      if (S.nCam > 0) nt.push("Cam ya da polikarbonat alın duvarını güneye bakacak şekilde yerleştirmek kışın güneş kazancını artırır. Saydam alın duvarı kemere yük aktarmaz; kendi çerçevesiyle taşınmalıdır.");
+      if (oku("s-bosluk") > 0) nt.push("Kapı ve pencere boşluklarının çevresi kalınlaştırılıp ek donatıyla çerçevelenmelidir.");
+      html += '<div class="not">' + nt.map(function (x) { return "<p>" + x + "</p>"; }).join("") + "</div>";
     }
     $("yapisal").innerHTML = html;
 

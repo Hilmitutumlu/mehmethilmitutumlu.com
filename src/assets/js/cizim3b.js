@@ -1,6 +1,7 @@
 /*
  * Basit 3B yüzey çizici (canvas 2D, ressam algoritması).
- * Model: { yuzeyler: [{ p: [[x,y,z],...], renk: "#rrggbb", saydam: 0..1, cizgi: bool }], zemin: { r, z } }
+ * Model: { yuzeyler: [{ p: [[x,y,z],...], renk: "#rrggbb", saydam: 0..1, cizgi: bool, ust: [nx,ny,nz] }], zemin: { r, z } }
+ * ust: dışa dönük normali verilen kaplama yüzeyi (kapı vb.); yalnız izleyiciye dönükken en üstte çizilir.
  * z yukarı, birimler metre. window.Cizim3B
  */
 (function () {
@@ -72,6 +73,12 @@
       return { f: f, q: q, d: d, k: k };
     });
     ogeler.sort(function (a, b) { return b.d - a.d; });
+    // Üst kaplamalar (kapı vb.): yalnız izleyiciye dönükken, en sonda çizilir
+    ogeler = ogeler.filter(function (o) { return !o.f.ust; }).concat(ogeler.filter(function (o) {
+      if (!o.f.ust) return false;
+      var n = o.f.ust, x = n[0] * ca - n[1] * sa, Y = n[0] * sa + n[1] * ca;
+      return Y * ce - n[2] * se < 0;
+    }));
 
     ogeler.forEach(function (o) {
       var rgb = hex(o.f.renk || "#C9C2B3");
