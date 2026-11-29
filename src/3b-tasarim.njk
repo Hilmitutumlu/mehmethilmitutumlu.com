@@ -2,16 +2,17 @@
 layout: layouts/base.njk
 permalink: /3b-tasarim/
 title: Ölçüyle 3B
-description: Fareyle çizmeden, ölçü yazarak 3B model kurma aracı. Parçayı tipi ve ölçüsüyle tanımlayın, başka bir parçanın yüzüne ve noktasına bağlayın.
+description: Fareyle çizmeden, ölçü yazarak 3B model kurma aracı. Şekli noktalar ya da kalıplarla çizin; kalınlık verin, döndürün ya da boru çekin; parçaları yüzlerinden bağlayın.
 scripts:
   - /assets/vendor/three/three.min.js
   - /assets/vendor/three/OrbitControls.js
+  - /assets/vendor/three/BufferGeometryUtils.js
   - /assets/js/olcuyle3b.js
 ---
 <section class="kap uc3b">
   <header class="hesap-bas">
     <h1>Ölçüyle 3B</h1>
-    <p class="giris">Fareyle çizim yok. Parçanın tipini ve ölçüsünü yazın, başka bir parçanın hangi yüzüne ve hangi noktasına oturacağını seçin. Fare yalnız modele bakmak için. <a href="#kilavuz">Kullanım kılavuzu</a> sayfanın altında.</p>
+    <p class="giris">Fareyle çizim yok. Şekli noktalarla ya da hazır kalıplarla tarif edin, kalınlık vererek, döndürerek ya da boru çekerek 3B yapın, sonra başka bir parçanın yüzüne bağlayın. Fare yalnız modele bakmak için. <a href="#kilavuz">Kullanım kılavuzu</a> sayfanın altında.</p>
   </header>
 
   <div class="u-ana">
@@ -25,24 +26,53 @@ scripts:
       </div>
       <h2>Montaj adımları</h2>
       <ol class="adimlar" id="adimlar"></ol>
-      <p class="u-ornek">Açılışta örnek olarak bir masa yüklüdür. Bir adıma tıklayınca o parça düzenlenir. Formdaki yeni parça, eklenmeden önce sahnede renkli ve yarı saydam görünür.</p>
+      <p class="u-ornek">Açılışta örnek olarak küçük bir bağ evi yüklüdür: üçgen çatı, kemerli kapı, halka pencere, boru çardak kemeri, tornalanmış saksı ve su deposu. Bir adıma tıklayınca o parça düzenlenir.</p>
       <details class="u-tarif">
         <summary>Tarifi kopyala ya da yapıştır</summary>
         <p class="u-not">Model, aşağıdaki kısa tariften ibarettir. Kopyalayıp saklayabilir, başka zaman buraya yapıştırıp yükleyebilirsiniz.</p>
         <textarea id="tarif" spellcheck="false" aria-label="Model tarifi (JSON)"></textarea>
-        <div class="u-eylem"><button id="b-kopya" type="button">Kopyala</button><button id="b-yukle" type="button">Yapıştırılanı yükle</button><button id="b-temizle" type="button">Boş sayfa</button></div>
+        <div class="u-eylem"><button id="b-kopya" type="button">Kopyala</button><button id="b-yukle" type="button">Yapıştırılanı yükle</button><button id="b-ornek" type="button">Örneği yükle</button><button id="b-temizle" type="button">Boş sayfa</button></div>
         <p class="u-not" id="tarif-not" aria-live="polite"></p>
       </details>
     </div>
 
-    <form class="u-panel" id="form" autocomplete="off">
+    <form class="u-panel" id="form" autocomplete="off" novalidate>
       <h2 id="f-baslik">Yeni parça</h2>
       <label class="s" for="f-ad">Ad</label>
       <input id="f-ad">
-      <label class="s">Tip</label>
-      <div class="sec" id="f-tip"></div>
-      <div class="iki" id="f-olcu"></div>
+      <label class="s">Hazır parçalar</label>
+      <div class="sec" id="f-hazir"></div>
 
+      <h3 class="u-bolum">1. Şekil</h3>
+      <label class="s" for="f-kalip">Kalıp</label>
+      <select id="f-kalip"></select>
+      <div id="kalip-kap">
+        <div class="iki" id="f-kp"></div>
+        <button type="button" id="b-noktalara" class="u-kucuk">Noktalara çevir ve düzenle</button>
+      </div>
+      <div id="yol-kap" hidden>
+        <div class="iki">
+          <div><label class="s" for="f-bx">Başlangıç x</label><input id="f-bx" type="number" step="10" inputmode="decimal"></div>
+          <div><label class="s" for="f-by">Başlangıç y</label><input id="f-by" type="number" step="10" inputmode="decimal"></div>
+          <label class="secim u-kapali"><input type="checkbox" id="f-kapali"> Kapalı şekil</label>
+        </div>
+        <div id="f-yol" class="u-yol"></div>
+        <button type="button" id="b-adim" class="u-kucuk">Adım ekle</button>
+      </div>
+      <div class="u-profil" id="f-profil"></div>
+      <p class="u-not" id="f-olcu-not"></p>
+
+      <h3 class="u-bolum">2. 3B biçim</h3>
+      <div class="sec" id="f-islem"></div>
+      <div id="duzlem-kap"><label class="s">Çizim düzlemi</label><div class="sec" id="f-duzlem"></div></div>
+      <div class="iki">
+        <div id="k-kap"><label class="s" for="f-k">Kalınlık</label><input id="f-k" type="number" min="0.1" step="10" inputmode="decimal"></div>
+        <div id="aci-kap"><label class="s" for="f-aci">Dönme açısı °</label><input id="f-aci" type="number" min="1" max="360" step="15" inputmode="decimal"></div>
+        <div id="cap-kap"><label class="s" for="f-cap">Boru çapı</label><input id="f-cap" type="number" min="1" step="5" inputmode="decimal"></div>
+      </div>
+      <p class="u-not" id="islem-not"></p>
+
+      <h3 class="u-bolum">3. Bağlantı</h3>
       <label class="s" for="f-hedef">Neye bağlanacak</label>
       <select id="f-hedef"></select>
       <div id="yuz-kap">
@@ -52,11 +82,11 @@ scripts:
         <div class="izgara" id="f-nokta"></div>
       </div>
       <div class="iki">
-        <div><label class="s" for="f-u" id="l-u">Sağa kaydır</label><input id="f-u" type="number" step="1" inputmode="decimal"></div>
-        <div><label class="s" for="f-v" id="l-v">Arkaya kaydır</label><input id="f-v" type="number" step="1" inputmode="decimal"></div>
-        <div><label class="s" for="f-ara">Yüzden uzak</label><input id="f-ara" type="number" step="1" inputmode="decimal"></div>
-        <div><label class="s" for="f-don">Döndür °</label><input id="f-don" type="number" step="5" inputmode="decimal"></div>
-        <div><label class="s" for="f-eg">Eğ °</label><input id="f-eg" type="number" step="5" inputmode="decimal"></div>
+        <div><label class="s" for="f-u" id="l-u">Sağa kaydır</label><input id="f-u" type="number" step="10" inputmode="decimal"></div>
+        <div><label class="s" for="f-v" id="l-v">Arkaya kaydır</label><input id="f-v" type="number" step="10" inputmode="decimal"></div>
+        <div><label class="s" for="f-ara">Yüzden uzak</label><input id="f-ara" type="number" step="10" inputmode="decimal"></div>
+        <div><label class="s" for="f-don">Döndür °</label><input id="f-don" type="number" step="15" inputmode="decimal"></div>
+        <div><label class="s" for="f-eg">Eğ °</label><input id="f-eg" type="number" step="15" inputmode="decimal"></div>
       </div>
       <p class="u-not">Ölçüler mm. Eksi değer ters yöne kaydırır.</p>
       <div class="u-eylem">
@@ -77,59 +107,112 @@ scripts:
 
 ### Temel fikir
 
-Her parça iki şeyle tanımlanır: **ne olduğu** (tip ve ölçü) ve **neye bağlı olduğu** (hangi parçanın hangi yüzü, hangi noktası). Konum hiçbir zaman elle hesaplanmaz. Bir parçanın ölçüsünü değiştirdiğinizde, ona bağlı bütün parçalar kendiliğinden yeni yerine gider.
+Her parça üç adımda tarif edilir:
 
-Yönler her zaman şöyledir: **sağ** x ekseni, **arka** y ekseni, **üst** z ekseni. Bütün ölçüler milimetredir.
+1. **Şekil:** Parçanın düz (2B) şekli. Ya hazır bir kalıptan (üçgen, dikdörtgen, daire…) ya da noktadan noktaya giden bir yolla çizilir.
+2. **3B biçim:** Bu şekil üç yoldan biriyle cisme dönüşür: kalınlık verilir, bir eksen etrafında döndürülür (torna) ya da yolu boyunca boru çekilir.
+3. **Bağlantı:** Cisim, başka bir parçanın bir yüzüne ve o yüzün bir noktasına oturtulur.
 
-### İlk parça
+Konum hiçbir zaman elle hesaplanmaz. Bir parçanın ölçüsünü değiştirdiğinizde ona bağlı bütün parçalar kendiliğinden yeni yerine gider. Yönler her zaman şöyledir: **sağ** x, **arka** y, **üst** z. Bütün ölçüler milimetredir.
 
-1. **Tip** seçin: kutu, silindir ya da küre.
-2. **Ölçüleri** yazın. Kutuda en, derinlik ve yükseklik; silindirde çap ve yükseklik; küre için yalnız çap.
-3. **Neye bağlanacak** listesinde **Zemin**'i seçin. Parça, alt yüzünün ortası seçtiğiniz konuma gelecek şekilde zemine oturur.
-4. Zeminde başka bir yere koymak için **Sağa kaydır** ve **Arkaya kaydır**, havada durması için **Yüzden uzak** değerini girin.
-5. **Ekle**'ye basın. Parça montaj adımlarına eklenir.
+### Hazır parçalar
 
-Formu doldururken parça sahnede renkli ve yarı saydam olarak görünür. Ekle'ye basmadan önce yerini görebilirsiniz.
+Formun başındaki **Hazır parçalar** düğmeleri, sık kullanılan cisimleri tek tıkla kurar: kutu, silindir, küre, koni, üçgen prizma, boru, çubuk ve köşebent. Her biri aslında bir kalıp ile bir 3B biçimin birleşimidir. Örneğin koni, dik üçgenin döndürülmesidir. Düğmeye bastıktan sonra ölçüleri değiştirebilirsiniz.
 
-### Bir parçayı başka bir parçaya bağlamak
+### 1. Şekil: kalıplar
 
-1. **Neye bağlanacak** listesinden hedef parçayı seçin. Son eklenen parça varsayılan olarak seçili gelir.
+**Kalıp** listesinden bir şekil seçip ölçülerini girin:
+
+| Kalıp | Ölçüler |
+|---|---|
+| Dikdörtgen | En, boy |
+| Üçgen | Taban, yükseklik, tepe konumu. Tepe konumu %0 ise dik üçgen, %50 ise ikizkenar olur. |
+| Eşkenar üçgen | Kenar |
+| Düzgün çokgen | Kenar sayısı, çevrel çap |
+| Daire, yarım daire | Çap |
+| Halka | Dış çap, iç çap (ortası delik) |
+| Kemerli kapı | En, toplam yükseklik (üstü yarım daire) |
+| L, U, T profil | En, boy, et kalınlığı |
+
+Kalıplar, serbest yolun üstüne kurulmuştur: Her kalıp, aşağıda anlatılan adımları sizin yerinize üretir. **Noktalara çevir ve düzenle** düğmesi kalıbı adımlara açar; sonra istediğiniz noktayı değiştirebilir, adım ekleyip silebilirsiniz. Halkanın deliği bu çevirmede korunmaz.
+
+### 1. Şekil: noktalarla serbest yol
+
+Kalıp listesinde **Serbest (noktalarla)** seçildiğinde şekli kendiniz tarif edersiniz:
+
+1. **Başlangıç x, y:** Kalemin ilk konduğu nokta. Çizimde **B** harfiyle gösterilir.
+2. **Adım ekle:** Her adım kalemi bir sonraki noktaya götürür. Adımlar çizimde sırayla numaralanır.
+3. **Kapalı şekil:** İşaretliyse son noktadan başlangıca düz bir çizgi çekilir.
+
+Her adımda iki seçim vardır.
+
+**Hedef türü:**
+
+- **Noktaya:** Gidilecek noktanın x ve y koordinatını yazarsınız.
+- **Boy ve açı:** Bulunduğunuz yerden ne kadar uzağa ve hangi yöne gideceğinizi yazarsınız. Açı 0° sağa, 90° yukarı, 180° sola, 270° aşağı demektir.
+
+Hedef türünü değiştirdiğinizde adımın vardığı nokta yerinde kalır; değerler yeni türe çevrilir.
+
+**Gidiş biçimi:**
+
+| Biçim | Ne yapar |
+|---|---|
+| **Düz** | İki nokta arasına düz çizgi çeker. |
+| **Yay** | Çember yayıyla gider. **Kavis°** yayın açısıdır: 180 yarım daire, 90 çeyrek daire demektir. Artı değer sola dönerek, eksi değer sağa dönerek gider. |
+| **Eğri** | Yumuşak bir eğriyle gider. **Çekim** eğrinin ne kadar şişeceğidir (mm); artı sola, eksi sağa doğru büker. |
+
+Örnekteki çardak kemeri üç adımdır: 1800 mm yukarı (boy ve açı, 90°), sağa dönerek yarım daire (yay, −180°), 1800 mm aşağı (boy ve açı, 270°).
+
+Şeklin altındaki çizim, şeklin düz hâlini anında gösterir. Altında cismin 3B dış ölçüleri yazar.
+
+### 2. 3B biçim
+
+| Biçim | Ne yapar | Ayarlar |
+|---|---|---|
+| **Kalınlık ver** | Şekli, çizildiği düzleme dik yönde kalınlık kadar uzatır. Açık bir yol kendiliğinden kapatılır. | Kalınlık; çizim düzlemi |
+| **Döndür (torna)** | Şekli düşey eksen etrafında döndürür. Şeklin x değeri yarıçap, y değeri yükseklik olur; eksen x = 0 çizgisidir. Saksı, vazo, kubbe, koni için. | Dönme açısı (360° tam tur) |
+| **Boru** | Yolu boyunca verilen çapta bir boru çeker. Çubuk, kafes, çerçeve ve kemer için. | Boru çapı; çizim düzlemi |
+
+**Çizim düzlemi**, şeklin hangi düzlemde çizildiğini söyler:
+
+- **Yatay:** Şekil yere çizilir (x sağa, y arkaya), kalınlık yukarı doğrudur. Taban, tabla, plaka için.
+- **Önden:** Şekil karşıdan bakılan yüze çizilir (x sağa, y yukarı), kalınlık ön-arka yönündedir. Çatı üçgeni, kapı, kemer için.
+- **Yandan:** Şekil yan yüze çizilir (x arkaya, y yukarı), kalınlık sağa doğrudur. Köşebent ve profil kesitleri için.
+
+### 3. Bağlantı
+
+1. **Neye bağlanacak:** Hedef parçayı ya da zemini seçin. Son eklenen parça varsayılan olarak seçili gelir.
 2. **Hangi yüzüne:** üst, alt, sağ, sol, ön ya da arka. Seçilen yüz sahnede renkle işaretlenir.
 3. **Hangi noktasına:** Yüz 3×3'lük bir ızgaraya bölünmüştür: orta, dört kenar ortası ve dört köşe. Seçilen nokta sahnede koyu bir noktayla gösterilir.
 
-Yeni parça, hedef yüzün **karşısındaki kendi yüzüyle** ve **aynı noktadan** oturur:
+Yeni parça, hedef yüzün **karşısındaki kendi yüzüyle** ve **aynı noktadan** oturur. Hedefin üst yüzüne bağlanan parça kendi alt yüzüyle, sağ yüzüne bağlanan kendi sol yüzüyle oturur. Köşe seçerseniz iki parçanın o köşedeki kenarları hizalı gelir.
 
-- Hedefin üst yüzüne bağlanan parça, kendi alt yüzüyle oturur.
-- Hedefin sağ yüzüne bağlanan parça, kendi sol yüzüyle oturur.
-- Köşe seçerseniz iki parçanın o köşedeki kenarları hizalı gelir. Örneğin masa ayağı tablanın alt yüzünde **ön sol köşe**ye bağlanırsa, ayağın ön ve sol kenarları tablanın ön ve sol kenarlarıyla aynı hizaya gelir.
-
-### İnce ayar
+Yüzler, parçanın dış ölçülerini saran kutunun yüzleridir. Yuvarlak ya da eğik bir parçada da üst yüz en üst noktadan, sağ yüz en sağdaki noktadan geçer.
 
 | Alan | Ne yapar |
 |---|---|
-| **Kaydır** (iki kutu) | Parçayı seçilen yüzün düzleminde kaydırır. Kutuların adı yüze göre değişir: üst yüzde sağa ve arkaya, ön yüzde sağa ve yukarı. Eksi değer ters yöne kaydırır. |
+| **Kaydır** (iki kutu) | Parçayı seçilen yüzün düzleminde kaydırır. Kutuların adı yüze göre değişir. Eksi değer ters yöne kaydırır. |
 | **Yüzden uzak** | Parçayı yüzden dışarı doğru uzaklaştırır. Eksi değer içine gömer. |
 | **Döndür °** | Parçayı yüzün dik ekseni etrafında, bağlantı noktası merkez alınarak döndürür. |
 | **Eğ °** | Parçayı yüzün yatay ekseni etrafında, bağlantı noktası merkez alınarak eğer. |
 
-Örnekteki masada ayaklar köşeye bağlanıp 30 mm içeri kaydırılmıştır. Kitap ise tablanın üst yüzünde sol kenara bağlanıp 20° döndürülmüştür.
-
 ### Düzenlemek, silmek, geri almak
 
-- **Düzenlemek:** Montaj adımlarında bir parçaya tıklayın. Form o parçanın değerleriyle dolar ve yaptığınız değişiklik sahnede anında görünür. **Güncelle** ile kaydedin, **Vazgeç** ile eski hâline döndürün.
+- **Düzenlemek:** Montaj adımlarında bir parçaya tıklayın. Form o parçanın değerleriyle dolar ve değişiklik sahnede anında görünür. **Güncelle** ile kaydedin, **Vazgeç** ile eski hâline döndürün.
+- **Eklemeden önce görmek:** Yeni parça formu doldurulurken sahnede renkli ve yarı saydam görünür.
 - **Silmek:** Düzenlerken **Sil**'e basın. Parçaya bağlı olan parçalar da onunla birlikte silinir; düğme kaç parçanın gideceğini yazar.
 - **Geri almak:** Sahnenin üstündeki **Geri al** son ekleme, güncelleme ya da silmeyi geri alır.
-- **Görünümü sığdır** modeli ekrana ortalar.
 
 ### Modeli saklamak
 
-Model, tarayıcınızda kendiliğinden saklanır; sayfayı kapatıp açtığınızda kaldığınız yerden devam edersiniz. Başka bir bilgisayarda açmak ya da yedeklemek için **Tarifi kopyala ya da yapıştır** bölümündeki metni kopyalayıp saklayın. Geri yüklemek için metni aynı kutuya yapıştırıp **Yapıştırılanı yükle**'ye basın. **Boş sayfa** yeni bir model başlatır; Geri al ile önceki modele dönebilirsiniz.
+Model tarayıcınızda kendiliğinden saklanır. Başka bir bilgisayarda açmak ya da yedeklemek için **Tarifi kopyala ya da yapıştır** bölümündeki metni kopyalayın; geri yüklemek için aynı kutuya yapıştırıp **Yapıştırılanı yükle**'ye basın. **Örneği yükle** açılıştaki bağ evini, **Boş sayfa** yeni bir modeli açar. İkisinden sonra da Geri al ile önceki modele dönebilirsiniz.
 
 ### İpuçları
 
-- Önce taşıyıcı parçayı (tabla, taban, gövde) kurun, diğerlerini ona bağlayın. Böylece ana ölçüyü değiştirdiğinizde her şey birlikte uyar.
-- Her parça tek bir parçaya bağlanır. Bir parçayı kendi altındaki parçalardan birine bağlayamazsınız; liste bunları göstermez.
-- İnce uzun bir çubuk için küçük çaplı, uzun bir silindir kullanın. Yatay çubuk için silindiri bir yan yüze bağlayın ya da 90° eğin.
+- Önce taşıyıcı parçayı (taban, gövde) kurun, diğerlerini ona bağlayın. Ana ölçüyü değiştirdiğinizde her şey birlikte uyar.
+- Çatı gibi kesitli parçaları **Önden** düzlemde çizip kalınlıkla uzatın.
+- Kemer, çerçeve ve kafes için serbest yolu **Boru** biçimiyle kullanın.
+- Simetrik cisimleri (saksı, kubbe, küp, kase) yarım kesitini çizip döndürerek yapın. Et kalınlığı için kesiti kapalı ve ince çizin.
 
 ### Henüz olmayanlar
 
