@@ -41,6 +41,7 @@ Bir yazıyı yayımlamadan saklamak için başlığın altına `taslak: true` sa
 - `src/hakkimda.md`: hakkımda sayfası
 - `src/yazilar/`: yazılar
 - `src/hesaplamalar/`: hesap sayfaları
+- `src/3b-tasarim.njk`: Ölçüyle 3B aracı ve kullanım kılavuzu (`src/assets/js/olcuyle3b.js`, three.js `src/assets/vendor/three/`)
 - `src/assets/js/`: hesap kodları (`kubbe-geo.js`, `kubbe.js`, `ferrocement.js`)
 - `src/assets/css/site.css`: görünüm
 

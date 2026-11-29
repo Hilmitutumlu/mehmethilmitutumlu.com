@@ -231,3 +231,55 @@ details.yontem li { margin-bottom: .35rem; }
 /* Hakkımda: İngilizce bölüm */
 .dil-blok { margin-top: 2.6rem; padding-top: 1.4rem; border-top: 1px solid var(--cizgi); }
 .dil-blok h2 { margin-top: 0; }
+
+/* ---------- Ölçüyle 3B (yalnız /3b-tasarim/) ---------- */
+.uc3b { --vurgu: #D9A441; padding-top: 2.5rem; }
+.uc3b .u-ana { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1.6rem; align-items: start; }
+.uc3b .u-sahne { position: relative; height: min(62vh, 600px); min-height: 340px; background: #F6F7F3; border: 1px solid var(--cizgi); border-radius: var(--r); overflow: hidden; }
+.uc3b .u-sahne canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.uc3b .u-sahne-ust { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+.uc3b .u-sahne-ust button { pointer-events: auto; }
+.uc3b .u-ipucu { position: absolute; left: 12px; bottom: 8px; margin: 0; font-size: .82rem; color: var(--arduvaz); }
+.uc3b button { font: inherit; font-size: .95rem; min-height: 40px; padding: 6px 14px; border: 1px solid var(--murekkep); background: #fff; color: var(--murekkep); border-radius: 5px; cursor: pointer; }
+.uc3b button.u-ana-d { background: var(--murekkep); color: var(--kagit); font-weight: 600; }
+.uc3b button:disabled { opacity: .4; cursor: default; }
+.uc3b h2 { font-size: 1.3rem; margin: 1.4rem 0 .5rem; }
+.uc3b .u-panel h2 { margin-top: 0; }
+.uc3b ol.adimlar { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--murekkep); }
+.uc3b ol.adimlar li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 9px 6px; border-bottom: 1px solid var(--cizgi); cursor: pointer; }
+.uc3b ol.adimlar li:hover { background: var(--kagit); }
+.uc3b ol.adimlar li.secili { background: rgba(217, 164, 65, .28); }
+.uc3b .no { font-weight: 700; font-variant-numeric: tabular-nums; }
+.uc3b .ad { font-weight: 600; }
+.uc3b .det { color: var(--arduvaz); font-size: .9rem; }
+.uc3b .tip { font-size: .85rem; color: var(--arduvaz); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.uc3b .u-panel { background: var(--kagit); border: 1px solid var(--cizgi); border-radius: var(--r); padding: 1rem 1.1rem 1.2rem; position: sticky; top: 1rem; }
+.uc3b label.s { display: block; font-size: .88rem; color: var(--arduvaz); margin: .65rem 0 .25rem; }
+.uc3b input, .uc3b select { font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums; width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid #AEB5AD; border-radius: 4px; background: #fff; color: var(--murekkep); }
+.uc3b .iki { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.uc3b .sec { display: flex; flex-wrap: wrap; gap: 6px; }
+.uc3b .sec button { min-height: 36px; padding: 4px 10px; font-size: .88rem; border-color: #AEB5AD; }
+.uc3b .sec button[aria-pressed=true] { background: var(--murekkep); color: var(--kagit); border-color: var(--murekkep); }
+.uc3b .izgara { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; max-width: 270px; }
+.uc3b .izgara button { min-height: 36px; padding: 2px; font-size: .82rem; border-color: #AEB5AD; }
+.uc3b .izgara button[aria-pressed=true] { background: var(--vurgu); color: var(--murekkep); border-color: var(--murekkep); font-weight: 700; }
+.uc3b .u-eylem { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+.uc3b .u-not, .uc3b .u-ornek { font-size: .88rem; color: var(--arduvaz); margin: .5rem 0 0; }
+.uc3b .u-tarif { margin-top: 1rem; }
+.uc3b .u-tarif summary { cursor: pointer; font-weight: 600; }
+.uc3b textarea { width: 100%; min-height: 120px; font: 13px/1.4 ui-monospace, monospace; padding: 8px; border: 1px solid var(--cizgi); border-radius: 4px; background: #fff; color: var(--murekkep); margin-top: .5rem; }
+.kilavuz { padding-top: 1.5rem; padding-bottom: 2rem; }
+.kilavuz h2 { border-top: 1px solid var(--murekkep); padding-top: 1rem; margin-top: 1rem; }
+.kilavuz h3 { margin-top: 1.6em; font-size: 1.2rem; }
+.kilavuz table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: .95rem; line-height: 1.5; margin: 0 0 1.2em; }
+.kilavuz th, .kilavuz td { text-align: left; vertical-align: top; padding: .55rem .6rem; border-bottom: 1px solid var(--cizgi); }
+.kilavuz th { background: var(--kagit); font-size: .85rem; color: var(--arduvaz); }
+.kilavuz td:first-child { white-space: nowrap; }
+@media (max-width: 900px) {
+  .uc3b .u-ana { grid-template-columns: minmax(0, 1fr); }
+  .uc3b .u-panel { position: static; }
+  .uc3b .u-sahne { height: 56vh; }
+}
+@media (max-width: 560px) {
+  .kilavuz td:first-child { white-space: normal; }
+}
