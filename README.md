@@ -41,6 +41,7 @@ Bir yazıyı yayımlamadan saklamak için başlığın altına `taslak: true` sa
 - `src/hakkimda.md`: hakkımda sayfası
 - `src/yazilar/`: yazılar
 - `src/hesaplamalar/`: hesap sayfaları
+- `src/ihale-takip.njk`: İhale Takip aracı (`src/assets/js/ihale-veri.js`: kaynaklar, tatiller, yıllık parasal limitler; `src/assets/js/ihale-takip.js`: kurallar ve arayüz). Her yıl 1 Şubat'ta `ihale-veri.js` içindeki `LIMIT` değerleri yeni Kamu İhale Tebliğine göre, yeni yılın dini bayramları da `DINI` listesine eklenmelidir.
 - `src/3b-tasarim.njk`: Ölçüyle 3B aracı ve kullanım kılavuzu (`src/assets/js/olcuyle3b.js`, three.js `src/assets/vendor/three/`)
 - `src/assets/js/`: hesap kodları (`kubbe-geo.js`, `kubbe.js`, `ferrocement.js`)
 - `src/assets/css/site.css`: görünüm

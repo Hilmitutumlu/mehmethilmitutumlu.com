@@ -1,0 +1,137 @@
+---
+layout: layouts/base.njk
+permalink: /ihale-takip/
+title: İhale Takip
+description: Kamu ihalelerinde idare ve yüklenici/taşeron için tarihli yol haritası. İhale ve sözleşme tarihlerinden ilan, bekleme, sözleşme, yer teslimi, iş programı, hakediş, kabul, teminat iadesi ve İSG/SGK yükümlülüklerini 4734, 4735, 6331 ve 5510 sayılı kanunlara atıfla hesaplar.
+bodyClass: ihale-sayfa
+scripts:
+  - /assets/js/ihale-veri.js
+  - /assets/js/ihale-takip.js
+---
+<section class="kap hesap ihale" id="ihale">
+  <header class="hesap-bas">
+    <h1>İhale Takip</h1>
+    <p class="giris">İhalenizin ve sözleşmenizin tarihlerini girin. Hangi belgenin, teminatın ve işin hangi tarihe kadar yapılması gerektiğini, dayandığı kanun ve yönetmelik maddesiyle birlikte zaman sırasına dizer. Bir adıma tıklayınca açıklaması ve mevzuat bağlantısı açılır.</p>
+    <p class="it-uyari">Bilgilendirme amaçlıdır. Bağlayıcı olan, ihale dokümanınız ile mevzuatın güncel metnidir. Mevzuat son kontrol: <strong>30.11.2026</strong>. Parasal limitler: <strong>01.02.2026 – 31.01.2027</strong>.</p>
+  </header>
+
+  <div class="sekme iki" role="radiogroup" aria-label="Kimin için">
+    <input type="radio" name="taraf" id="taraf-idare" value="idare" checked><label for="taraf-idare">İdare (teknik eleman)</label>
+    <input type="radio" name="taraf" id="taraf-yuklenici" value="yuklenici"><label for="taraf-yuklenici">Yüklenici / taşeron</label>
+  </div>
+
+  <div class="hesap-izgara">
+    <!-- İdare formu -->
+    <form class="girdi" id="f-idare" data-taraf="idare" autocomplete="off" onsubmit="return false">
+      <fieldset>
+        <legend>İhale</legend>
+        <div class="alan"><label for="i-tur">İşin türü</label>
+          <select id="i-tur"><option value="yapim">Yapım işi</option><option value="mal">Mal alımı</option><option value="hizmet">Hizmet alımı</option></select></div>
+        <div class="alan"><label for="i-usul">İhale usulü</label>
+          <select id="i-usul">
+            <option value="acik">Açık ihale (md. 19)</option>
+            <option value="belli">Belli istekliler (md. 20)</option>
+            <option value="pazarlik-ade">Pazarlık 21/a, d, e</option>
+            <option value="pazarlik-bc">Pazarlık 21/b, c</option>
+            <option value="pazarlik-f">Pazarlık 21/f</option>
+          </select></div>
+        <div class="alan" id="i-idaretur-kap"><label for="i-idaretur">İdare</label>
+          <select id="i-idaretur"><option value="genel">Genel bütçe kapsamında</option><option value="diger">Diğer idareler</option></select></div>
+        <div class="alan"><label for="i-ym">Yaklaşık maliyet <span class="birim">(TL, KDV hariç)</span></label><input id="i-ym" type="text" inputmode="numeric" value="25.000.000"></div>
+        <div class="alan"><label for="i-ihale">İhale (son teklif) tarihi</label><input id="i-ihale" type="date"></div>
+        <div class="alan"><label for="i-gecerlilik">Teklif geçerlilik süresi <span class="birim">(gün)</span></label><input id="i-gecerlilik" type="number" min="1" step="1" value="90"></div>
+        <label class="secim"><input type="checkbox" id="i-kisalt"> <span>Eşik üstünde ilan süresini kısalt (elektronik ilan ve EKAP'tan doküman erişimi)</span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Karar ve sözleşme</legend>
+        <p class="ipucu">Bildiğiniz tarihleri girin. Boş bırakılanlar mevzuattaki en geç sürelerle tahmin edilir.</p>
+        <div class="alan"><label for="i-karar">Komisyon kararı</label><input id="i-karar" type="date"></div>
+        <div class="alan"><label for="i-onay">İhale yetkilisi onayı</label><input id="i-onay" type="date"></div>
+        <div class="alan"><label for="i-imza">Sözleşme imzası</label><input id="i-imza" type="date"></div>
+        <div class="alan"><label for="i-bedel">Sözleşme bedeli <span class="birim">(TL, KDV hariç)</span></label><input id="i-bedel" type="text" inputmode="numeric" placeholder="boşsa yaklaşık maliyet"></div>
+        <label class="secim"><input type="checkbox" id="i-yabanci"> <span>İhale üzerinde kalan yabancı istekli (+12 gün)</span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend id="i-yurutme-baslik">Yürütme</legend>
+        <div class="alan"><label for="i-yer" id="i-yer-etiket">Yer teslim tarihi</label><input id="i-yer" type="date"></div>
+        <div class="alan" id="i-yersure-kap"><label for="i-yersure">Sözleşmedeki yer teslim süresi <span class="birim">(gün)</span></label><input id="i-yersure" type="number" min="1" step="1" placeholder="tarih yoksa"></div>
+        <div class="alan"><label for="i-sure" id="i-sure-etiket">İşin süresi <span class="birim">(gün)</span></label><input id="i-sure" type="number" min="1" step="1" value="365"></div>
+        <div class="alan" id="i-soztur-kap"><label for="i-soztur">Sözleşme türü</label>
+          <select id="i-soztur"><option value="birim">Teklif birim fiyat</option><option value="goturu">Anahtar teslimi götürü bedel</option></select></div>
+        <label class="secim"><input type="checkbox" id="i-ff"> <span>Fiyat farkı öngörülüyor</span></label>
+        <div class="alan"><label for="i-garanti" id="i-garanti-etiket">Teminat (bakım) süresi <span class="birim">(ay)</span></label><input id="i-garanti" type="number" min="0" step="1" value="12"></div>
+      </fieldset>
+    </form>
+
+    <!-- Yüklenici / taşeron formu -->
+    <form class="girdi" id="f-yuklenici" data-taraf="yuklenici" autocomplete="off" onsubmit="return false" hidden>
+      <fieldset>
+        <legend>Rol ve iş</legend>
+        <div class="alan"><label for="y-rol">Rolünüz</label>
+          <select id="y-rol"><option value="ana">Yüklenici (idareyle sözleşmeli)</option><option value="alt">Alt yüklenici (taşeron)</option></select></div>
+        <div class="alan"><label for="y-tur">İşin türü</label>
+          <select id="y-tur"><option value="yapim">Yapım işi</option><option value="hizmet">Hizmet alımı</option><option value="mal">Mal alımı</option></select></div>
+        <div class="alan"><label for="y-imza" id="y-imza-etiket">Sözleşme tarihi</label><input id="y-imza" type="date"></div>
+        <div class="alan"><label for="y-baslama" id="y-baslama-etiket">Yer teslimi / işe başlama</label><input id="y-baslama" type="date"></div>
+        <div class="alan"><label for="y-sure">İşin süresi <span class="birim">(gün)</span></label><input id="y-sure" type="number" min="1" step="1" value="365"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Çalışanlar</legend>
+        <div class="alan"><label for="y-calisan">Sahada çalışacak kişi</label><input id="y-calisan" type="number" min="1" step="1" value="25"></div>
+        <div class="alan"><label for="y-sinif">İşyeri tehlike sınıfı</label>
+          <select id="y-sinif"><option value="cok">Çok tehlikeli</option><option value="tehlikeli">Tehlikeli</option><option value="az">Az tehlikeli</option></select></div>
+        <p class="ipucu">Bina ve inşaat işlerinin çoğu çok tehlikeli sınıftadır. Kesin sınıf, SGK işyeri sicilindeki NACE koduna göre İşyeri Tehlike Sınıfları Tebliğinden bulunur.</p>
+        <label class="secim"><input type="checkbox" id="y-diger" checked> <span>Aynı sahada başka işverenler de çalışıyor</span></label>
+      </fieldset>
+    </form>
+
+    <div class="sonuc" aria-live="polite">
+      <dl class="ozet-izgara" id="ozet"></dl>
+      <div id="uyarilar"></div>
+
+      <h2 id="teminat-baslik">Teminatlar ve paralar</h2>
+      <div class="tablo-kap"><table class="cizelge it-teminat" id="teminat"></table></div>
+
+      <h2>Zaman çizelgesi</h2>
+      <div class="it-arac">
+        <label class="secim"><input type="checkbox" id="gecmis-gizle"> <span>Geçmiş adımları gizle</span></label>
+        <button type="button" class="it-dugme" id="hepsini-ac">Hepsini aç</button>
+        <button type="button" class="it-dugme" id="ics">Takvime aktar (.ics)</button>
+        <button type="button" class="it-dugme" id="yazdir">Yazdır</button>
+      </div>
+      <div class="it-serit" id="serit" aria-hidden="true"></div>
+      <div id="cizelge"></div>
+
+      <h2 id="olay">Bir şey olursa: süre hesaplayıcı</h2>
+      <p class="ipucu it-genis">İş yürürken ortaya çıkan olaylar için olayın ya da yazının size tebliğ edildiği tarihi girin.</p>
+      <div class="it-olay">
+        <div class="alan tam"><label for="o-olay">Olay</label><select id="o-olay"></select></div>
+        <div class="alan tam"><label for="o-tarih">Olay / tebliğ tarihi</label><input id="o-tarih" type="date"></div>
+      </div>
+      <div id="o-sonuc" class="it-olay-sonuc"></div>
+
+      <details class="yontem">
+        <summary>Süreler nasıl hesaplanıyor?</summary>
+        <div>
+          <ul>
+            <li>Süreler aksi yazılmadıkça <strong>takvim günüdür</strong> ve olayın ya da tebliğin ertesi günü başlar. Örneğin 10 Mart'ta tebliğ edilen 10 günlük sürenin son günü 20 Mart'tır.</li>
+            <li>Son gün hafta sonuna ya da resmî tatile denk gelirse süre, izleyen ilk iş gününe uzar (6098 sayılı TBK md. 93; 4734 md. 64 ile ihale sürelerine de uygulanır; KİK'in İhalelere Yönelik Başvurular Hakkında Yönetmeliği de aynı kuralı koyar). Böyle kayan tarihler çizelgede “tatil nedeniyle kaydı” notuyla gösterilir.</li>
+            <li>“İş günü” yazan sürelerde hafta sonları ve resmî tatiller sayılmaz. Arefe günleri (yarım gün) iş günü kabul edilir.</li>
+            <li>Dini bayram tarihleri 2025–2027 için eklidir. Daha ileri tarihlerde yalnız hafta sonu ve sabit bayramlar dikkate alınır; araç bu durumda uyarı gösterir.</li>
+            <li>Tarihi kesin olmayan adımlar (örneğin komisyon kararı girilmemişse imza tarihi) <strong>≈</strong> işaretiyle ve “tahmini” etiketiyle gösterilir. Bunlar mevzuattaki en geç sürelerle hesaplanır; gerçekleşen tarihi girdiğinizde sonraki adımlar kendiliğinden düzelir.</li>
+            <li>Yapım İşleri Genel Şartnamesi ve Tip Sözleşmedeki 1.9.2025 tarihli değişiklikler (hakediş, teknik personel, yer teslimindeki engel, yeni birim fiyat gibi) bu tarihten sonra ilanı yapılan ihaleler için geçerlidir. Daha eski ihalelerde sözleşmenizin ekindeki metin uygulanır.</li>
+            <li>Sözleşmenizde mevzuattan farklı bir süre yazıyorsa (örneğin yer teslim süresi, iş programı onay süresi, ödeme süresi) sözleşmenizdeki süre geçerlidir.</li>
+            <li>Girdiğiniz değerler yalnız bu tarayıcıda saklanır, hiçbir yere gönderilmez.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="yontem">
+        <summary>Kaynaklar</summary>
+        <div><ul id="kaynaklar"></ul></div>
+      </details>
+    </div>
+  </div>
+</section>
