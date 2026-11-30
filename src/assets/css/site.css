@@ -305,3 +305,32 @@ details.yontem li { margin-bottom: .35rem; }
 .uc3b .u-profil .nokta { fill: var(--murekkep); }
 .uc3b .u-profil text { fill: var(--arduvaz); font-family: var(--sans); }
 @media (max-width: 900px) { .uc3b .u-panel { max-height: none; overflow: visible; } }
+
+/* Ölçüyle 3B: köşe ve denklem bölümleri */
+.uc3b .u-hata { color: var(--uyari); font-weight: 600; }
+.uc3b .iki > .tam { grid-column: 1 / -1; }
+.uc3b .u-denk { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 6px 8px; align-items: center; margin-top: .7rem; }
+.uc3b .u-denk label.s { margin: 0; font-variant-numeric: tabular-nums; }
+.uc3b input[type=text] { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: .92rem; }
+.uc3b #k-noktalar { min-height: 150px; }
+.uc3b #f-yontem { margin-top: .4rem; }
+
+/* Ölçüyle 3B: tam sayfa */
+body.uc3b-tam { overflow: hidden; }
+body.uc3b-tam .ust, body.uc3b-tam .alt, body.uc3b-tam .kilavuz, body.uc3b-tam .atla { display: none; }
+body.uc3b-tam .uc3b { position: fixed; inset: 0; z-index: 50; max-width: none; margin: 0; padding: 0; background: var(--kirec); }
+body.uc3b-tam .uc3b .hesap-bas { display: none; }
+body.uc3b-tam .uc3b .u-ana { height: 100vh; height: 100dvh; gap: 0; grid-template-columns: minmax(0, 1fr) 27rem; align-items: stretch; }
+body.uc3b-tam .uc3b .u-panel { min-height: 0; }
+body.uc3b-tam .uc3b .u-sol { display: flex; flex-direction: column; gap: 8px; height: 100vh; height: 100dvh; min-height: 0; padding: 10px; }
+body.uc3b-tam .uc3b .u-sahne { flex: 1 1 auto; height: auto; min-height: 0; }
+body.uc3b-tam .uc3b .u-sol > h2 { margin: 2px 0 0; font-size: 1.05rem; }
+body.uc3b-tam .uc3b ol.adimlar { max-height: 24vh; overflow: auto; flex: none; }
+body.uc3b-tam .uc3b .u-ornek, body.uc3b-tam .uc3b .u-tarif { display: none; }
+body.uc3b-tam .uc3b .u-panel { position: static; height: 100vh; height: 100dvh; max-height: none; overflow: auto; border-radius: 0; border-width: 0 0 0 1px; }
+@media (max-width: 900px) {
+  body.uc3b-tam .uc3b .u-ana { grid-template-columns: minmax(0, 1fr); grid-template-rows: 46vh minmax(0, 1fr); }
+  body.uc3b-tam .uc3b .u-sol { height: 46vh; }
+  body.uc3b-tam .uc3b .u-sol > h2, body.uc3b-tam .uc3b ol.adimlar { display: none; }
+  body.uc3b-tam .uc3b .u-panel { height: auto; border-width: 1px 0 0; }
+}

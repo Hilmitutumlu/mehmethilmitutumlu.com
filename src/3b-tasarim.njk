@@ -2,31 +2,36 @@
 layout: layouts/base.njk
 permalink: /3b-tasarim/
 title: Ölçüyle 3B
-description: Fareyle çizmeden, ölçü yazarak 3B model kurma aracı. Şekli noktalar ya da kalıplarla çizin; kalınlık verin, döndürün ya da boru çekin; parçaları yüzlerinden bağlayın.
+description: Fareyle çizmeden, ölçü yazarak 3B model kurma aracı. Kalıplar, noktalar, 3B köşe koordinatları ve denklemlerle çizin; parçaları yüzlerinden bağlayın; STL olarak indirin.
 scripts:
   - /assets/vendor/three/three.min.js
   - /assets/vendor/three/OrbitControls.js
   - /assets/vendor/three/BufferGeometryUtils.js
+  - /assets/vendor/three/ConvexHull.js
+  - /assets/vendor/three/ConvexGeometry.js
+  - /assets/js/ifade.js
   - /assets/js/olcuyle3b.js
 ---
 <section class="kap uc3b">
   <header class="hesap-bas">
     <h1>Ölçüyle 3B</h1>
-    <p class="giris">Fareyle çizim yok. Şekli noktalarla ya da hazır kalıplarla tarif edin, kalınlık vererek, döndürerek ya da boru çekerek 3B yapın, sonra başka bir parçanın yüzüne bağlayın. Fare yalnız modele bakmak için. <a href="#kilavuz">Kullanım kılavuzu</a> sayfanın altında.</p>
+    <p class="giris">Fareyle çizim yok. Parçayı kalıplarla, noktalarla, 3B köşe koordinatlarıyla ya da denklemle tarif edin, başka bir parçanın yüzüne bağlayın, STL olarak indirin. Fare yalnız modele bakmak için. <a href="#kilavuz">Kullanım kılavuzu</a> sayfanın altında.</p>
   </header>
 
   <div class="u-ana">
     <div class="u-sol">
       <div class="u-sahne" id="sahne">
         <div class="u-sahne-ust">
+          <button id="b-tam" type="button" aria-pressed="false">Tam sayfa</button>
           <button id="b-sigdir" type="button">Görünümü sığdır</button>
           <button id="b-geri" type="button">Geri al</button>
+          <button id="b-stl" type="button">STL indir</button>
         </div>
         <p class="u-ipucu">Sürükleyerek döndürün, tekerlekle yakınlaştırın, sağ tuşla kaydırın.</p>
       </div>
       <h2>Montaj adımları</h2>
       <ol class="adimlar" id="adimlar"></ol>
-      <p class="u-ornek">Açılışta örnek olarak küçük bir bağ evi yüklüdür: üçgen çatı, kemerli kapı, halka pencere, boru çardak kemeri, tornalanmış saksı ve su deposu. Bir adıma tıklayınca o parça düzenlenir.</p>
+      <p class="u-ornek">Açılışta örnek olarak küçük bir bağ evi yüklüdür: üçgen çatı, kemerli kapı, halka pencere, boru çardak kemeri, tornalanmış saksı, su deposu, denklemle çizilmiş sarmal bitki desteği ve köşe koordinatlarıyla çizilmiş basamak taşı. Bir adıma tıklayınca o parça düzenlenir.</p>
       <details class="u-tarif">
         <summary>Tarifi kopyala ya da yapıştır</summary>
         <p class="u-not">Model, aşağıdaki kısa tariften ibarettir. Kopyalayıp saklayabilir, başka zaman buraya yapıştırıp yükleyebilirsiniz.</p>
@@ -44,6 +49,8 @@ scripts:
       <div class="sec" id="f-hazir"></div>
 
       <h3 class="u-bolum">1. Şekil</h3>
+      <div class="sec" id="f-yontem" aria-label="Çizim yöntemi"></div>
+      <div id="sekil-kap">
       <label class="s" for="f-kalip">Kalıp</label>
       <select id="f-kalip"></select>
       <div id="kalip-kap">
@@ -59,9 +66,55 @@ scripts:
         <div id="f-yol" class="u-yol"></div>
         <button type="button" id="b-adim" class="u-kucuk">Adım ekle</button>
       </div>
-      <div class="u-profil" id="f-profil"></div>
-      <p class="u-not" id="f-olcu-not"></p>
+      </div>
 
+      <div id="kose-kap" hidden>
+        <label class="s" for="k-noktalar">Köşe koordinatları: her satıra bir nokta, x y z (mm)</label>
+        <textarea id="k-noktalar" rows="7" spellcheck="false" autocapitalize="off"></textarea>
+        <p class="u-not" id="k-bilgi"></p>
+        <label class="s">Noktalar nasıl birleşsin</label>
+        <div class="sec" id="k-mod"></div>
+        <div id="k-yuz-kap" hidden>
+          <label class="s" for="k-yuzler">Yüzler: her satıra bir yüzün köşe numaraları</label>
+          <textarea id="k-yuzler" rows="5" spellcheck="false" placeholder="1 2 3 4"></textarea>
+        </div>
+        <div id="k-bag-kap" hidden>
+          <label class="s" for="k-baglar">Çubuklar: her satıra birleşecek iki nokta</label>
+          <textarea id="k-baglar" rows="4" spellcheck="false" placeholder="1-2"></textarea>
+          <label class="s" for="k-cap">Çubuk çapı</label>
+          <input id="k-cap" type="number" min="1" step="5" inputmode="decimal">
+        </div>
+        <p class="u-not" id="k-mod-not"></p>
+      </div>
+
+      <div id="denk-kap" hidden>
+        <div class="sec" id="d-tur"></div>
+        <div class="u-denk">
+          <label class="s" for="d-x" id="l-dx">x =</label><input id="d-x" type="text" spellcheck="false" autocapitalize="off">
+          <label class="s" for="d-y" id="l-dy">y =</label><input id="d-y" type="text" spellcheck="false" autocapitalize="off">
+          <label class="s" for="d-z" id="l-dz">z =</label><input id="d-z" type="text" spellcheck="false" autocapitalize="off">
+        </div>
+        <div class="iki" id="d-yuzey-kap">
+          <div><label class="s" for="d-u0">u başlangıç</label><input id="d-u0" type="text" spellcheck="false"></div>
+          <div><label class="s" for="d-u1">u bitiş</label><input id="d-u1" type="text" spellcheck="false"></div>
+          <div><label class="s" for="d-nu">u adım sayısı</label><input id="d-nu" type="number" min="2" step="1"></div>
+          <div><label class="s" for="d-v0">v başlangıç</label><input id="d-v0" type="text" spellcheck="false"></div>
+          <div><label class="s" for="d-v1">v bitiş</label><input id="d-v1" type="text" spellcheck="false"></div>
+          <div><label class="s" for="d-nv">v adım sayısı</label><input id="d-nv" type="number" min="2" step="1"></div>
+        </div>
+        <div class="iki" id="d-egri-kap" hidden>
+          <div><label class="s" for="d-t0">t başlangıç</label><input id="d-t0" type="text" spellcheck="false"></div>
+          <div><label class="s" for="d-t1">t bitiş</label><input id="d-t1" type="text" spellcheck="false"></div>
+          <div><label class="s" for="d-n">Nokta sayısı</label><input id="d-n" type="number" min="2" step="10"></div>
+          <div><label class="s" for="d-cap">Boru çapı</label><input id="d-cap" type="number" min="1" step="5"></div>
+        </div>
+        <p class="u-not">Açılar radyandır; π için pi yazın. Ondalıkta nokta kullanın (2.5). Kullanılabilen işlevler: sin, cos, tan, sqrt, abs, exp, ln, pow, min, max ve diğerleri (kılavuzda).</p>
+      </div>
+
+      <div class="u-profil" id="f-profil"></div>
+      <p class="u-not" id="f-olcu-not" aria-live="polite"></p>
+
+      <div id="bicim-kap">
       <h3 class="u-bolum">2. 3B biçim</h3>
       <div class="sec" id="f-islem"></div>
       <div id="duzlem-kap"><label class="s">Çizim düzlemi</label><div class="sec" id="f-duzlem"></div></div>
@@ -71,8 +124,9 @@ scripts:
         <div id="cap-kap"><label class="s" for="f-cap">Boru çapı</label><input id="f-cap" type="number" min="1" step="5" inputmode="decimal"></div>
       </div>
       <p class="u-not" id="islem-not"></p>
+      </div>
 
-      <h3 class="u-bolum">3. Bağlantı</h3>
+      <h3 class="u-bolum" id="baglanti-baslik">3. Bağlantı</h3>
       <label class="s" for="f-hedef">Neye bağlanacak</label>
       <select id="f-hedef"></select>
       <div id="yuz-kap">
@@ -93,6 +147,7 @@ scripts:
         <button class="u-ana-d" id="b-kaydet" type="submit">Ekle</button>
         <button id="b-vazgec" type="button" hidden>Vazgeç</button>
         <button id="b-sil" type="button" hidden>Sil</button>
+        <button id="b-stl-parca" type="button" hidden>Bu parçayı STL indir</button>
       </div>
       <p class="u-not" id="f-not" aria-live="polite"></p>
     </form>
@@ -107,19 +162,23 @@ scripts:
 
 ### Temel fikir
 
-Her parça üç adımda tarif edilir:
+Her parça önce **nasıl çizileceği** seçilerek tarif edilir. Üç yöntem vardır:
 
-1. **Şekil:** Parçanın düz (2B) şekli. Ya hazır bir kalıptan (üçgen, dikdörtgen, daire…) ya da noktadan noktaya giden bir yolla çizilir.
-2. **3B biçim:** Bu şekil üç yoldan biriyle cisme dönüşür: kalınlık verilir, bir eksen etrafında döndürülür (torna) ya da yolu boyunca boru çekilir.
-3. **Bağlantı:** Cisim, başka bir parçanın bir yüzüne ve o yüzün bir noktasına oturtulur.
+| Yöntem | Ne zaman |
+|---|---|
+| **Düz şekil** | Parça düz bir kesitten türetilebiliyorsa: kalıp ya da noktalarla 2B şekil çizilir, sonra kalınlık verilir, döndürülür ya da boru çekilir. Çoğu parça için en kolayı budur. |
+| **Köşe koordinatları** | Parçanın her köşesinin 3B koordinatı biliniyorsa: eğik kesilmiş bloklar, piramitler, taş, düzensiz cisimler, çubuk kafesler. |
+| **Denklem (3B)** | Yüzey ya da eğri bir denklemle tarif edilebiliyorsa: simit, kubbe, eyer yüzeyi, sarmal yay. |
+
+Sonra cisim, başka bir parçanın bir yüzüne ve o yüzün bir noktasına **bağlanır**.
 
 Konum hiçbir zaman elle hesaplanmaz. Bir parçanın ölçüsünü değiştirdiğinizde ona bağlı bütün parçalar kendiliğinden yeni yerine gider. Yönler her zaman şöyledir: **sağ** x, **arka** y, **üst** z. Bütün ölçüler milimetredir.
 
 ### Hazır parçalar
 
-Formun başındaki **Hazır parçalar** düğmeleri, sık kullanılan cisimleri tek tıkla kurar: kutu, silindir, küre, koni, üçgen prizma, boru, çubuk ve köşebent. Her biri aslında bir kalıp ile bir 3B biçimin birleşimidir. Örneğin koni, dik üçgenin döndürülmesidir. Düğmeye bastıktan sonra ölçüleri değiştirebilirsiniz.
+Formun başındaki **Hazır parçalar** düğmeleri, sık kullanılan cisimleri tek tıkla kurar: kutu, silindir, küre, koni, üçgen prizma, boru, çubuk, köşebent, elips, piramit, simit ve sarmal yay. Her biri yukarıdaki yöntemlerden birinin hazır doldurulmuş hâlidir. Örneğin koni, dik üçgenin döndürülmesi; piramit, beş köşenin dış kabuğu; simit ise bir denklem yüzeyidir. Düğmeye bastıktan sonra ölçüleri değiştirebilirsiniz.
 
-### 1. Şekil: kalıplar
+### Düz şekil: kalıplar
 
 **Kalıp** listesinden bir şekil seçip ölçülerini girin:
 
@@ -133,10 +192,11 @@ Formun başındaki **Hazır parçalar** düğmeleri, sık kullanılan cisimleri 
 | Halka | Dış çap, iç çap (ortası delik) |
 | Kemerli kapı | En, toplam yükseklik (üstü yarım daire) |
 | L, U, T profil | En, boy, et kalınlığı |
+| Denklem eğrisi x(t), y(t) | x ve y için birer denklem, t aralığı ve nokta sayısı. Varsayılanı bir elipstir. |
 
 Kalıplar, serbest yolun üstüne kurulmuştur: Her kalıp, aşağıda anlatılan adımları sizin yerinize üretir. **Noktalara çevir ve düzenle** düğmesi kalıbı adımlara açar; sonra istediğiniz noktayı değiştirebilir, adım ekleyip silebilirsiniz. Halkanın deliği bu çevirmede korunmaz.
 
-### 1. Şekil: noktalarla serbest yol
+### Düz şekil: noktalarla serbest yol
 
 Kalıp listesinde **Serbest (noktalarla)** seçildiğinde şekli kendiniz tarif edersiniz:
 
@@ -165,7 +225,7 @@ Hedef türünü değiştirdiğinizde adımın vardığı nokta yerinde kalır; d
 
 Şeklin altındaki çizim, şeklin düz hâlini anında gösterir. Altında cismin 3B dış ölçüleri yazar.
 
-### 2. 3B biçim
+### Düz şekil: 3B biçim
 
 | Biçim | Ne yapar | Ayarlar |
 |---|---|---|
@@ -179,7 +239,37 @@ Hedef türünü değiştirdiğinizde adımın vardığı nokta yerinde kalır; d
 - **Önden:** Şekil karşıdan bakılan yüze çizilir (x sağa, y yukarı), kalınlık ön-arka yönündedir. Çatı üçgeni, kapı, kemer için.
 - **Yandan:** Şekil yan yüze çizilir (x arkaya, y yukarı), kalınlık sağa doğrudur. Köşebent ve profil kesitleri için.
 
-### 3. Bağlantı
+### Köşe koordinatları
+
+Her satıra bir köşenin **x y z** koordinatını yazın (mm). Sayılar arasında boşluk, sekme ya da noktalı virgül olabilir; bir tablodan kopyalayıp yapıştırabilirsiniz. Noktalar yukarıdan aşağı 1, 2, 3… diye numaralanır. Noktaların nasıl birleşeceğini seçin:
+
+| Seçenek | Ne yapar |
+|---|---|
+| **Dış kabuk** | Noktaları dıştan saran en küçük kapalı cismi kendiliğinden kurar. Yalnız köşeleri yazmak yeter. Piramit, eğik kesilmiş blok, taş gibi dışbükey cisimler için. |
+| **Yüzleri ben yazarım** | Her satıra bir yüzün köşe numaralarını yazarsınız (örnek: 1 2 3 4). Köşeleri, cisme dışarıdan bakınca saat yönünün tersine sıralayın. İçe dönük (girintili) cisimler için. |
+| **Çubuklar** | Her satıra birleşecek iki nokta yazarsınız (örnek: 1-2). Boş bırakılırsa noktalar sırayla birleştirilir. Kafes, çerçeve ve kubbe iskeleti için. |
+
+Hazır parçalardaki **Piramit** bu yöntemin örneğidir.
+
+### Denklem (3B)
+
+İki tür vardır:
+
+- **Yüzey x(u,v), y(u,v), z(u,v):** u ve v iki değişkendir; her biri kendi aralığında taranır ve yüzey ağ gibi örülür. Örneğin simit (torus): x = (300+100·cos v)·cos u, y = (300+100·cos v)·sin u, z = 100·sin v; u ve v 0'dan 2π'ye.
+- **Eğri x(t), y(t), z(t):** t tek değişkendir; eğri boyunca verilen çapta kesintisiz bir boru çekilir. Örneğin sarmal yay: x = 100·cos t, y = 100·sin t, z = 20·t; t 0'dan 8π'ye.
+
+Düz şekilde de **Denklem eğrisi x(t), y(t)** kalıbı vardır; böylece denklemle çizilen bir 2B şekle kalınlık verebilir ya da onu döndürebilirsiniz. Örneğin x = 300·cos(t)^3, y = 300·sin(t)^3 dört köşeli bir yıldız (astroid) çizer.
+
+**Denklem yazım kuralları:**
+
+- Ondalıkta nokta kullanın: 2.5. Virgül yalnız işlev bağımsız değişkenlerini ayırır: pow(t, 2).
+- Açılar radyandır. π için **pi** yazın; 180° = pi.
+- İşlemler: + − * / ve üs için ^ (t^2). Çarpma işareti atlanabilir: 2t, 3(t+1), 2pi.
+- İşlevler: sin, cos, tan, asin, acos, atan, atan2, sinh, cosh, tanh, sqrt (ya da kok), abs, exp, ln, log10, pow, min, max, floor, ceil, round, sign, mod.
+- Sabitler: pi, e.
+- Yazım hatası olursa ölçü satırında kırmızı bir açıklama çıkar.
+
+### Bağlantı
 
 1. **Neye bağlanacak:** Hedef parçayı ya da zemini seçin. Son eklenen parça varsayılan olarak seçili gelir.
 2. **Hangi yüzüne:** üst, alt, sağ, sol, ön ya da arka. Seçilen yüz sahnede renkle işaretlenir.
@@ -203,6 +293,17 @@ Yüzler, parçanın dış ölçülerini saran kutunun yüzleridir. Yuvarlak ya d
 - **Silmek:** Düzenlerken **Sil**'e basın. Parçaya bağlı olan parçalar da onunla birlikte silinir; düğme kaç parçanın gideceğini yazar.
 - **Geri almak:** Sahnenin üstündeki **Geri al** son ekleme, güncelleme ya da silmeyi geri alır.
 
+### Tam sayfa çalışmak
+
+Sahnenin üstündeki **Tam sayfa** düğmesi aracı bütün pencereye yayar: solda sahne ve montaj adımları, sağda form. Form kendi içinde kayar, sahne hep görünür kalır. **Sayfaya dön** ya da Esc tuşu normal görünüme döndürür. Tarayıcınız tam sayfa tercihinizi hatırlar.
+
+### STL olarak indirmek
+
+- **STL indir** (sahnenin üstünde) bütün modeli tek bir STL dosyası olarak indirir.
+- Bir parçayı düzenlerken **Bu parçayı STL indir** yalnız o parçayı, modeldeki yerinde indirir.
+
+Birim milimetredir; dilimleyici programlar (Cura, PrusaSlicer, Bambu Studio) STL'yi mm olarak açar. Kalınlık verilmiş, döndürülmüş ve dış kabuklu parçalar kapalı cisimdir, doğrudan basılabilir. Boru ve çubuk parçaları birbirinin içine geçen silindir ve kürelerden oluşur; dilimleyiciler bunları genellikle sorunsuz birleştirir. Denklem yüzeyleri, simit ya da küre gibi kendi üstüne kapanmıyorsa yalnız bir zar olur ve basılamaz.
+
 ### Modeli saklamak
 
 Model tarayıcınızda kendiliğinden saklanır. Başka bir bilgisayarda açmak ya da yedeklemek için **Tarifi kopyala ya da yapıştır** bölümündeki metni kopyalayın; geri yüklemek için aynı kutuya yapıştırıp **Yapıştırılanı yükle**'ye basın. **Örneği yükle** açılıştaki bağ evini, **Boş sayfa** yeni bir modeli açar. İkisinden sonra da Geri al ile önceki modele dönebilirsiniz.
@@ -213,10 +314,11 @@ Model tarayıcınızda kendiliğinden saklanır. Başka bir bilgisayarda açmak 
 - Çatı gibi kesitli parçaları **Önden** düzlemde çizip kalınlıkla uzatın.
 - Kemer, çerçeve ve kafes için serbest yolu **Boru** biçimiyle kullanın.
 - Simetrik cisimleri (saksı, kubbe, küp, kase) yarım kesitini çizip döndürerek yapın. Et kalınlığı için kesiti kapalı ve ince çizin.
+- Bir nesne düz bir kesitle tarif edilemiyorsa köşe koordinatlarına ya da denkleme geçin. Her cisim, yeterince köşesi ve yüzü yazılırsa tarif edilebilir; STL dosyası da aslında yalnızca köşelerden ve üçgen yüzlerden oluşur.
 
 ### Henüz olmayanlar
 
-STL olarak dışa aktarma, çoğaltma (dizi), değişkenler ve delik açma sonraki sürümlerde eklenecek.
+Çoğaltma (dizi), değişkenler ve bir cismi diğerinden çıkararak delik açma sonraki sürümlerde eklenecek.
 {% endrenderTemplate %}
 </div>
 </section>
