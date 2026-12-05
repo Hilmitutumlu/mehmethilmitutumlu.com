@@ -207,7 +207,9 @@ function sesleriYukle(){if(!ss)return;
   secili=sesler.find(v=>v.name===k)||sesler[0]||null;
   const sel=$('#ses-sec');if(!sel)return;
   sel.innerHTML=sesler.length?sesler.map((v,i)=>`<option value="${i}"${v===secili?' selected':''}>${sesAd(v)}</option>`).join(''):'<option>Türkçe ses bulunamadı</option>';
-  sel.disabled=!sesler.length}
+  sel.disabled=!sesler.length;
+  const ip=$('#ses-ipucu');if(ip){const iyi=sesler.some(v=>puan(v)>0);
+    ip.hidden=iyi;ip.innerHTML=/Android|iPhone|iPad/i.test(navigator.userAgent)?'Bu cihazda Türkçe kadın sesi yok. Telefon ayarlarından Türkçe metin okuma sesi indirilebilir.':'Bu tarayıcıda Türkçe kadın sesi yok. Daha doğal kadın sesi (Emel) için sayfayı <b>Microsoft Edge</b> ile açın.'}}
 if(ss){sesleriYukle();speechSynthesis.onvoiceschanged=sesleriYukle}
 function say(t,force){if(!(force||st.ses)||!ss)return;speechSynthesis.cancel();
   konusma(t).split(/(?<=[.!?])\s+/).filter(Boolean).forEach(p=>{const u=new SpeechSynthesisUtterance(p);

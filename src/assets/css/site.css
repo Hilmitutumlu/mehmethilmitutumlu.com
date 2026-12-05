@@ -520,3 +520,4 @@ body.uc3b-tam .uc3b .u-panel { position: static; height: 100vh; height: 100dvh; 
 .bilsem .secmeli .stem .opt{min-height:clamp(110px,26dvh,220px)}
 .bilsem .secmeli .stem .opt svg{max-width:150px;max-height:20dvh}
 @media (max-height:720px) and (min-width:761px){.bilsem .not{display:none}}
+.bilsem .ipucu{margin:0;font-size:12.5px;line-height:1.4;background:#fff8e1;border-radius:8px;padding:6px 8px}
