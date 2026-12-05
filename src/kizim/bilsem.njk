@@ -7,15 +7,22 @@ bodyClass: bilsem-sayfa
 scripts:
   - /assets/js/bilsem.js
 ---
-<section class="kap bilsem">
-  <p><a class="bag" href="/kizim/">‹ Kızım</a></p>
-  <h1>BİLSEM Alıştırma</h1>
-  <p class="sub sessiz">1. sınıf için şekil ve düşünme soruları. Sorular her seferinde yeniden üretilir.</p>
-  <div class="oyun">
+<div class="bilsem">
+  <aside class="yan">
+    <a class="bag geri" href="/kizim/">‹ Kızım</a>
+    <h1>BİLSEM Alıştırma</h1>
+    <h2 class="kb">Soru tipi</h2>
     <nav id="modes" aria-label="Soru tipi"></nav>
-    <div class="lv" id="levels"></div>
-    <div class="bar"><span id="score"></span><label><input type="checkbox" id="ses" checked> Sesli oku</label></div>
-    <div id="app"></div>
-  </div>
-  <p class="not">Ebeveyn notu: Sorular gerçek sınav sorularının kopyası değildir; BİLSEM tarzı soru tiplerinden esinlenerek bilgisayarda kuralla üretilir. Zorluk seviyeleri yaklaşıktır. "Sesli oku" telefonun ya da tarayıcının Türkçe sesini kullanır.</p>
-</section>
+    <h2 class="kb">Seviye</h2>
+    <div class="lv" id="levels" aria-label="Seviye"></div>
+    <div id="score"></div>
+    <h2 class="kb">Ses</h2>
+    <div class="ses">
+      <label><input type="checkbox" id="ses" checked> Soruları sesli oku</label>
+      <div class="ses-satir"><select id="ses-sec" aria-label="Okuyan ses"></select><button class="kucuk" data-act="dinle" title="Sesi dinle">▶</button></div>
+      <button class="kucuk" id="tam" data-act="tam">⛶ Tam ekran</button>
+    </div>
+    <p class="not">Ebeveyn notu: Sorular gerçek sınav sorularının kopyası değildir; BİLSEM tarzı soru tiplerinden esinlenerek kuralla üretilir. Zorluk seviyeleri yaklaşıktır. Ses, cihazdaki Türkçe seslerden en iyisi seçilerek okunur.</p>
+  </aside>
+  <div id="app"></div>
+</div>

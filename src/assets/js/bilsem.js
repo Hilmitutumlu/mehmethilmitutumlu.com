@@ -187,31 +187,54 @@ if(typeof document!=='undefined'){
 const $=s=>document.querySelector(s);
 const st={mode:'oruntu',lv:'kolay',q:null,ok:0,bad:0,den:null,ses:true,showSol:false,review:null};
 const LV={kolay:'Kolay',orta:'Orta',zor:'Zor'};
-const strip=s=>s.replace(/<[^>]+>/g,'');
 const cur=()=>st.mode!=='deneme'?st.q:st.review!==null?st.den.list[st.review]:st.den.list[st.den.i];
 
-let trVoice=null;
-function loadVoices(){if(!('speechSynthesis' in window))return;trVoice=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang))||null}
-if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
-function say(t,force){if(!(force||st.ses)||!('speechSynthesis' in window))return;speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(strip(t));u.lang='tr-TR';u.rate=.9;if(trVoice)u.voice=trVoice;speechSynthesis.speak(u)}
+/* --- ses: en iyi Türkçe kadın sesini seç, telaffuz düzeltmeleri --- */
+const LN={A:'A',B:'Be',C:'Ce',D:'De',E:'E'};
+const SIRA=['','birinci','ikinci','üçüncü','dördüncü','beşinci','altıncı','yedinci','sekizinci','dokuzuncu','onuncu'];
+const konusma=t=>t.replace(/<[^>]+>/g,'').replace(/→/g,',').replace(/(\d+)°/g,'$1 derece')
+  .replace(/(\d+)\. (satır|sütun|sıra)/g,(m,n,w)=>(SIRA[+n]||n)+' '+w).replace(/[()]/g,', ').replace(/\s+([,.])/g,'$1').replace(/\s+/g,' ').trim();
+const ss='speechSynthesis' in window;let sesler=[],secili=null;
+const puan=v=>{const n=v.name;let p=0;
+  if(/natural|online|neural|premium|enhanced|wavenet/i.test(n))p+=10;
+  if(/emel|yelda|seda|filiz|google|female|kadın/i.test(n))p+=6;
+  if(/tolga|ahmet|cem\b|male/i.test(n)&&!/female/i.test(n))p-=20;
+  return p};
+const sesAd=v=>v.name.replace(/\s*-\s*Turkish.*$/i,'').replace(/^Microsoft\s+/,'').replace(/\s*\(Natural\)/i,' (doğal)');
+function sesleriYukle(){if(!ss)return;
+  sesler=speechSynthesis.getVoices().filter(v=>/^tr/i.test(v.lang)).sort((a,b)=>puan(b)-puan(a));
+  let k=null;try{k=localStorage.getItem('bilsem-ses')}catch(e){}
+  secili=sesler.find(v=>v.name===k)||sesler[0]||null;
+  const sel=$('#ses-sec');if(!sel)return;
+  sel.innerHTML=sesler.length?sesler.map((v,i)=>`<option value="${i}"${v===secili?' selected':''}>${sesAd(v)}</option>`).join(''):'<option>Türkçe ses bulunamadı</option>';
+  sel.disabled=!sesler.length}
+if(ss){sesleriYukle();speechSynthesis.onvoiceschanged=sesleriYukle}
+function say(t,force){if(!(force||st.ses)||!ss)return;speechSynthesis.cancel();
+  konusma(t).split(/(?<=[.!?])\s+/).filter(Boolean).forEach(p=>{const u=new SpeechSynthesisUtterance(p);
+    u.lang='tr-TR';u.rate=.92;u.pitch=1.05;if(secili)u.voice=secili;speechSynthesis.speak(u)})}
 const speakQ=f=>{const q=cur();if(q)say(q.speak||q.prompt,f)};
+const cevapSesi=q=>`Doğru cevap ${LN[L[q.ans]]}.`;
 
 function newQ(){st.q={...TYPES[st.mode].g(st.lv),chosen:null};st.showSol=false;render()}
 function startDeneme(){const t=shuffle(Object.keys(TYPES).flatMap(k=>[k,k]));
   st.den={list:t.map(k=>({...TYPES[k].g(st.lv),chosen:null})),i:0,done:false};st.review=null;render()}
 
 function card(q,o){
-  return `<div class="card"><div class="qh"><span class="tag">${o.head}</span><button class="spk" data-act="speak" aria-label="Sesli oku">🔊</button></div>
-  <p class="prompt">${q.prompt}</p><div class="stem">${q.stem(o.sol)}</div>
-  <div class="opts">${q.opts.map((h,i)=>{let c='opt';if(o.marks){if(i===q.ans)c+=' ok';else if(i===q.chosen)c+=' no'}else if(i===q.chosen)c+=' sel';
-    return `<button class="${c}" data-opt="${i}" aria-label="Şık ${L[i]}"><b>${L[i]}</b>${h}</button>`}).join('')}</div>
-  ${o.fb?`<div class="fb ${o.fbc}">${o.fb}</div>`:''}
-  ${o.sol?`<div class="sol"><h3>Çözüm · Doğru cevap: ${L[q.ans]}</h3><p>${q.sol}</p></div>`:''}
-  <div class="acts">${o.acts}</div></div>`}
+  const stem=q.stem(o.sol);
+  const opts=`<div class="opts${q.opts.length>4?' n5':''}">${q.opts.map((h,i)=>{let c='opt';if(o.marks){if(i===q.ans)c+=' ok';else if(i===q.chosen)c+=' no'}else if(i===q.chosen)c+=' sel';
+      return `<button class="${c}" data-opt="${i}" aria-label="Şık ${L[i]}"><b>${L[i]}</b>${h}</button>`}).join('')}</div>`;
+  return `<div class="card${stem?'':' secmeli'}">
+  <div class="qh"><span class="tag">${o.head}</span><button class="spk" data-act="speak" aria-label="Soruyu sesli oku" title="Soruyu sesli oku">🔊</button></div>
+  <div class="soru"><p class="prompt">${q.prompt}</p><div class="stem">${stem||opts}</div></div>
+  <div class="cevap">
+    ${stem?opts:''}
+    ${o.fb?`<div class="fb ${o.fbc}">${o.fb}</div>`:''}
+    ${o.sol?`<div class="sol"><h3>Çözüm · Doğru cevap: ${L[q.ans]}</h3><p>${q.sol}</p></div>`:''}
+    <div class="acts">${o.acts}</div>
+  </div></div>`}
 
 function render(){
-  $('#modes').innerHTML=[...Object.entries(TYPES).map(([k,v])=>[k,v.ad]),['deneme','📝 Deneme (10 soru)']].map(([k,a])=>`<button data-mode="${k}" class="${st.mode===k?'on':''}">${a}</button>`).join('');
+  $('#modes').innerHTML=[...Object.entries(TYPES).map(([k,v])=>[k,v.ad]),['deneme','📝 Deneme']].map(([k,a])=>`<button data-mode="${k}" class="${st.mode===k?'on':''}">${a}</button>`).join('');
   $('#levels').innerHTML=Object.entries(LV).map(([k,a])=>`<button data-lv="${k}" class="${st.lv===k?'on':''}">${a}</button>`).join('');
   const app=$('#app');
   if(st.mode!=='deneme'){const q=st.q,ans=q.chosen!==null;
@@ -221,43 +244,48 @@ function render(){
       acts:`<button data-act="sol">${st.showSol?'Çözümü gizle':'Çözümü gör'}</button><button class="pri" data-act="next">Yeni soru ›</button>`});
     return}
   const d=st.den,n=d.list.length;
-  $('#score').textContent=d.done?`Deneme · ${LV[st.lv]}`:`Deneme · ${d.list.filter(q=>q.chosen!==null).length}/${n} cevaplandı`;
+  $('#score').textContent=d.done?'Deneme bitti':`Deneme: ${d.list.filter(q=>q.chosen!==null).length}/${n} cevaplandı`;
   if(!d.done){const q=d.list[d.i];
-    app.innerHTML=card(q,{head:`Soru ${d.i+1}/${n} · ${q.tip}`,marks:false,sol:false,
+    app.innerHTML=card(q,{head:`Deneme · Soru ${d.i+1}/${n} · ${q.tip}`,marks:false,sol:false,
       acts:`<button data-act="prev" ${d.i===0?'disabled':''}>‹ Önceki</button><button class="pri" data-act="dnext">${d.i===n-1?'Bitir ✓':'Sonraki ›'}</button>`});return}
   if(st.review!==null){const i=st.review,q=d.list[i];
     app.innerHTML=card(q,{head:`İnceleme · Soru ${i+1}/${n} · ${q.tip}`,marks:true,sol:true,
       fb:q.chosen===null?'Boş bırakıldı':q.chosen===q.ans?'Doğru cevaplandı ✓':`Verilen cevap: ${L[q.chosen]} (yanlış)`,fbc:q.chosen===null?'mut':q.chosen===q.ans?'ok':'no',
-      acts:`<button data-act="rprev" ${i===0?'disabled':''}>‹</button><button data-act="back">Sonuçlar</button><button data-act="rnext" ${i===n-1?'disabled':''}>›</button>`});return}
+      acts:`<button data-act="rprev" ${i===0?'disabled':''}>‹ Önceki</button><button data-act="back">Sonuçlar</button><button data-act="rnext" ${i===n-1?'disabled':''}>Sonraki ›</button>`});return}
   const dg=d.list.filter(q=>q.chosen===q.ans).length,bos=d.list.filter(q=>q.chosen===null).length;
   const msg=dg>=9?'Harika! 🌟':dg>=7?'Çok iyi! 👏':dg>=5?'Güzel, biraz daha pratikle daha da iyi olacak.':'Çözümlere birlikte bakalım, sonra tekrar deneyelim.';
-  app.innerHTML=`<div class="card res"><h2>Deneme bitti!</h2><p class="big">${dg} / ${n}</p><p>${dg} doğru · ${n-dg-bos} yanlış · ${bos} boş</p><p>${msg}</p>
-  <ol class="rl">${d.list.map((q,i)=>`<li><span>${q.chosen===null?'➖':q.chosen===q.ans?'✅':'❌'} ${i+1}. ${q.tip}</span><button data-act="rev" data-i="${i}">Çözüm</button></li>`).join('')}</ol>
-  <button class="btn pri" data-act="again">Yeni deneme</button></div>`;
+  app.innerHTML=`<div class="card res"><div class="qh"><span class="tag">Deneme · ${LV[st.lv]}</span></div>
+  <div class="soru"><h2>Deneme bitti!</h2><p class="big">${dg} / ${n}</p><p>${dg} doğru · ${n-dg-bos} yanlış · ${bos} boş</p><p>${msg}</p><p><button class="btn pri" data-act="again">Yeni deneme</button></p></div>
+  <div class="cevap"><ol class="rl">${d.list.map((q,i)=>`<li><span>${q.chosen===null?'➖':q.chosen===q.ans?'✅':'❌'} ${i+1}. ${q.tip}</span><button data-act="rev" data-i="${i}">Çözüm</button></li>`).join('')}</ol></div></div>`;
 }
 
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.closest('.bilsem'))return;
   if(b.dataset.mode){st.mode=b.dataset.mode;st.review=null;st.mode==='deneme'?startDeneme():newQ();speakQ();return}
   if(b.dataset.lv){st.lv=b.dataset.lv;st.review=null;st.mode==='deneme'?startDeneme():newQ();speakQ();return}
   if(b.dataset.opt!==undefined){const i=+b.dataset.opt;
     if(st.mode==='deneme'){if(st.den.done)return;cur().chosen=i;render();return}
     const q=st.q;if(q.chosen!==null)return;q.chosen=i;
-    if(i===q.ans){st.ok++;say('Aferin, doğru!')}else{st.bad++;say('Olmadı. Doğru cevap '+L[q.ans])}
+    if(i===q.ans){st.ok++;say('Aferin, doğru!')}else{st.bad++;say('Olmadı. '+cevapSesi(q))}
     render();return}
   const d=st.den;
   switch(b.dataset.act){
     case 'speak':speakQ(true);break;
-    case 'sol':st.showSol=!st.showSol;render();if(st.showSol)say(st.q.sol);break;
+    case 'sol':st.showSol=!st.showSol;render();if(st.showSol)say(cevapSesi(st.q)+' '+st.q.sol);break;
     case 'next':newQ();speakQ();break;
-    case 'dnext':if(d.i<d.list.length-1){d.i++;render();speakQ()}else{d.done=true;render();window.scrollTo(0,0)}break;
+    case 'dnext':if(d.i<d.list.length-1){d.i++;render();speakQ()}else{d.done=true;render()}break;
     case 'prev':d.i--;render();break;
-    case 'rev':st.review=+b.dataset.i;render();window.scrollTo(0,0);break;
+    case 'rev':st.review=+b.dataset.i;render();break;
     case 'rprev':st.review--;render();break;
     case 'rnext':st.review++;render();break;
     case 'back':st.review=null;render();break;
     case 'again':startDeneme();speakQ();break;
+    case 'dinle':say('Merhaba! Ben hazırım. Birlikte soru çözelim mi?',true);break;
+    case 'tam':if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});break;
   }
 });
-$('#ses').addEventListener('change',e=>{st.ses=e.target.checked;if(!st.ses&&'speechSynthesis' in window)speechSynthesis.cancel()});
+$('#ses').addEventListener('change',e=>{st.ses=e.target.checked;if(!st.ses&&ss)speechSynthesis.cancel()});
+$('#ses-sec').addEventListener('change',e=>{secili=sesler[+e.target.value]||secili;try{localStorage.setItem('bilsem-ses',secili.name)}catch(x){}say('Merhaba! Bu sesle okuyacağım.',true)});
+if(!document.fullscreenEnabled)$('#tam').hidden=true;
+document.addEventListener('fullscreenchange',()=>{$('#tam').textContent=document.fullscreenElement?'⤡ Tam ekrandan çık':'⛶ Tam ekran'});
 newQ();
 }
