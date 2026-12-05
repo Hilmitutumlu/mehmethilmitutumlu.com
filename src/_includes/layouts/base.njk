@@ -24,7 +24,7 @@
       <a class="isim" href="/">{{ site.ad }}</a>
       <nav aria-label="Ana menü">
         <ul>
-          {%- set menu = [["/hesaplamalar/", "Hesaplamalar"], ["/3b-tasarim/", "3B Tasarım"], ["/ihale-takip/", "İhale Takip"], ["/yazilar/", "Yazılar"], ["/hakkimda/", "Hakkımda"]] %}
+          {%- set menu = [["/hesaplamalar/", "Hesaplamalar"], ["/3b-tasarim/", "3B Tasarım"], ["/ihale-takip/", "İhale Takip"], ["/kizim/", "Kızım"], ["/yazilar/", "Yazılar"], ["/hakkimda/", "Hakkımda"]] %}
           {%- for m in menu %}
           <li><a href="{{ m[0] }}"{% if page.url.startsWith(m[0]) %} aria-current="page"{% endif %}>{{ m[1] }}</a></li>
           {%- endfor %}

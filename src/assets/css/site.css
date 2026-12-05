@@ -435,3 +435,56 @@ body.uc3b-tam .uc3b .u-panel { position: static; height: 100vh; height: 100dvh; 
   .it-teminat td { display: block; border: 0; padding: .15rem .4rem; }
   .it-teminat td[data-k]::before { content: attr(data-k); display: block; font-size: .75rem; color: var(--arduvaz); margin-top: .25rem; }
 }
+
+/* ---------- Kızım · BİLSEM alıştırma (/kizim/bilsem/) ---------- */
+.bilsem{padding-top:1.5rem;padding-bottom:2.5rem}
+.bilsem h1{font-family:var(--serif);font-size:2rem;margin:0 0 .25rem}
+.bilsem .sub{font-size:1rem}
+.bilsem .not{color:var(--arduvaz);font-size:.85rem;margin-top:1.25rem;max-width:var(--metin-gen)}
+.bilsem button{font-family:var(--sans)}
+.bilsem .oyun{max-width:820px}
+.bilsem{--card:#fff;--ink:#2b2b2b;--mut:#6b6b6b;--pri:#8C5E1A;--ok:#2a9d4b;--no:#e63946;--line:#e6ded2}
+.bilsem h1{margin:6px 0 2px;font-size:24px}
+.bilsem .sub{margin:0 0 12px;color:var(--mut);font-size:15px}
+.bilsem nav,.bilsem .lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.bilsem nav button,.bilsem .lv button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:15px;font-weight:600;cursor:pointer;color:var(--ink)}
+.bilsem nav button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.bilsem .lv button.on{background:#E7C98F;border-color:#8C5E1A}
+.bilsem .bar{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--mut);margin:4px 2px 10px}
+.bilsem .bar label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.bilsem .card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:12px}
+.bilsem .qh{display:flex;justify-content:space-between;align-items:center}
+.bilsem .tag{font-size:13px;color:var(--mut);font-weight:600}
+.bilsem .spk{border:none;background:#f6ecd9;border-radius:50%;width:44px;height:44px;font-size:22px;cursor:pointer}
+.bilsem .prompt{font-size:21px;font-weight:700;margin:6px 0 12px}
+.bilsem .stem{display:flex;justify-content:center;margin-bottom:14px}
+.bilsem .seq{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.bilsem .cell{width:58px;height:58px;border:2px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fff}
+.bilsem .cell svg{width:46px;height:46px}
+.bilsem .qm{font-size:30px;font-weight:800;color:#aaa;border-style:dashed;background:#fafafa}
+.bilsem .mx{display:grid;grid-template-columns:repeat(var(--n),76px);gap:6px}
+.bilsem .mx .cell{width:76px;height:76px}.mx .cell svg{width:60px;height:60px}
+.bilsem .scene svg{width:100%;max-width:520px;background:#fff;border:2px solid var(--line);border-radius:12px}
+.bilsem .ayna svg{width:100%;max-width:360px}
+.bilsem .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
+.bilsem .opt{position:relative;border:3px solid var(--line);background:#fff;border-radius:14px;padding:12px 6px 8px;cursor:pointer;display:flex;justify-content:center;align-items:center;min-height:100px}
+.bilsem .opt svg{width:100%;max-width:90px;height:auto}
+.bilsem .opt b{position:absolute;top:4px;left:8px;font-size:14px;color:var(--mut)}
+.bilsem .opt.sel{border-color:var(--pri);background:#f6ecd9}
+.bilsem .opt.ok{border-color:var(--ok);background:#e8f7ec}
+.bilsem .opt.no{border-color:var(--no);background:#fdecee}
+.bilsem .num{font-size:44px;font-weight:800}
+.bilsem .fb{margin-top:12px;font-size:19px;font-weight:700;text-align:center}
+.bilsem .fb.ok{color:var(--ok)}.fb.no{color:var(--no)}.fb.mut{color:var(--mut)}
+.bilsem .sol{margin-top:12px;background:#fff8e1;border-left:5px solid #f2b705;border-radius:10px;padding:10px 12px;font-size:16px}
+.bilsem .sol h3{margin:0 0 4px;font-size:16px}.sol p{margin:0}
+.bilsem .acts{display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
+.bilsem .btn,.bilsem .acts button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:11px 16px;font-size:16px;font-weight:600;cursor:pointer;color:var(--ink)}
+.bilsem .pri{background:var(--pri)!important;border-color:var(--pri)!important;color:#fff!important}
+.bilsem button:disabled{opacity:.4;cursor:default}
+.bilsem .res{text-align:center}.res h2{margin:4px 0}
+.bilsem .big{font-size:52px;font-weight:800;margin:4px 0;color:var(--pri)}
+.bilsem .rl{list-style:none;padding:0;margin:14px 0;text-align:left}
+.bilsem .rl li{display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);font-size:16px}
+.bilsem .rl button{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;font-weight:600;cursor:pointer}
+.bilsem .scene,.bilsem .ayna{width:100%;display:flex;justify-content:center}
