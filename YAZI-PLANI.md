@@ -1,8 +1,17 @@
 # Haftalık teknik yazı planı
 
-Her hafta `src/yazilar/` altına bir teknik yazı eklenir. Bu dosya sitede yayımlanmaz; serinin kuralları ve konu havuzu burada tutulur.
+Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin kuralları ve konu havuzu burada tutulur.
+
+## Yayın akışı (Hilmi'nin 08.12.2026 kararı: onaysız yayın yok)
+
+1. Taslak `taslak/<kisa-ad>` dalında hazırlanır. `main` dalına onaysız hiçbir yazı girmez (main'e push = yayın).
+2. Taslağın tam metni ve görselleri e-postayla Hilmi'ye gönderilir (konu: "Onay bekliyor: <başlık>").
+3. Hilmi onay verirse (e-posta yanıtı ya da sohbette) dal main'e alınır ve yayınlanır; "Yayında: <başlık>" e-postası atılır. Düzeltme isterse taslak düzeltilip yeniden onaya gönderilir.
+4. Onay bekleyen ve yayımlanan yazılar aşağıdaki tablolarda tutulur.
 
 ## Yazı kuralları
+
+- **Belediye kaynakları:** Belediye mevzuatı ve uygulamalarında yalnız Konya Büyükşehir Belediyesi kaynaklarına atıf yapılır; başka belediyelerin yönetmelik ve örnekleri kullanılmaz. Ulusal mevzuat (Resmî Gazete), standartlar ve bilimsel/teknik raporlar kullanılabilir.
 
 - **Okuyucu:** Sahadaki teknik elemanlar (kontrol teknikerleri, AYKOME denetim ekipleri, altyapı kurumlarının ve yüklenicilerin şantiye şefleri). Makale değil, bir mühendisin meslektaşlarına yazdığı saha notu.
 - **Dil:** Türkçe, sade, "biz" dili. Uydurma anekdot ve kişisel deneyim iddiası yok.
@@ -13,11 +22,16 @@ Her hafta `src/yazilar/` altına bir teknik yazı eklenir. Bu dosya sitede yayı
 - **Dosya adı:** `YYYY-AA-GG-kisa-baslik.md` (yayın günü).
 - **Son paragraf:** Sonraki konulara kısa bir göz kırpma; e-posta ile soru daveti.
 
+## Onay bekleyenler
+
+| Gönderim | Dal | Yazı |
+|---|---|---|
+| 2026-12-08 | taslak/kazi-kapandi-is-bitti-mi | Kazı kapandı, iş bitti mi? Altyapı kazılarında geri dolgu (Konya kaynaklarıyla yeniden yazılıyor) |
+
 ## Yayımlananlar
 
 | Tarih | Yazı | Konu |
 |---|---|---|
-| 2026-12-08 | Kazı kapandı, iş bitti mi? Altyapı kazılarında geri dolgu | Geri dolgu, sıkıştırma, saha kontrolü, AYKOME'nin rolü |
 
 ## Konu havuzu (sırayla, gerektiğinde değiştirilebilir)
 
