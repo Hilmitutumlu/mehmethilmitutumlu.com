@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 600" width="840" height="600" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">Asfalt yolda altyapı tranşesi kesiti</title>
+<desc id="d">Kum yatak üzerinde boru, kum örtü, ikaz bandı, üç tabakada sıkıştırılmış kırma taş ana dolgu, yama altı tabaka ve kazıdan geniş kesilmiş (T kesit) sıcak asfalt kaplama.</desc>
+<rect width="840" height="600" fill="#FAFBF8"/>
+<defs>
+<pattern id="zemin" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#E3D8C2"/><circle cx="3" cy="4" r="1.1" fill="#B9A988"/><circle cx="10" cy="10" r="1.3" fill="#B9A988"/><circle cx="11" cy="2" r=".8" fill="#C7B796"/></pattern>
+<pattern id="eskitemel" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#D6D0C2"/><circle cx="3" cy="3" r="1.6" fill="#ABA290"/><circle cx="8" cy="7" r="1.3" fill="#ABA290"/></pattern>
+<pattern id="temel" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#C9C3B3"/><path d="M2 3l3-1 2 2-2 2-3-1z" fill="#8E8778"/><path d="M8 8l2-1 2 2-1 2-3-1z" fill="#8E8778"/></pattern>
+<pattern id="granul" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#DCD3BD"/><circle cx="3" cy="3" r="1.7" fill="#A89B7C"/><circle cx="9" cy="8" r="1.4" fill="#A89B7C"/><circle cx="9" cy="2" r=".9" fill="#B8AC8E"/></pattern>
+<pattern id="kum" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#F1E2B8"/><circle cx="1.5" cy="1.5" r=".6" fill="#C9AE6B"/><circle cx="4.5" cy="4" r=".6" fill="#C9AE6B"/></pattern>
+<marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F2428"/></marker>
+</defs>
+<rect x="20" y="90" width="480" height="470" fill="url(#zemin)"/>
+<rect x="20" y="120" width="480" height="51" fill="url(#eskitemel)"/>
+<rect x="20" y="90" width="480" height="30" fill="#4A4F53"/>
+<rect x="170" y="343" width="200" height="177" fill="url(#kum)"/>
+<rect x="170" y="171" width="200" height="172" fill="url(#granul)"/>
+<rect x="130" y="120" width="280" height="51" fill="url(#temel)"/>
+<rect x="130" y="90" width="280" height="30" fill="#2C3033"/>
+<line x1="130" y1="103" x2="410" y2="103" stroke="#5B6166" stroke-width="1"/>
+<polygon points="130,90 410,90 410,171 370,171 370,520 170,520 170,171 130,171" fill="none" stroke="#1F2428" stroke-width="2"/>
+<line x1="170" y1="228.3" x2="370" y2="228.3" stroke="#586267" stroke-width="1.2" stroke-dasharray="6 4"/>
+<line x1="170" y1="285.7" x2="370" y2="285.7" stroke="#586267" stroke-width="1.2" stroke-dasharray="6 4"/>
+<circle cx="192" cy="199.7" r="10" fill="#FAFBF8" stroke="#586267"/><text x="192" y="203.7" font-size="12" text-anchor="middle" fill="#1F2428">3</text>
+<circle cx="192" cy="257.0" r="10" fill="#FAFBF8" stroke="#586267"/><text x="192" y="261.0" font-size="12" text-anchor="middle" fill="#1F2428">2</text>
+<circle cx="192" cy="314.3" r="10" fill="#FAFBF8" stroke="#586267"/><text x="192" y="318.3" font-size="12" text-anchor="middle" fill="#1F2428">1</text>
+<line x1="210" y1="329" x2="362" y2="329" stroke="#9A3412" stroke-width="3" stroke-dasharray="10 5"/>
+<line x1="170" y1="495" x2="370" y2="495" stroke="#C9AE6B" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="270" cy="457" r="38" fill="#E9ECE6" stroke="#1F2428" stroke-width="2.5"/><circle cx="270" cy="457" r="31" fill="#FFFFFF" stroke="#586267" stroke-width="1"/>
+<text x="270" y="461" font-size="12" text-anchor="middle" fill="#586267">boru</text>
+<line x1="400" y1="105.0" x2="518" y2="101.0" stroke="#1F2428" stroke-width="1"/><circle cx="400" cy="105.0" r="3" fill="#1F2428"/>
+<text x="528" y="105.0" font-size="14" font-weight="600" fill="#1F2428">Sıcak asfalt kaplama</text>
+<text x="528" y="122.0" font-size="12.5" fill="#586267">Kenarlar düz kesilir, yapıştırma yapılır</text>
+<line x1="400" y1="145.5" x2="518" y2="141.5" stroke="#1F2428" stroke-width="1"/><circle cx="400" cy="145.5" r="3" fill="#1F2428"/>
+<text x="528" y="145.5" font-size="14" font-weight="600" fill="#1F2428">Yama altı tabaka</text>
+<text x="528" y="162.5" font-size="12.5" fill="#586267">Beton ya da kırma taş, tip kesite göre</text>
+<line x1="360" y1="257.0" x2="518" y2="195.7" stroke="#1F2428" stroke-width="1"/><circle cx="360" cy="257.0" r="3" fill="#1F2428"/>
+<text x="528" y="199.7" font-size="14" font-weight="600" fill="#1F2428">Ana dolgu: kırma taş</text>
+<text x="528" y="216.7" font-size="12.5" fill="#586267">En fazla 30 cm'lik tabakalar, sulayarak</text>
+<line x1="360" y1="329.0" x2="518" y2="331.0" stroke="#1F2428" stroke-width="1"/><circle cx="360" cy="329.0" r="3" fill="#1F2428"/>
+<text x="528" y="335.0" font-size="14" font-weight="600" fill="#1F2428">İkaz bandı</text>
+<text x="528" y="352.0" font-size="12.5" fill="#586267">Boru güzergâhı boyunca, kesintisiz</text>
+<line x1="360" y1="399.0" x2="518" y2="433.0" stroke="#1F2428" stroke-width="1"/><circle cx="360" cy="399.0" r="3" fill="#1F2428"/>
+<text x="528" y="437.0" font-size="14" font-weight="600" fill="#1F2428">Boru bölgesi: yatak, yan dolgu, örtü</text>
+<text x="528" y="454.0" font-size="12.5" fill="#586267">Kum ya da ince kırmataş, el kompaktörüyle</text>
+<line x1="360" y1="508.0" x2="518" y2="504.0" stroke="#1F2428" stroke-width="1"/><circle cx="360" cy="508.0" r="3" fill="#1F2428"/>
+<text x="528" y="508.0" font-size="14" font-weight="600" fill="#1F2428">Kum yatak</text>
+<text x="528" y="525.0" font-size="12.5" fill="#586267">Boru altında boşluk kalmaz</text>
+<path d="M130 80 L170 80" stroke="#8C5E1A" stroke-width="1.6" marker-start="url(#ok)" marker-end="url(#ok)"/>
+<text x="124" y="56" font-size="13" font-weight="600" fill="#8C5E1A">T kesit</text>
+<text x="124" y="72" font-size="12" fill="#586267">kaplama, kazıdan geniş kesilir</text>
+<text x="32" y="251.0" font-size="13" font-weight="600" fill="#1F2428">3 tabaka</text>
+<text x="32" y="268.0" font-size="12" fill="#586267">serilir, sulanır,</text>
+<text x="32" y="283.0" font-size="12" fill="#586267">sıkıştırılır</text>
+<text x="32" y="460" font-size="12" fill="#586267">doğal zemin</text>
+<text x="32" y="150" font-size="12" fill="#1F2428">mevcut temel</text>
+<text x="32" y="110" font-size="12" fill="#FFFFFF">mevcut kaplama</text>
+<text x="20" y="586" font-size="12" fill="#586267">Ölçeksiz şematik kesit. Kalınlıklar kurumun tip kesitine, yol sınıfına ve boru çapına göre değişir.</text>
+</svg>

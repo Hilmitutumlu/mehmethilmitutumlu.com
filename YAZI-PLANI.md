@@ -26,12 +26,12 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
-| 2026-12-08 | taslak/kazi-kapandi-is-bitti-mi | Kazı kapandı, iş bitti mi? Altyapı kazılarında geri dolgu (Konya kaynaklarıyla yeniden yazılıyor) |
 
 ## Yayımlananlar
 
 | Tarih | Yazı | Konu |
 |---|---|---|
+| 2026-12-08 | Kazı kapandı, iş bitti mi? Altyapı kazılarında geri dolgu | Geri dolgu, sıkıştırma, saha kontrolü, Konya'da AYKOME'nin rolü (Hilmi onayıyla) |
 
 ## Konu havuzu (sırayla, gerektiğinde değiştirilebilir)
 
