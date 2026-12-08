@@ -35,6 +35,10 @@ Bir yazıyı yayımlamadan saklamak için başlığın altına `taslak: true` sa
 
 `src/yazilar/` içindeki dosyayı açıp kalem simgesiyle düzenleyin ya da çöp kutusu simgesiyle silin.
 
+## Haftalık teknik yazılar
+
+Altyapı, zemin stabilizasyonu ve AYKOME üzerine haftalık yazıların kuralları ve konu havuzu `YAZI-PLANI.md` dosyasındadır (sitede yayımlanmaz). Yazıların çizimleri `src/assets/img/yazilar/` altında durur.
+
 ## Klasörler
 
 - `src/index.njk`: ana sayfa

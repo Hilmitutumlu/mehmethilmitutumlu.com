@@ -130,6 +130,19 @@ h3 { font-size: 1.2rem; }
 .metin blockquote { border-left: 3px solid var(--okra-acik); padding-left: 1.1rem; font-style: italic; color: #3A4247; }
 .metin li { margin-bottom: .35em; }
 .sayfa.metin { max-width: calc(var(--metin-gen) + 2.5rem); }
+/* Yazı içi görsel, tablo ve kaynakça */
+.metin figure { margin: 1.8em 0; }
+.metin figure img { display: block; width: 100%; height: auto; border: 1px solid var(--cizgi); border-radius: var(--r); background: var(--kagit); }
+.metin figcaption { font-family: var(--sans); font-size: .88rem; line-height: 1.45; color: var(--arduvaz); margin-top: .55rem; }
+.metin .tablo-kap { overflow-x: auto; margin: 0 0 1.4em; }
+.metin table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: .95rem; line-height: 1.5; }
+.metin th, .metin td { text-align: left; vertical-align: top; padding: .55rem .65rem; border-bottom: 1px solid var(--cizgi); }
+.metin th { background: var(--kagit); font-size: .85rem; color: var(--arduvaz); }
+.metin td:first-child { font-weight: 600; white-space: nowrap; }
+.metin ol.kaynakca { font-family: var(--sans); font-size: .92rem; line-height: 1.55; padding-left: 1.6em; }
+.metin ol.kaynakca li { margin-bottom: .55em; overflow-wrap: anywhere; }
+.metin ol.kaynakca li:target { background: #F6EBD3; }
+.metin a[href^="#k"] { text-decoration: none; font-family: var(--sans); font-size: .85em; }
 .geri { margin-top: 2.5rem; font-weight: 600; }
 
 /* Alt bilgi */

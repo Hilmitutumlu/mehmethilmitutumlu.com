@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" width="820" height="500" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">Yanlış ve doğru geri dolgu karşılaştırması</title>
+<desc id="d">Solda kazıdan çıkan karışık malzemeyle tek seferde doldurulup kepçeyle bastırılmış, kaplaması çökmüş ve kenarları çatlamış tranşe. Sağda granüler malzemeyle ince tabakalar halinde plaka kompaktörle sıkıştırılmış, kaplaması düz tranşe.</desc>
+<rect width="820" height="500" fill="#FAFBF8"/>
+<defs>
+<pattern id="zemin3" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#E3D8C2"/><circle cx="3" cy="4" r="1.1" fill="#B9A988"/><circle cx="10" cy="10" r="1.3" fill="#B9A988"/></pattern>
+<pattern id="granul3" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#DCD3BD"/><circle cx="3" cy="3" r="1.7" fill="#A89B7C"/><circle cx="9" cy="8" r="1.4" fill="#A89B7C"/></pattern>
+</defs>
+<defs><marker id="ok3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9A3412"/></marker></defs>
+<rect x="20" y="120" width="360" height="290" fill="url(#zemin3)"/>
+<rect x="20" y="120" width="360" height="22" fill="#4A4F53"/>
+<rect x="120" y="142" width="160" height="238" fill="#CDB892"/>
+<ellipse cx="174.6" cy="208.7" rx="10.2" ry="7.1" fill="#8F7A55"/>
+<rect x="205.2" y="249.5" width="8.7" height="3.3" transform="rotate(-37 205.2 249.5)" fill="#3E4246"/>
+<rect x="190.4" y="193.3" width="9.2" height="3.4" transform="rotate(26 190.4 193.3)" fill="#3E4246"/>
+<circle cx="145.8" cy="222.4" r="6.0" fill="#A88F64"/>
+<ellipse cx="211.1" cy="255.4" rx="12.8" ry="9.0" fill="#8F7A55"/>
+<ellipse cx="251.6" cy="235.0" rx="6.2" ry="4.3" fill="#8F7A55"/>
+<ellipse cx="172.4" cy="335.1" rx="5.2" ry="3.2" fill="#FAFBF8" stroke="#8F7A55" stroke-width="1"/>
+<ellipse cx="220.0" cy="250.8" rx="9.4" ry="6.6" fill="#8F7A55"/>
+<rect x="136.6" y="219.1" width="16.7" height="6.3" transform="rotate(-15 136.6 219.1)" fill="#3E4246"/>
+<circle cx="212.3" cy="266.1" r="4.4" fill="#A88F64"/>
+<rect x="228.7" y="226.4" width="15.4" height="5.8" transform="rotate(30 228.7 226.4)" fill="#3E4246"/>
+<ellipse cx="233.0" cy="234.7" rx="12.8" ry="9.0" fill="#8F7A55"/>
+<rect x="188.2" y="323.9" width="9.9" height="3.7" transform="rotate(-37 188.2 323.9)" fill="#3E4246"/>
+<circle cx="224.2" cy="325.3" r="5.8" fill="#A88F64"/>
+<ellipse cx="173.2" cy="312.1" rx="7.8" ry="4.9" fill="#FAFBF8" stroke="#8F7A55" stroke-width="1"/>
+<rect x="193.7" y="339.6" width="20.1" height="7.5" transform="rotate(13 193.7 339.6)" fill="#3E4246"/>
+<circle cx="136.7" cy="313.3" r="6.1" fill="#A88F64"/>
+<ellipse cx="246.4" cy="234.1" rx="6.5" ry="4.0" fill="#FAFBF8" stroke="#8F7A55" stroke-width="1"/>
+<ellipse cx="131.2" cy="267.7" rx="6.3" ry="4.4" fill="#8F7A55"/>
+<ellipse cx="136.5" cy="326.0" rx="6.0" ry="4.2" fill="#8F7A55"/>
+<rect x="184.3" y="345.6" width="9.0" height="3.4" transform="rotate(4 184.3 345.6)" fill="#3E4246"/>
+<ellipse cx="255.2" cy="335.7" rx="11.9" ry="8.3" fill="#8F7A55"/>
+<circle cx="187.8" cy="248.2" r="7.2" fill="#A88F64"/>
+<ellipse cx="149.7" cy="213.5" rx="6.9" ry="4.8" fill="#8F7A55"/>
+<ellipse cx="197.8" cy="291.9" rx="7.1" ry="5.0" fill="#8F7A55"/>
+<circle cx="188.3" cy="250.2" r="5.7" fill="#A88F64"/>
+<ellipse cx="227.4" cy="277.9" rx="8.0" ry="5.0" fill="#FAFBF8" stroke="#8F7A55" stroke-width="1"/>
+<circle cx="135.8" cy="350.9" r="6.7" fill="#A88F64"/>
+<ellipse cx="242.9" cy="254.6" rx="8.2" ry="5.7" fill="#8F7A55"/>
+<ellipse cx="219.3" cy="191.8" rx="5.5" ry="3.9" fill="#8F7A55"/>
+<ellipse cx="151.4" cy="244.6" rx="5.4" ry="3.8" fill="#8F7A55"/>
+<ellipse cx="149.8" cy="199.3" rx="7.9" ry="5.5" fill="#8F7A55"/>
+<ellipse cx="253.9" cy="296.7" rx="6.2" ry="4.3" fill="#8F7A55"/>
+<circle cx="178.0" cy="249.2" r="3.6" fill="#A88F64"/>
+<path d="M114 120 Q200.0 152 286 120 L286 142 Q200.0 174 114 142 Z" fill="#2C3033"/>
+<rect x="20" y="119" width="94" height="23" fill="#4A4F53"/><rect x="286" y="119" width="94" height="23" fill="#4A4F53"/>
+<path d="M114 118 l-5 14 l7 -3 l-4 13" fill="none" stroke="#9A3412" stroke-width="2"/><path d="M286 118 l5 14 l-7 -3 l4 13" fill="none" stroke="#9A3412" stroke-width="2"/>
+<path d="M120 142 L120 380 L280 380 L280 142" fill="none" stroke="#1F2428" stroke-width="2"/>
+<path d="M174.0 74 L226.0 74 L218.0 104 L182.0 104 Z" fill="#586267"/><path d="M220.0 74 L270.0 34" stroke="#586267" stroke-width="7" stroke-linecap="round"/>
+<path d="M186.0 104 l0 7" stroke="#586267" stroke-width="3"/>
+<path d="M193.0 104 l0 7" stroke="#586267" stroke-width="3"/>
+<path d="M200.0 104 l0 7" stroke="#586267" stroke-width="3"/>
+<path d="M207.0 104 l0 7" stroke="#586267" stroke-width="3"/>
+<path d="M214.0 104 l0 7" stroke="#586267" stroke-width="3"/>
+<path d="M200.0 118 l0 14" stroke="#9A3412" stroke-width="2" marker-end="url(#ok3)"/>
+<text x="294" y="270" font-size="12" fill="#586267">tek seferde</text><text x="294" y="285" font-size="12" fill="#586267">doldurulmuş</text>
+<text x="30" y="36" font-size="18" font-weight="700" fill="#9A3412">Yanlış</text>
+<text x="30" y="436" font-size="13" fill="#1F2428">• Kazıdan çıkan karışık malzeme</text>
+<text x="30" y="453" font-size="13" fill="#1F2428">• Tek seferde doldurulur, kepçeyle bastırılır</text>
+<text x="30" y="470" font-size="13" fill="#1F2428">• Aylar içinde oturma ve kenar çatlağı</text>
+<rect x="440" y="120" width="360" height="290" fill="url(#zemin3)"/>
+<rect x="440" y="120" width="360" height="22" fill="#4A4F53"/>
+<rect x="540" y="142" width="160" height="238" fill="url(#granul3)"/>
+<line x1="540" y1="221.0" x2="700" y2="221.0" stroke="#586267" stroke-width="1.2" stroke-dasharray="6 4"/>
+<line x1="540" y1="274.0" x2="700" y2="274.0" stroke="#586267" stroke-width="1.2" stroke-dasharray="6 4"/>
+<line x1="540" y1="327.0" x2="700" y2="327.0" stroke="#586267" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="712" y="198.5" font-size="12" fill="#586267">≤ 30 cm</text>
+<text x="712" y="251.5" font-size="12" fill="#586267">≤ 30 cm</text>
+<text x="712" y="304.5" font-size="12" fill="#586267">≤ 30 cm</text>
+<text x="712" y="357.5" font-size="12" fill="#586267">≤ 30 cm</text>
+<rect x="540" y="142" width="160" height="26" fill="#C9C3B3"/>
+<rect x="518" y="120" width="204" height="22" fill="#2C3033"/>
+<path d="M540 142 L540 380 L700 380 L700 142" fill="none" stroke="#1F2428" stroke-width="2"/>
+<rect x="586.0" y="98" width="68" height="10" rx="2" fill="#1F2428"/><rect x="600.0" y="78" width="40" height="20" rx="3" fill="#8C5E1A"/><path d="M634.0 78 L666.0 48" stroke="#1F2428" stroke-width="4" stroke-linecap="round"/><path d="M660.0 42 l12 12" stroke="#1F2428" stroke-width="4" stroke-linecap="round"/>
+<path d="M576.0 94 q-4 6 0 12" fill="none" stroke="#8C5E1A" stroke-width="1.6"/><path d="M664.0 94 q4 6 0 12" fill="none" stroke="#8C5E1A" stroke-width="1.6"/>
+<path d="M569.0 94 q-4 6 0 12" fill="none" stroke="#8C5E1A" stroke-width="1.6"/><path d="M671.0 94 q4 6 0 12" fill="none" stroke="#8C5E1A" stroke-width="1.6"/>
+<path d="M562.0 94 q-4 6 0 12" fill="none" stroke="#8C5E1A" stroke-width="1.6"/><path d="M678.0 94 q4 6 0 12" fill="none" stroke="#8C5E1A" stroke-width="1.6"/>
+<text x="450" y="36" font-size="18" font-weight="700" fill="#3F5A36">Doğru</text>
+<text x="450" y="436" font-size="13" fill="#1F2428">• Granüler malzeme, ince tabakalar</text>
+<text x="450" y="453" font-size="13" fill="#1F2428">• Her tabaka sulanır ve sıkıştırılır</text>
+<text x="450" y="470" font-size="13" fill="#1F2428">• Kaplama düz kalır, kenar sağlam</text>
+<line x1="410" y1="20" x2="410" y2="480" stroke="#CDD2CA" stroke-width="1.5"/>
+</svg>
