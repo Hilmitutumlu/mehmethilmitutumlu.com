@@ -1,0 +1,200 @@
+---
+layout: layouts/base.njk
+permalink: /aykome-takip/
+title: AYKOME Takip
+description: Kazı ruhsatlarında saha kontrolü ve eksik takibi. Haritada ruhsatları görün, eksik bildirin, kurum düzeltip fotoğrafla kanıtlasın, kontrol mühendisi onaylasın. Süre takibi, kurum performans raporu ve telefondan saha kullanımı.
+bodyClass: ayk-sayfa
+css:
+  - /assets/vendor/leaflet/leaflet.css
+  - /assets/vendor/markercluster/MarkerCluster.css
+  - /assets/vendor/markercluster/MarkerCluster.Default.css
+scripts:
+  - /assets/vendor/leaflet/leaflet.js
+  - /assets/vendor/markercluster/leaflet.markercluster.js
+  - /assets/js/aykome-ayar.js
+  - /assets/js/aykome-veri.js
+  - /assets/js/aykome-api.js
+  - /assets/js/aykome-takip.js
+---
+<div class="ayk" id="ayk">
+  <header class="ayk-genis ayk-bas">
+    <h1>AYKOME Takip</h1>
+    <p class="giris">Kazı ruhsatlarında saha kontrolü ve eksik takibi. Kontrol mühendisi eksiği bildirir ve kuruma süre verir; kurum fotoğrafla düzeltir, mühendis onaylar. Her işlem tarih, konum ve fotoğrafla kayda geçer.</p>
+  </header>
+
+  <noscript><p class="kap ayk-uyari">Bu araç JavaScript gerektirir.</p></noscript>
+
+  <div class="ayk-genis">
+    <div id="ayk-yukleniyor" class="ayk-bos" role="status">Yükleniyor…</div>
+    <div id="ayk-hata" class="ayk-bos ayk-bos-hata" hidden role="alert"></div>
+
+    <!-- Giriş (yalnızca Supabase modunda) -->
+    <div id="ayk-giris" class="ayk-giris" hidden>
+      <form id="ayk-giris-form" class="ayk-form" autocomplete="on">
+        <h2>Giriş</h2>
+        <label>E-posta <input type="email" name="eposta" autocomplete="username" required></label>
+        <label>Şifre <input type="password" name="sifre" autocomplete="current-password" required></label>
+        <p class="ayk-form-hata" id="ayk-giris-hata" role="alert" hidden></p>
+        <button type="submit" class="ayk-dugme">Giriş yap</button>
+        <p class="ayk-ipucu">Hesap açmak ve yetki vermek için yöneticiye başvurun.</p>
+      </form>
+    </div>
+
+    <!-- Uygulama -->
+    <div id="ayk-uygulama" hidden>
+      <div class="ayk-demo-serit" id="ayk-demo-serit" hidden>
+        <strong>DEMO</strong>
+        <span>Ruhsatlar, adresler ve olaylar kurgusaldır; yalnızca bu tarayıcıda saklanır. Gerçek kullanım için Supabase bağlantısı gerekir (AYKOME-KURULUM.md).</span>
+      </div>
+
+      <div class="ayk-arac">
+        <div class="ayk-kimlik" id="ayk-kimlik"></div>
+        <div class="ayk-araclar">
+          <button type="button" class="ayk-dugme ayk-d-yesil" data-act="yeni-ruhsat" id="ayk-b-yeni" hidden>Ruhsat ekle</button>
+          <button type="button" class="ayk-ikincil" data-act="rapor">Kurum raporu</button>
+          <button type="button" class="ayk-ikincil" data-act="kullanici" id="ayk-b-kullanici" hidden>Kullanıcılar ve yetki</button>
+          <button type="button" class="ayk-ikincil" data-act="yenile-veri" title="Verileri sunucudan yeniden yükle">Yenile</button>
+          <button type="button" class="ayk-ikincil" data-act="demo-sifirla" id="ayk-b-sifirla" hidden>Demo veriyi sıfırla</button>
+          <button type="button" class="ayk-ikincil" data-act="cikis" id="ayk-b-cikis" hidden>Çıkış</button>
+        </div>
+      </div>
+      <p class="ayk-kapsam" id="ayk-kapsam"></p>
+
+      <div class="ayk-istat" id="ayk-istat" role="group" aria-label="Duruma göre filtre"></div>
+
+      <div class="ayk-sekmeler" role="tablist" aria-label="Görünüm">
+        <button type="button" role="tab" data-act="tab" data-p="liste" aria-selected="true">Liste</button>
+        <button type="button" role="tab" data-act="tab" data-p="harita" aria-selected="false">Harita</button>
+        <button type="button" role="tab" data-act="tab" data-p="detay" aria-selected="false">Ruhsat</button>
+      </div>
+
+      <div class="ayk-izgara" id="ayk-izgara" data-panel="liste">
+        <section class="ayk-pano ayk-p-liste" aria-label="Ruhsat listesi">
+          <div class="ayk-liste-ust">
+            <input type="search" id="ayk-ara" placeholder="Ruhsat no, mahalle, cadde veya iş ara" aria-label="Ara">
+            <div class="ayk-liste-sec">
+              <select id="ayk-f-kurum" aria-label="Kurum"></select>
+              <select id="ayk-f-ilce" aria-label="İlçe"></select>
+            </div>
+            <div class="ayk-liste-sec">
+              <select id="ayk-sirala" aria-label="Sıralama">
+                <option value="oncelik">Sıra: öncelik (geciken önce)</option>
+                <option value="yakin">Sıra: bana yakın</option>
+                <option value="no">Sıra: ruhsat no</option>
+              </select>
+              <button type="button" class="ayk-ikincil" data-act="yakinim">Yakınımdakiler</button>
+            </div>
+            <div class="ayk-liste-say">
+              <span><strong id="ayk-sayac">0</strong> ruhsat</span>
+              <button type="button" class="ayk-bag" data-act="filtre-temizle">Filtreleri temizle</button>
+            </div>
+          </div>
+          <div class="ayk-liste" id="ayk-liste"></div>
+          <div class="ayk-sayfalama">
+            <span id="ayk-sayfa-bilgi"></span>
+            <span>
+              <button type="button" class="ayk-ikincil" data-act="sayfa" data-d="-1" id="ayk-onceki">Önceki</button>
+              <button type="button" class="ayk-ikincil" data-act="sayfa" data-d="1" id="ayk-sonraki">Sonraki</button>
+            </span>
+          </div>
+        </section>
+
+        <section class="ayk-pano ayk-p-harita" aria-label="Harita">
+          <div class="ayk-harita-ust">
+            <span><strong>Konya kazı haritası</strong> <span id="ayk-pin-say" class="ayk-sessiz"></span></span>
+            <button type="button" class="ayk-ikincil" data-act="sigdir">Tümünü sığdır</button>
+          </div>
+          <div id="ayk-harita" class="ayk-harita-alan"></div>
+          <div class="ayk-lejant" id="ayk-lejant"></div>
+        </section>
+
+        <section class="ayk-pano ayk-p-detay" id="ayk-p-detay" aria-label="Ruhsat ayrıntısı"></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kurum performans raporu -->
+  <dialog id="ayk-d-rapor" class="ayk-dialog ayk-dialog-genis">
+    <div class="ayk-dialog-bas"><h2>Kurum performans raporu</h2><button type="button" class="ayk-kapat" data-act="kapat" aria-label="Kapat">×</button></div>
+    <div class="ayk-dialog-govde" id="ayk-rapor-govde"></div>
+  </dialog>
+
+  <!-- Kullanıcı ve yetki -->
+  <dialog id="ayk-d-kullanici" class="ayk-dialog ayk-dialog-genis">
+    <div class="ayk-dialog-bas"><h2>Kullanıcılar ve yetki</h2><button type="button" class="ayk-kapat" data-act="kapat" aria-label="Kapat">×</button></div>
+    <div class="ayk-dialog-govde ayk-kul-izgara">
+      <div>
+        <h3>Tanımlı kullanıcılar</h3>
+        <div id="ayk-kul-liste" class="ayk-kul-liste"></div>
+        <p class="ayk-ipucu" id="ayk-kul-not"></p>
+      </div>
+      <form id="ayk-kullanici-form" class="ayk-form">
+        <h3 id="ayk-kul-baslik">Kullanıcı</h3>
+        <input type="hidden" name="kullaniciId">
+        <label>Ad / ekip <input type="text" name="ad" required maxlength="80"></label>
+        <label>Rol
+          <select name="rol">
+            <option value="KONTROL">Kontrol mühendisi (eksik bildirir, onaylar)</option>
+            <option value="KURUM">Kurum saha elemanı (eksiği giderir)</option>
+            <option value="YONETICI">Yönetici (her şeyi görür, yetki verir)</option>
+          </select>
+        </label>
+        <fieldset>
+          <legend>Sorumlu olduğu kurumlar <label class="ayk-sec"><input type="checkbox" id="ayk-kurum-hepsi"> Tümü</label></legend>
+          <div class="ayk-sec-izgara" id="ayk-kurum-kutu"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Sorumlu olduğu ilçeler <label class="ayk-sec"><input type="checkbox" id="ayk-ilce-hepsi"> Tümü</label></legend>
+          <div class="ayk-sec-izgara ayk-kaydir" id="ayk-ilce-kutu"></div>
+        </fieldset>
+        <p class="ayk-form-hata" id="ayk-kul-hata" role="alert" hidden></p>
+        <div class="ayk-form-alt">
+          <button type="submit" class="ayk-dugme">Kaydet</button>
+          <button type="button" class="ayk-ikincil" data-act="kullanici-yeni" id="ayk-kul-yeni" hidden>Yeni kullanıcı</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Yeni ruhsat -->
+  <dialog id="ayk-d-ruhsat" class="ayk-dialog">
+    <div class="ayk-dialog-bas"><h2>Yeni kazı ruhsatı</h2><button type="button" class="ayk-kapat" data-act="kapat" aria-label="Kapat">×</button></div>
+    <form id="ayk-ruhsat-form" class="ayk-form ayk-dialog-govde">
+      <div class="ayk-iki">
+        <label>Ruhsat no <input type="text" name="ruhsatNo" required maxlength="40"></label>
+        <label>Kurum <select name="kurum" id="ayk-yr-kurum"></select></label>
+      </div>
+      <div class="ayk-iki">
+        <label>İlçe <select name="ilce" id="ayk-yr-ilce"></select></label>
+        <label>Bitiş tarihi <input type="date" name="bitis"></label>
+      </div>
+      <label>Mahalle / cadde / sokak <input type="text" name="adres" required maxlength="200" placeholder="Yazır Mah. Elmalılı Hamdi Cad. No:18"></label>
+      <label>Kazı işi <input type="text" name="isTanimi" maxlength="200" placeholder="Altyapı bağlantı ve hat yenileme kazısı"></label>
+      <label>Metraj ve üstyapı <input type="text" name="metraj" maxlength="120" placeholder="35 m² sıcak asfalt"></label>
+      <fieldset>
+        <legend>Konum</legend>
+        <div class="ayk-iki">
+          <label>Enlem <input type="text" inputmode="decimal" name="lat" id="ayk-yr-lat" required placeholder="37.87123"></label>
+          <label>Boylam <input type="text" inputmode="decimal" name="lng" id="ayk-yr-lng" required placeholder="32.49876"></label>
+        </div>
+        <div class="ayk-form-alt">
+          <button type="button" class="ayk-ikincil" data-act="konum-ruhsat">Konumumu kullan</button>
+          <button type="button" class="ayk-ikincil" data-act="harita-sec">Haritada işaretle</button>
+        </div>
+      </fieldset>
+      <p class="ayk-form-hata" id="ayk-yr-hata" role="alert" hidden></p>
+      <div class="ayk-form-alt">
+        <button type="submit" class="ayk-dugme ayk-d-yesil">Ruhsatı kaydet</button>
+        <button type="button" class="ayk-ikincil" data-act="kapat">Vazgeç</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Fotoğraf büyütme -->
+  <dialog id="ayk-d-foto" class="ayk-dialog ayk-dialog-foto">
+    <button type="button" class="ayk-kapat ayk-kapat-foto" data-act="kapat" aria-label="Kapat">×</button>
+    <img id="ayk-foto-buyuk" alt="Saha fotoğrafı">
+  </dialog>
+
+  <div id="ayk-toast" class="ayk-toast" role="status" aria-live="polite"></div>
+</div>

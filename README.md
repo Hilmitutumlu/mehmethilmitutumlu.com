@@ -46,6 +46,7 @@ Altyapı, zemin stabilizasyonu ve AYKOME üzerine haftalık yazıların kurallar
 - `src/yazilar/`: yazılar
 - `src/hesaplamalar/`: hesap sayfaları
 - `src/ihale-takip.njk`: İhale Takip aracı (`src/assets/js/ihale-veri.js`: kaynaklar, tatiller, yıllık parasal limitler; `src/assets/js/ihale-takip.js`: kurallar ve arayüz). Her yıl 1 Şubat'ta `ihale-veri.js` içindeki `LIMIT` değerleri yeni Kamu İhale Tebliğine göre, yeni yılın dini bayramları da `DINI` listesine eklenmelidir.
+- `src/aykome-takip.njk`: AYKOME Saha Kontrol ve Ruhsat Takip uygulaması (`src/assets/js/aykome-ayar.js`: Supabase bağlantısı, boşsa demo modu; `aykome-veri.js`: sabitler ve demo veri; `aykome-api.js`: demo ve Supabase katmanı, fotoğraf işleme; `aykome-takip.js`: arayüz; Leaflet `src/assets/vendor/leaflet/`, `markercluster/`, `supabase/`). Veritabanı kurulumu `supabase/schema.sql` ve `AYKOME-KURULUM.md` içindedir (sitede yayımlanmaz).
 - `src/3b-tasarim.njk`: Ölçüyle 3B aracı ve kullanım kılavuzu (`src/assets/js/olcuyle3b.js`, three.js `src/assets/vendor/three/`)
 - `src/kizim/`: Kızım bölümü; `bilsem.njk` BİLSEM alıştırma sayfası (`src/assets/js/bilsem.js`: soru üreteçleri ve arayüz, stiller `site.css` sonunda `.bilsem` altında)
 - `src/assets/js/`: hesap kodları (`kubbe-geo.js`, `kubbe.js`, `ferrocement.js`)
