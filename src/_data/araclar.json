@@ -1,0 +1,22 @@
+[
+  {
+    "url": "/hesaplamalar/",
+    "ad": "Hesaplamalar",
+    "tanim": "Jeodezik kubbe ve ferrocement yapılar için ön boyutlandırma ve metraj hesaplayıcıları."
+  },
+  {
+    "url": "/3b-tasarim/",
+    "ad": "3B Tasarım",
+    "tanim": "Ölçüyle 3B: fareyle çizmeden, ölçü yazarak 3B model kurma aracı; STL olarak indirilebilir."
+  },
+  {
+    "url": "/ihale-takip/",
+    "ad": "İhale Takip",
+    "tanim": "Kamu ihalesinde idare ve yüklenici/taşeron için tarihli yol haritası; 4734, 4735, 6331 ve 5510 sayılı kanunlara atıflı."
+  },
+  {
+    "url": "/aykome-takip/",
+    "ad": "AYKOME Takip",
+    "tanim": "Kazı ruhsatlarında harita üzerinde saha kontrolü, eksik bildirimi, süre takibi ve onay akışı."
+  }
+]

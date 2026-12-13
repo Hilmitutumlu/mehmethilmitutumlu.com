@@ -12,7 +12,7 @@ scripts:
     <p class="unvan">{{ site.unvan }}</p>
     <p class="giris">Zemin mekaniği, zemin iyileştirme ve altyapı kazıları üzerine çalışıyorum. Burada bağ ve bahçe yapıları için hazırladığım hesap araçlarını, altyapı ve zemin üzerine haftalık teknik notlarımı, felsefe ile din üzerine yazılarımı paylaşıyorum.</p>
     <p class="eylemler">
-      <a class="dugme" href="/hesaplamalar/">Hesaplamaları aç</a>
+      <a class="dugme" href="/yardimci-programlar/">Yardımcı programlar</a>
       <a class="bag" href="/yazilar/">Yazıları oku</a>
     </p>
   </div>
@@ -22,68 +22,16 @@ scripts:
 </section>
 
 <section class="kap bolum">
-  <h2>Hesaplamalar</h2>
+  <h2>Yardımcı programlar</h2>
   <ul class="arac-liste">
+    {%- for a in araclar %}
     <li>
-      <a href="/hesaplamalar/jeodezik-kubbe/">
-        <span class="arac-ad">Jeodezik kubbe</span>
-        <span class="arac-tanim">Çap ve frekansa göre çubuk kesim listesi, düğüm sayıları, kaplama alanı ve döndürülebilir 3B görünüm.</span>
+      <a href="{{ a.url }}">
+        <span class="arac-ad">{{ a.ad }}</span>
+        <span class="arac-tanim">{{ a.tanim }}</span>
       </a>
     </li>
-    <li>
-      <a href="/hesaplamalar/ferrocement/">
-        <span class="arac-ad">Ferrocement yapılar</span>
-        <span class="arac-tanim">Kubbe kabuk, su deposu ve sera tipi bağ evi için harç, çimento, kum, hasır metrajı; gerilme kontrolleri ve 3B görünüm.</span>
-      </a>
-    </li>
-  </ul>
-</section>
-
-<section class="kap bolum">
-  <h2>3B tasarım</h2>
-  <ul class="arac-liste">
-    <li>
-      <a href="/3b-tasarim/">
-        <span class="arac-ad">Ölçüyle 3B</span>
-        <span class="arac-tanim">Fareyle çizmeden 3B model kurun: kalıplar, noktalar, 3B köşe koordinatları ve denklemlerle çizin, parçaları yüzlerinden bağlayın, STL olarak indirip 3D yazıcıda basın. Kullanım kılavuzuyla birlikte.</span>
-      </a>
-    </li>
-  </ul>
-</section>
-
-<section class="kap bolum">
-  <h2>İhale takip</h2>
-  <ul class="arac-liste">
-    <li>
-      <a href="/ihale-takip/">
-        <span class="arac-ad">İhale Takip</span>
-        <span class="arac-tanim">Kamu ihalesinde idare ve yüklenici/taşeron için tarihli yol haritası: ilan, bekleme, sözleşme, yer teslimi, iş programı, hakediş, kabul, teminat iadesi ile İSG ve SGK yükümlülükleri. Her adım 4734, 4735, 6331 ve 5510 sayılı kanunlar ile yönetmeliklere atıflı; takvime aktarılabilir.</span>
-      </a>
-    </li>
-  </ul>
-</section>
-
-<section class="kap bolum">
-  <h2>AYKOME</h2>
-  <ul class="arac-liste">
-    <li>
-      <a href="/aykome-takip/">
-        <span class="arac-ad">AYKOME Saha Kontrol ve Ruhsat Takip</span>
-        <span class="arac-tanim">Kazı ruhsatlarını harita üzerinde izleyin: sahadan telefonla GPS'li fotoğraflı eksik bildirimi, süre takibi, kurum düzeltmesi ve onay akışı, kurum performans raporu. Demo verisiyle denenebilir; Supabase bağlanınca girişli ve yetkili çalışır.</span>
-      </a>
-    </li>
-  </ul>
-</section>
-
-<section class="kap bolum">
-  <h2>Kızım</h2>
-  <ul class="arac-liste">
-    <li>
-      <a href="/kizim/bilsem/">
-        <span class="arac-ad">BİLSEM Alıştırma</span>
-        <span class="arac-tanim">1. sınıf için örüntü, matris, farklı olan, sayma ve ayna soruları; üç seviye, 10 soruluk deneme ve çözümler.</span>
-      </a>
-    </li>
+    {%- endfor %}
   </ul>
 </section>
 

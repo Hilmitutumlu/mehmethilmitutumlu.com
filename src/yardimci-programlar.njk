@@ -1,0 +1,20 @@
+---
+layout: layouts/base.njk
+permalink: /yardimci-programlar/
+title: Yardımcı Programlar
+description: Mühendislikle ilgili hesaplayıcılar, çizim aracı, ihale ve AYKOME takip programları.
+---
+<section class="kap bolum">
+  <h1>Yardımcı Programlar</h1>
+  <p class="sessiz">Mühendislikle ilgili hesap araçları ve takip programları.</p>
+  <ul class="arac-liste">
+    {%- for a in araclar %}
+    <li>
+      <a href="{{ a.url }}">
+        <span class="arac-ad">{{ a.ad }}</span>
+        <span class="arac-tanim">{{ a.tanim }}</span>
+      </a>
+    </li>
+    {%- endfor %}
+  </ul>
+</section>
