@@ -5,7 +5,10 @@ scripts:
   - /assets/js/kubbe-geo.js
   - /assets/js/kubbe-cizim.js
   - /assets/js/hero.js
+  - /assets/js/kil.js
 ---
+<div class="hero-alan">
+<div class="kil" aria-hidden="true"><i class="kil-y"></i><i class="kil-x"></i></div>
 <section class="kap hero">
   <div class="hero-metin">
     <h1>{{ site.ad }}</h1>
@@ -20,9 +23,13 @@ scripts:
     <canvas id="hero-kubbe" width="640" height="520"></canvas>
   </figure>
 </section>
+</div>
 
 <section class="kap bolum">
-  <h2>Yardımcı programlar</h2>
+  <div class="bolum-bas">
+    <h2>Yardımcı programlar</h2>
+    <p><a class="bag" href="/yardimci-programlar/">Tümü</a></p>
+  </div>
   <ul class="arac-liste">
     {%- for a in araclar %}
     <li>
@@ -36,7 +43,10 @@ scripts:
 </section>
 
 <section class="kap bolum">
-  <h2>Son yazılar</h2>
+  <div class="bolum-bas">
+    <h2>Son yazılar</h2>
+    <p><a class="bag" href="/yazilar/">Tüm yazılar</a></p>
+  </div>
   {% set son = collections.yazilar | ilk(5) %}
   {% if son.length %}
   <ul class="yazi-liste">
@@ -47,7 +57,6 @@ scripts:
     </li>
     {% endfor %}
   </ul>
-  {% if collections.yazilar.length > 5 %}<p><a class="bag" href="/yazilar/">Tüm yazılar</a></p>{% endif %}
   {% else %}
   <p class="sessiz">Henüz yazı yok.</p>
   {% endif %}

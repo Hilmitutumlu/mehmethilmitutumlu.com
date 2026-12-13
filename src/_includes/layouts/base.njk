@@ -14,7 +14,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..600&family=Public+Sans:wght@400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/site.css?v={{ surum }}">
   {% if css %}{% for c in css %}<link rel="stylesheet" href="{{ c }}?v={{ surum }}">
   {% endfor %}{% endif %}
@@ -49,8 +49,27 @@
   </main>
   <footer class="alt">
     <div class="kap alt-ic">
-      <p>İletişim: <a href="mailto:{{ site.eposta }}">{{ site.eposta }}</a></p>
-      <p class="sessiz">Hesap araçları ön boyutlandırma içindir. Uygulama için yetkin bir mühendisin projesi gerekir.</p>
+      <div>
+        <p class="alt-ad">{{ site.ad }}</p>
+        <p class="sessiz">{{ site.unvan }}</p>
+        <p><a href="mailto:{{ site.eposta }}">{{ site.eposta }}</a></p>
+      </div>
+      <div>
+        <p class="alt-baslik">Yardımcı programlar</p>
+        <ul>
+          {%- for a in araclar %}
+          <li><a href="{{ a.url }}">{{ a.ad }}</a></li>
+          {%- endfor %}
+        </ul>
+      </div>
+      <div>
+        <p class="alt-baslik">Site</p>
+        <ul>
+          <li><a href="/yazilar/">Yazılar</a></li>
+          <li><a href="/hakkimda/">Hakkımda</a></li>
+        </ul>
+        <p class="sessiz alt-uyari">Hesap araçları ön boyutlandırma içindir. Uygulama için yetkin bir mühendisin projesi gerekir.</p>
+      </div>
     </div>
   </footer>
   {% if scripts %}{% for s in scripts %}<script src="{{ s }}?v={{ surum }}"></script>
