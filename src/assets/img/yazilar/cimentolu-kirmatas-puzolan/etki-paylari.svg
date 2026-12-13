@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 310" width="900" height="310" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">Bileşenlerin sonuca katkı payı</title>
+<desc id="d">Serbest basınçta silis dumanı yüzde 72 ile baskın. Donma-çözülmede uçucu kül yüzde 45 ve silis dumanı yüzde 42 birlikte belirleyici.</desc>
+<rect width="900" height="310" fill="#FAFBF8"/>
+<text x="450" y="36" font-size="17" fill="#1F2428" font-weight="700" text-anchor="middle">Her bileşenin sonuca katkısı (ANOVA katkı yüzdesi, %)</text>
+<text x="236" y="120" font-size="15" fill="#1F2428" font-weight="600" text-anchor="end">Serbest basınç dayanımı</text>
+<rect x="250.0" y="90" width="76.1" height="50" fill="#8C5E1A" stroke="#FAFBF8" stroke-width="2"/>
+<text x="288.0255" y="121" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">UK 13</text>
+<rect x="326.1" y="90" width="59.6" height="50" fill="#3F5A36" stroke="#FAFBF8" stroke-width="2"/>
+<text x="355.8755" y="121" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">YFC 10</text>
+<rect x="385.7" y="90" width="425.0" height="50" fill="#9A3412" stroke="#FAFBF8" stroke-width="2"/>
+<text x="598.2180000000001" y="121" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">SD 72</text>
+<rect x="810.7" y="90" width="29.3" height="50" fill="#586267" stroke="#FAFBF8" stroke-width="2"/>
+<text x="236" y="215" font-size="15" fill="#1F2428" font-weight="600" text-anchor="end">Donma-çözülme kütle kaybı</text>
+<rect x="250.0" y="185" width="265.2" height="50" fill="#8C5E1A" stroke="#FAFBF8" stroke-width="2"/>
+<text x="382.60249999999996" y="216" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">UK 45</text>
+<rect x="515.2" y="185" width="4.3" height="50" fill="#3F5A36" stroke="#FAFBF8" stroke-width="2"/>
+<rect x="519.5" y="185" width="249.2" height="50" fill="#9A3412" stroke="#FAFBF8" stroke-width="2"/>
+<text x="644.1199999999999" y="216" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">SD 42</text>
+<rect x="768.7" y="185" width="71.3" height="50" fill="#586267" stroke="#FAFBF8" stroke-width="2"/>
+<text x="804.3639999999999" y="216" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">CNI 12</text>
+<rect x="250" y="52" width="14" height="14" fill="#8C5E1A"/>
+<text x="270" y="64" font-size="13" fill="#1F2428" font-weight="400" text-anchor="start">UK</text>
+<rect x="330" y="52" width="14" height="14" fill="#3F5A36"/>
+<text x="350" y="64" font-size="13" fill="#1F2428" font-weight="400" text-anchor="start">YFC</text>
+<rect x="410" y="52" width="14" height="14" fill="#9A3412"/>
+<text x="430" y="64" font-size="13" fill="#1F2428" font-weight="400" text-anchor="start">SD</text>
+<rect x="490" y="52" width="14" height="14" fill="#586267"/>
+<text x="510" y="64" font-size="13" fill="#1F2428" font-weight="400" text-anchor="start">CNI</text>
+<text x="450" y="296" font-size="12" fill="#586267" font-weight="400" text-anchor="middle">Dar dilimlerin değeri etiketsizdir: dayanımda CNI %5; donmada YFC %0,7. Değerler tezdeki varyans analizi tablolarından.</text>
+</svg>

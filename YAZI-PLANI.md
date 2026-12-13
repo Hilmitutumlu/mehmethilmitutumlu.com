@@ -26,6 +26,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
+| 2026-12-13 | `taslak/cimentolu-kirmatas-puzolan` | Çimentolu kırmataşta puzolan ikamesi (Hilmi'nin yüksek lisans tezinden) |
 
 ## Yayımlananlar
 
