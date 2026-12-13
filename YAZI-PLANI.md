@@ -26,12 +26,12 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
-| 2026-12-13 | `taslak/aykome-kazi-izni` | AYKOME nedir, kazı izni nasıl işler? Sahadaki teknik elemanlar için adım adım (+ eski yazıda bir cümle düzeltmesi) |
 
 ## Yayımlananlar
 
 | Tarih | Yazı | Konu |
 |---|---|---|
+| 2026-12-13 | AYKOME nedir, kazı izni nasıl işler? | AYKOME yapısı, kazı izni süreci, tarife, tamirat, denetim (Hilmi onayıyla) |
 | 2026-12-08 | Kazı kapandı, iş bitti mi? Altyapı kazılarında geri dolgu | Geri dolgu, sıkıştırma, saha kontrolü, Konya'da AYKOME'nin rolü (Hilmi onayıyla) |
 
 ## Konu havuzu (sırayla, gerektiğinde değiştirilebilir)
