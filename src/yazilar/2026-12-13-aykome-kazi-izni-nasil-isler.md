@@ -43,15 +43,21 @@ Yönetmeliğin 8. maddesi yetkileri sayıyor. Bizi ilgilendirenler şunlar: tasl
 
 **3. Bedel.** Ruhsatın yanında bedeller var. 2026 tarifemiz "Yol Bozma, Kazma ve Hasar Ücretleri" başlığı altında şu kalemleri içeriyor: yol, bordür ve oluk yıpranma bedeli, kazı ve moloz nakli, kırma taş dolgu, 20 cm beton altyapı, kaplama türüne göre sıcak asfalt, beton, parke, granit gibi kalemler, işaretleme ve levha bedelleri ile altyapı kazı ruhsat belge ücreti [[5]](#k5). Kaplamalı yollarda, kaldırımlarda, bordür ve yağmur oluğu bulunan yerlerde yol yıpranma bedeli alıyoruz; ücretler her yıl meclis tarafından yeniden değerlendiriliyor [[2]](#k2). Tarife kaplama türüne göre ayrıldığı için ruhsatta yazan kaplamayla sahada kazılan kaplamanın aynı olup olmadığına bakmakta fayda var.
 
+<figure>
+  <img src="/assets/img/yazilar/aykome-kazi-izni/tarife.svg" width="900" height="560" alt="2026 gelir tarifesinden başlıca kalemler: yol yıpranma ve bordür yıpranma 180 TL/m², kazı ve moloz nakli 650 TL/m³, kırma taş dolgu 720 TL/m³, yama altı 20 cm beton 1.100 TL/m², sıcak asfalt 1.470 TL/m², beton kaplama ve betonarme parke 1.100 TL/m², ruhsat belge ücreti 670 TL." loading="lazy">
+  <figcaption>Şekil 3. 2026 gelir tarifesinden seçilmiş kalemler, KDV dahil [5]. Tarifenin tamamı değildir; tutarlar her yıl yeniden belirlenir.</figcaption>
+</figure>
+
+
 **4. Kazı ve bildirim.** Kazı tarihlerini AYKOME belirliyor; kazının yasak olduğu tarihlerde yalnızca acil durumlar için başkana ya da birim yöneticisine yetki veriliyor [[1]](#k1). Dairemizin 2025 tarihli görev yönetmeliği ise şube müdürlüğünün görevleri arasında tamir için kazının yapıldığı gün yazılı bildirim yapılmasını sağlamayı sayıyor [[6]](#k6).
 
-**5. Tamirat.** Kazı sonrası kaplamanın tamiratını yolun aidiyetine göre ilçe belediyesi ya da büyükşehir belediyesi yapar. Hizmet standartlarımızda bozulan yolların bakım ve tamiratı için trafiğe yoğun yollarda 3 iş günü, ara yollarda 15 iş günü süre yazıyor [[4]](#k4) (Şekil 3). Tamirata gelmeden önce tranşenin içinin doğru kapanmış olması gerekiyor; bunun ayrıntısı bir önceki yazıdaki geri dolgu başlığında.
+**5. Tamirat.** Kazı sonrası kaplamanın tamiratını yolun aidiyetine göre ilçe belediyesi ya da büyükşehir belediyesi yapar. Hizmet standartlarımızda bozulan yolların bakım ve tamiratı için trafiğe yoğun yollarda 3 iş günü, ara yollarda 15 iş günü süre yazıyor [[4]](#k4) (Şekil 4). Tamirata gelmeden önce tranşenin içinin doğru kapanmış olması gerekiyor; bunun ayrıntısı bir önceki yazıdaki geri dolgu başlığında.
 
 **6. Denetim ve yaptırım.** İzinsiz kazıda tarifemizin dipnotuna göre tutanak sorumluya tebliğ ediliyor ve hasar bedeli, varsa kanuni ekleriyle birlikte tahsil ediliyor [[5]](#k5). Kaçak kazı ve tahribat bedelleri için hizmet standardındaki süre 30 iş günü [[4]](#k4).
 
 <figure>
   <img src="/assets/img/yazilar/aykome-kazi-izni/sureler.svg" width="900" height="380" alt="Çubuk grafik: altyapı kazı ruhsatı 7 iş günü, yoğun yolda tamirat 3 iş günü, ara yollarda tamirat 15 iş günü, kaçak kazı ve tahribat bedelleri 30 iş günü." loading="lazy">
-  <figcaption>Şekil 3. Fen İşleri Dairesi Başkanlığı hizmet standartlarında yer alan süreler [4]. Çubuklar farklı işlemlere ait olduğundan birbirinin ardından gelen süreler olarak okunmamalıdır.</figcaption>
+  <figcaption>Şekil 4. Fen İşleri Dairesi Başkanlığı hizmet standartlarında yer alan süreler [4]. Çubuklar farklı işlemlere ait olduğundan birbirinin ardından gelen süreler olarak okunmamalıdır.</figcaption>
 </figure>
 
 ## Sahada kontrol listesi
