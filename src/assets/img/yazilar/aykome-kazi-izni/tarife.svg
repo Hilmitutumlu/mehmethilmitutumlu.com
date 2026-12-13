@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 558" width="900" height="558" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">2026 gelir tarifesinden başlıca kalemler</title>
+<desc id="d">Yol yıpranma 180, bordür 180, kazı 650, kırma taş dolgu 720, yama altı beton 1100, sıcak asfalt 1470, beton kaplama 1100, betonarme parke 1100 TL; ruhsat belge ücreti 670 TL.</desc>
+<rect width="900" height="558" fill="#FAFBF8"/>
+<text x="450.0" y="40" font-size="19" font-weight="700" text-anchor="middle" fill="#1F2428">2026 Gelir Tarifesi: başlıca kalemler</text>
+<text x="450.0" y="64" font-size="13" text-anchor="middle" fill="#586267">Konya Büyükşehir Belediyesi, Altyapı Koordinasyon Şube Müdürlüğü; birim fiyat, TL, KDV dahil</text>
+<rect x="40" y="86" width="820" height="32" rx="4" fill="#1F2428"/>
+<text x="58" y="107" font-size="13.5" font-weight="700" fill="#fff">Kalem</text><text x="600" y="107" font-size="13.5" font-weight="700" fill="#fff" text-anchor="middle">Birim</text><text x="840" y="107" font-size="13.5" font-weight="700" fill="#fff" text-anchor="end">Birim fiyat (TL)</text>
+<rect x="40" y="128" width="820" height="40" fill="#F1F3EE"/>
+<rect x="40" y="128" width="6" height="40" fill="#8C5E1A"/>
+<text x="58" y="153" font-size="14.5" fill="#1F2428">Yol yıpranma bedeli</text>
+<text x="600" y="153" font-size="14.5" fill="#586267" text-anchor="middle">m²</text>
+<text x="840" y="153" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">180</text>
+<rect x="40" y="168" width="6" height="40" fill="#8C5E1A"/>
+<text x="58" y="193" font-size="14.5" fill="#1F2428">Bordür ve olukların yıpranma bedeli</text>
+<text x="600" y="193" font-size="14.5" fill="#586267" text-anchor="middle">m²</text>
+<text x="840" y="193" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">180</text>
+<rect x="40" y="208" width="820" height="40" fill="#F1F3EE"/>
+<rect x="40" y="208" width="6" height="40" fill="#3F5A36"/>
+<text x="58" y="233" font-size="14.5" fill="#1F2428">Kazı yapılması ve moloz nakli</text>
+<text x="600" y="233" font-size="14.5" fill="#586267" text-anchor="middle">m³</text>
+<text x="840" y="233" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">650</text>
+<rect x="40" y="248" width="6" height="40" fill="#3F5A36"/>
+<text x="58" y="273" font-size="14.5" fill="#1F2428">Kırma taş dolgu temini ve sıkıştırılması</text>
+<text x="600" y="273" font-size="14.5" fill="#586267" text-anchor="middle">m³</text>
+<text x="840" y="273" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">720</text>
+<rect x="40" y="288" width="820" height="40" fill="#F1F3EE"/>
+<rect x="40" y="288" width="6" height="40" fill="#3F5A36"/>
+<text x="58" y="313" font-size="14.5" fill="#1F2428">Asfalt yama altına 20 cm beton yapılması</text>
+<text x="600" y="313" font-size="14.5" fill="#586267" text-anchor="middle">m²</text>
+<text x="840" y="313" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">1.100</text>
+<rect x="40" y="328" width="6" height="40" fill="#586267"/>
+<text x="58" y="353" font-size="14.5" fill="#1F2428">Sıcak asfalt kaplama</text>
+<text x="600" y="353" font-size="14.5" fill="#586267" text-anchor="middle">m²</text>
+<text x="840" y="353" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">1.470</text>
+<rect x="40" y="368" width="820" height="40" fill="#F1F3EE"/>
+<rect x="40" y="368" width="6" height="40" fill="#586267"/>
+<text x="58" y="393" font-size="14.5" fill="#1F2428">Beton kaplama</text>
+<text x="600" y="393" font-size="14.5" fill="#586267" text-anchor="middle">m²</text>
+<text x="840" y="393" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">1.100</text>
+<rect x="40" y="408" width="6" height="40" fill="#586267"/>
+<text x="58" y="433" font-size="14.5" fill="#1F2428">Betonarme parke kaplama</text>
+<text x="600" y="433" font-size="14.5" fill="#586267" text-anchor="middle">m²</text>
+<text x="840" y="433" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">1.100</text>
+<rect x="40" y="448" width="820" height="40" fill="#F1F3EE"/>
+<rect x="40" y="448" width="6" height="40" fill="#9A3412"/>
+<text x="58" y="473" font-size="14.5" fill="#1F2428">Altyapı kazı ruhsat belge ücreti</text>
+<text x="600" y="473" font-size="14.5" fill="#586267" text-anchor="middle">adet</text>
+<text x="840" y="473" font-size="16" font-weight="700" fill="#1F2428" text-anchor="end">670</text>
+<text x="40" y="518" font-size="12.5" fill="#586267">Tarifenin tamamı değildir; seçilmiş kalemlerdir. Renkler: yıpranma, kazı ve dolgu, kaplama, ruhsat.</text>
+</svg>

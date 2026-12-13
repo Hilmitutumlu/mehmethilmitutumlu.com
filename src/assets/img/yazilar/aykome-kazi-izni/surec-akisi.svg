@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">AYKOME kazı izni süreci akış şeması</title>
+<desc id="d">Beş adım: program, başvuru ve ruhsat, kazı ve bildirim, tamirat, denetim.</desc>
+<rect width="900" height="400" fill="#FAFBF8"/>
+<defs><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#586267"/></marker></defs>
+<rect x="28" y="110" width="150" height="215" rx="8" fill="#fff" stroke="#3F5A36" stroke-width="2"/>
+<rect x="28" y="110" width="150" height="50" rx="8" fill="#3F5A36"/><rect x="28" y="140" width="150" height="20" fill="#3F5A36"/>
+<circle cx="52" cy="135" r="14" fill="#FAFBF8"/><text x="52" y="140" font-size="15" font-weight="700" text-anchor="middle" fill="#3F5A36">1</text>
+<text x="72" y="140" font-size="15" font-weight="700" fill="#fff">Program</text>
+<text x="103.0" y="192.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">Taslak programlar</text>
+<text x="103.0" y="216.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">her yıl Eylül sonuna</text>
+<text x="103.0" y="240.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">kadar birime iletilir;</text>
+<text x="103.0" y="264.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">kesin ve ortak program</text>
+<text x="103.0" y="288.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">hazırlanır</text>
+<line x1="181" y1="217.5" x2="203" y2="217.5" stroke="#586267" stroke-width="2.5" marker-end="url(#ok)"/>
+<rect x="206" y="110" width="150" height="215" rx="8" fill="#fff" stroke="#8C5E1A" stroke-width="2"/>
+<rect x="206" y="110" width="150" height="50" rx="8" fill="#8C5E1A"/><rect x="206" y="140" width="150" height="20" fill="#8C5E1A"/>
+<circle cx="230" cy="135" r="14" fill="#FAFBF8"/><text x="230" y="140" font-size="15" font-weight="700" text-anchor="middle" fill="#8C5E1A">2</text>
+<text x="250" y="140" font-size="15" font-weight="700" fill="#fff">Ruhsat</text>
+<text x="281.0" y="192.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">Başvuru formu ile</text>
+<text x="281.0" y="216.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">başvurulur; hizmet</text>
+<text x="281.0" y="240.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">standardında süre</text>
+<text x="281.0" y="264.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">7 iş günü</text>
+<line x1="359" y1="217.5" x2="381" y2="217.5" stroke="#586267" stroke-width="2.5" marker-end="url(#ok)"/>
+<rect x="384" y="110" width="150" height="215" rx="8" fill="#fff" stroke="#8C5E1A" stroke-width="2"/>
+<rect x="384" y="110" width="150" height="50" rx="8" fill="#8C5E1A"/><rect x="384" y="140" width="150" height="20" fill="#8C5E1A"/>
+<circle cx="408" cy="135" r="14" fill="#FAFBF8"/><text x="408" y="140" font-size="15" font-weight="700" text-anchor="middle" fill="#8C5E1A">3</text>
+<text x="428" y="140" font-size="15" font-weight="700" fill="#fff">Kazı</text>
+<text x="459.0" y="192.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">Ruhsata uygun kazı;</text>
+<text x="459.0" y="216.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">tamir için kazının</text>
+<text x="459.0" y="240.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">yapıldığı gün yazılı</text>
+<text x="459.0" y="264.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">bildirim</text>
+<line x1="537" y1="217.5" x2="559" y2="217.5" stroke="#586267" stroke-width="2.5" marker-end="url(#ok)"/>
+<rect x="562" y="110" width="150" height="215" rx="8" fill="#fff" stroke="#8C5E1A" stroke-width="2"/>
+<rect x="562" y="110" width="150" height="50" rx="8" fill="#8C5E1A"/><rect x="562" y="140" width="150" height="20" fill="#8C5E1A"/>
+<circle cx="586" cy="135" r="14" fill="#FAFBF8"/><text x="586" y="140" font-size="15" font-weight="700" text-anchor="middle" fill="#8C5E1A">4</text>
+<text x="606" y="140" font-size="15" font-weight="700" fill="#fff">Tamirat</text>
+<text x="637.0" y="192.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">Yolun aidiyetine göre</text>
+<text x="637.0" y="216.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">büyükşehir ya da</text>
+<text x="637.0" y="240.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">ilçe belediyesi</text>
+<text x="637.0" y="264.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">tamiratı yapar</text>
+<line x1="715" y1="217.5" x2="737" y2="217.5" stroke="#586267" stroke-width="2.5" marker-end="url(#ok)"/>
+<rect x="740" y="110" width="150" height="215" rx="8" fill="#fff" stroke="#9A3412" stroke-width="2"/>
+<rect x="740" y="110" width="150" height="50" rx="8" fill="#9A3412"/><rect x="740" y="140" width="150" height="20" fill="#9A3412"/>
+<circle cx="764" cy="135" r="14" fill="#FAFBF8"/><text x="764" y="140" font-size="15" font-weight="700" text-anchor="middle" fill="#9A3412">5</text>
+<text x="784" y="140" font-size="15" font-weight="700" fill="#fff">Denetim</text>
+<text x="815.0" y="192.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">Kazı ve tamirat</text>
+<text x="815.0" y="216.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">denetlenir; izinsiz</text>
+<text x="815.0" y="240.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">kazıda tutanak</text>
+<text x="815.0" y="264.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">tutulur</text>
+<text x="450.0" y="52" font-size="19" font-weight="700" text-anchor="middle" fill="#1F2428">Altyapı kazısının AYKOME içindeki yolu</text>
+<text x="450.0" y="78" font-size="13" text-anchor="middle" fill="#586267">Konya Büyükşehir Belediyesi AYKOME uygulamasına göre sadeleştirilmiş akış (şematik)</text>
+</svg>
