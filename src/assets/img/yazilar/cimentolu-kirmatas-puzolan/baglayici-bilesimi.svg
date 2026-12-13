@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 345" width="900" height="345" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">Referans ve önerilen karışımın bağlayıcı bileşimi</title>
+<desc id="d">Referans seride bağlayıcının tamamı çimentodur. Önerilen karışımda çimento yüzde 82, uçucu kül yüzde 8, yüksek fırın cürufu yüzde 4, silis dumanı yüzde 6'dır.</desc>
+<rect width="900" height="345" fill="#FAFBF8"/>
+<text x="450" y="36" font-size="17" fill="#1F2428" font-weight="700" text-anchor="middle">Bağlayıcı bileşimi (bağlayıcı kütlesine göre %)</text>
+<text x="450" y="58" font-size="13" fill="#586267" font-weight="400" text-anchor="middle">Toplam bağlayıcı her iki seride de agrega kütlesinin %6'sıdır</text>
+<text x="196" y="135" font-size="15" fill="#1F2428" font-weight="600" text-anchor="end">Referans seri</text>
+<rect x="210.0" y="105" width="640.0" height="50" fill="#586267" stroke="#FAFBF8" stroke-width="2"/>
+<text x="530.0" y="136" font-size="15" fill="#fff" font-weight="700" text-anchor="middle">Çimento %100</text>
+<text x="196" y="250" font-size="15" fill="#1F2428" font-weight="600" text-anchor="end">Önerilen karışım</text>
+<rect x="210.0" y="220" width="524.8" height="50" fill="#586267" stroke="#FAFBF8" stroke-width="2"/>
+<text x="472.4" y="251" font-size="15" fill="#fff" font-weight="700" text-anchor="middle">Çimento %82</text>
+<rect x="734.8" y="220" width="51.2" height="50" fill="#8C5E1A" stroke="#FAFBF8" stroke-width="2"/>
+<rect x="786.0" y="220" width="25.6" height="50" fill="#3F5A36" stroke="#FAFBF8" stroke-width="2"/>
+<rect x="811.6" y="220" width="38.4" height="50" fill="#9A3412" stroke="#FAFBF8" stroke-width="2"/>
+<text x="850" y="296" font-size="14" font-weight="700" text-anchor="end" xml:space="preserve"><tspan fill="#8C5E1A">UK %8</tspan><tspan fill="#586267">   </tspan><tspan fill="#3F5A36">YFC %4</tspan><tspan fill="#586267">   </tspan><tspan fill="#9A3412">SD %6</tspan><tspan fill="#586267">   </tspan></text>
+<text x="450" y="322" font-size="12" fill="#586267" font-weight="400" text-anchor="middle">UK: uçucu kül · YFC: öğütülmüş yüksek fırın cürufu · SD: silis dumanı · CNI (%2): sudan düşülen kalsiyum nitrit katkısı</text>
+</svg>
