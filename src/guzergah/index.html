@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruhsat Güzergah Aracı · Mehmet Hilmi Tutumlu</title>
+<meta name="description" content="Ruhsat ve adres listesinden sıralı Google Haritalar güzergahı. AYKOME, fen işleri ve karayolları saha kontrolleri için.">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Site sahibi ayarı: Google "Maps Embed API" anahtarı girilirse sokak görünümü sayfanın içinde açılır.
+  // Anahtar herkese görünür olur; Google Cloud'da yalnızca bu sitenin adresiyle sınırlandırın (HTTP yönlendiren kısıtlaması).
+  window.GUZERGAH_AYAR = {
+    googleEmbedKey: '',
+    varsayilanSehir: 'Konya, Türkiye'
+  };
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Ruhsat Güzergah Aracı</h1>
+    <p class="lead">Ruhsat listesini Excel'den yükleyin ya da adresleri yazın. Araç durakları sıraya koyar, Google Haritalar'da açılacak yol tarifini hazırlar. Bir ruhsata tıklayınca sokak görünümü listenin altında açılır.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 1. Giriş -->
+  <section class="card" id="girisKart">
+    <h2><span class="step">1</span> Ruhsat / adres listesi</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="dosya" role="tab" aria-selected="true">Excel / CSV yükle</button>
+      <button type="button" class="tab" data-tab="elle" role="tab" aria-selected="false">Elle yaz veya yapıştır</button>
+    </div>
+
+    <div class="tabpane" id="pane-dosya">
+      <label class="drop" id="drop">
+        <input type="file" id="dosya" accept=".xlsx,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+        <strong>Dosyayı buraya bırakın ya da seçmek için tıklayın</strong>
+        <span>.xlsx veya .csv · ilk sayfa okunur · ilk satır başlık olmalı (Ruhsat No, Adres, Kurum…)</span>
+      </label>
+      <div id="sutunlar" class="cols hidden">
+        <p class="hint">Sütunlar otomatik tanındı. Yanlışsa değiştirin:</p>
+        <div class="grid4">
+          <label>Adres <select id="colAddress"></select></label>
+          <label>Ruhsat no <select id="colLabel"></select></label>
+          <label>Kurum <select id="colOrg"></select></label>
+          <label>Açıklama <select id="colNote"></select></label>
+          <label>Enlem (varsa) <select id="colLat"></select></label>
+          <label>Boylam (varsa) <select id="colLon"></select></label>
+        </div>
+      </div>
+      <p class="hint">Dosya bilgisayarınızdan hiçbir sunucuya yüklenmez; tarayıcıda okunur. <button type="button" class="linklike" id="ornekBtn">Örnek listeyi dene</button></p>
+    </div>
+
+    <div class="tabpane hidden" id="pane-elle">
+      <textarea id="elleMetin" rows="7" placeholder="Her satıra bir adres yazın. İsterseniz önüne ruhsat no ve | koyun:
+2026/1041 | Feritpaşa Mah. Kerkük Cad. No:12 Selçuklu
+2026/1042 | Musalla Bağları Mah. Ahmet Hilmi Nalçacı Cad. Selçuklu
+37.8712, 32.4846   (koordinat da olur)
+Excel'den satırları kopyalayıp buraya yapıştırabilirsiniz."></textarea>
+      <button type="button" class="btn" id="elleEkle">Listeye al</button>
+    </div>
+
+    <details class="settings" open>
+      <summary>Güzergah ayarları</summary>
+      <div class="grid4">
+        <label>Şehir (adreslere eklenir)
+          <input type="text" id="sehir" placeholder="Konya, Türkiye">
+        </label>
+        <label>Başlangıç noktası
+          <select id="baslangicTur">
+            <option value="cihaz">Telefonun konumu (Google belirler)</option>
+            <option value="konum">Konumumu şimdi al</option>
+            <option value="adres">Adres yazacağım</option>
+          </select>
+        </label>
+        <label id="baslangicAdresWrap" class="hidden">Başlangıç adresi
+          <input type="text" id="baslangicAdres" placeholder="ör. Konya Büyükşehir Belediyesi">
+        </label>
+        <label>Ulaşım
+          <select id="ulasim">
+            <option value="driving">Araçla</option>
+            <option value="walking">Yürüyerek</option>
+            <option value="two-wheeler">Motosikletle</option>
+            <option value="bicycling">Bisikletle</option>
+          </select>
+        </label>
+        <label>Bir bağlantıda en fazla
+          <select id="durakSayisi">
+            <option value="10">10 durak (bilgisayar, Google Haritalar uygulaması)</option>
+            <option value="4">4 durak (telefon tarayıcısı)</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="donus"> Sonda başlangıca dön</label>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button type="button" class="btn primary" id="siralaBtn" disabled>Konumları bul ve en kısa sıraya koy</button>
+      <button type="button" class="btn" id="aynenBtn" disabled>Listedeki sırayla kullan</button>
+      <button type="button" class="btn ghost" id="temizleBtn" disabled>Listeyi temizle</button>
+    </div>
+    <div id="ilerleme" class="progress hidden">
+      <div class="bar"><span id="ilerlemeBar"></span></div>
+      <span id="ilerlemeYazi"></span>
+      <button type="button" class="linklike" id="durdurBtn">Durdur</button>
+    </div>
+    <p id="mesaj" class="msg" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- 2. Sonuç -->
+  <section class="card hidden" id="sonucKart">
+    <h2><span class="step">2</span> Sıralı ruhsatlar <small id="ozet"></small></h2>
+    <div class="result">
+      <div class="listcol">
+        <ol id="liste" class="stops"></ol>
+        <div id="sokak" class="sv">
+          <p class="sv-empty">Sokak görünümü için listeden bir ruhsata tıklayın.</p>
+        </div>
+      </div>
+      <div class="mapcol">
+        <div id="harita" aria-label="Duraklar haritası"></div>
+        <p class="hint">Haritadaki çizgi kuş uçuşu sırayı gösterir, gerçek yol Google'da çıkar. Yanlış yerdeki bir numarayı sürükleyip doğru yere bırakabilirsiniz. <button type="button" class="linklike hidden" id="yenidenSiralaBtn">Yeniden sırala</button></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Google bağlantıları -->
+  <section class="card hidden" id="baglantiKart">
+    <h2><span class="step">3</span> Google Haritalar güzergahı</h2>
+    <p class="hint" id="baglantiAciklama"></p>
+    <ol id="baglantilar" class="links"></ol>
+    <div class="actions">
+      <button type="button" class="btn" id="kopyalaBtn">Bağlantıları kopyala</button>
+      <button type="button" class="btn" id="indirBtn">Sıralı listeyi indir (Excel)</button>
+      <button type="button" class="btn ghost" onclick="window.print()">Yazdır</button>
+    </div>
+  </section>
+
+  <details class="card small" id="ayarKart">
+    <summary>Sokak görünümünü sayfada açma ayarı</summary>
+    <p>Sokak görünümünün bu sayfanın içinde açılması için Google'ın ücretsiz <em>Maps Embed API</em> anahtarı gerekir. Anahtar yokken her ruhsatta "Sokak görünümünü aç" düğmesi Google Haritalar'ı yeni sekmede açar.</p>
+    <label>Google Maps Embed API anahtarı
+      <input type="text" id="anahtar" placeholder="AIza..." autocomplete="off" spellcheck="false">
+    </label>
+    <p class="hint">Buraya girilen anahtar yalnızca bu tarayıcıda saklanır.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">
+  <p>Adreslerin konumu <a href="https://nominatim.openstreetmap.org/" rel="noopener" target="_blank">Nominatim</a> ile bulunur, harita © <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap katkıcıları</a>. Nominatim'in <a href="https://operations.osmfoundation.org/policies/nominatim/" rel="noopener" target="_blank">kullanım kurallarına</a> uymak için saniyede en fazla bir adres sorulur ve sonuçlar bu tarayıcıda saklanır. Yol tarifi ve sokak görünümü Google Haritalar'da açılır.</p>
+  <p>Liste bu tarayıcıda saklanır, başka bir yere gönderilmez; yalnızca adres metinleri konum bulmak için Nominatim'e, yol tarifi için Google'a gider.</p>
+</footer>
+
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

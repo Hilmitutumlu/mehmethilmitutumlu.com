@@ -18,5 +18,10 @@
     "url": "/aykome-takip/",
     "ad": "AYKOME Takip",
     "tanim": "Kazı ruhsatlarında harita üzerinde saha kontrolü, eksik bildirimi, süre takibi ve onay akışı."
+  },
+  {
+    "url": "/guzergah/",
+    "ad": "Ruhsat Güzergah",
+    "tanim": "Ruhsat/adres listesinden (Excel ya da yazarak) sıralı Google Haritalar güzergahı ve sokak görünümü; saha kontrolleri için."
   }
 ]
