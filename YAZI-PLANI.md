@@ -26,6 +26,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
+| 2026-12-13 | `taslak/aykome-kazi-izni` | AYKOME nedir, kazı izni nasıl işler? Sahadaki teknik elemanlar için adım adım (+ eski yazıda bir cümle düzeltmesi) |
 
 ## Yayımlananlar
 

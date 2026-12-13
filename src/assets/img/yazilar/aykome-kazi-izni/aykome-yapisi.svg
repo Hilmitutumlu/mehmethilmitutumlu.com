@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" width="900" height="480" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">AYKOME yapısı</title>
+<desc id="d">Kurul başkanı büyükşehir belediye başkanı; sekreterya Altyapı Koordinasyon Şube Müdürlüğü; altta üye kurumlar.</desc>
+<rect width="900" height="480" fill="#FAFBF8"/>
+<text x="450.0" y="40" font-size="19" font-weight="700" text-anchor="middle" fill="#1F2428">AYKOME: kurul, sekreterya ve üye kurumlar</text>
+<rect x="250" y="70" width="400" height="92" rx="8" fill="#fff" stroke="#3F5A36" stroke-width="2"/>
+<rect x="250" y="70" width="400" height="30" rx="8" fill="#3F5A36"/><rect x="250" y="86" width="400" height="14" fill="#3F5A36"/>
+<text x="450" y="91" font-size="15" font-weight="700" text-anchor="middle" fill="#fff">AYKOME kurulu (karar organı)</text>
+<text x="450" y="125.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">Başkan: Büyükşehir Belediye Başkanı</text>
+<text x="450" y="146.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">veya görevlendireceği kişi</text>
+<rect x="250" y="205" width="400" height="86" rx="8" fill="#fff" stroke="#8C5E1A" stroke-width="2"/>
+<rect x="250" y="205" width="400" height="30" rx="8" fill="#8C5E1A"/><rect x="250" y="221" width="400" height="14" fill="#8C5E1A"/>
+<text x="450" y="226" font-size="15" font-weight="700" text-anchor="middle" fill="#fff">Altyapı Koordinasyon Şube Müdürlüğü</text>
+<text x="450" y="260.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">Sekreterya; Fen İşleri Dairesi Başkanlığı'na bağlı</text>
+<text x="450" y="281.0" font-size="13.5" fill="#1F2428" font-weight="400" text-anchor="middle">ruhsat, program, denetim, tamirat</text>
+<line x1="450" y1="162" x2="450" y2="205" stroke="#586267" stroke-width="2.5"/>
+<text x="450" y="335" font-size="14" font-weight="700" text-anchor="middle" fill="#586267">Konya AYKOME sayfasında listelenen üye kurumlardan örnekler</text>
+<rect x="40" y="355" width="110" height="38" rx="8" fill="#fff" stroke="#586267" stroke-width="1.5"/>
+<text x="95.0" y="379" font-size="13.5" text-anchor="middle" fill="#1F2428">KOSKİ</text>
+<rect x="160" y="355" width="110" height="38" rx="8" fill="#fff" stroke="#586267" stroke-width="1.5"/>
+<text x="215.0" y="379" font-size="13.5" text-anchor="middle" fill="#1F2428">MEDAŞ</text>
+<rect x="280" y="355" width="110" height="38" rx="8" fill="#fff" stroke="#586267" stroke-width="1.5"/>
+<text x="335.0" y="379" font-size="13.5" text-anchor="middle" fill="#1F2428">BOTAŞ</text>
+<rect x="400" y="355" width="150" height="38" rx="8" fill="#fff" stroke="#586267" stroke-width="1.5"/>
+<text x="475.0" y="379" font-size="13.5" text-anchor="middle" fill="#1F2428">TCDD 62. Şube</text>
+<rect x="560" y="355" width="140" height="38" rx="8" fill="#fff" stroke="#586267" stroke-width="1.5"/>
+<text x="630.0" y="379" font-size="13.5" text-anchor="middle" fill="#1F2428">DSİ 4. Bölge</text>
+<rect x="710" y="355" width="110" height="38" rx="8" fill="#fff" stroke="#586267" stroke-width="1.5"/>
+<text x="765.0" y="379" font-size="13.5" text-anchor="middle" fill="#1F2428">Türksat</text>
+<rect x="260" y="410" width="380" height="38" rx="8" fill="#fff" stroke="#586267" stroke-width="1.5"/>
+<text x="450.0" y="434" font-size="13.5" text-anchor="middle" fill="#1F2428">Selçuklu · Meram · Karatay</text>
+<line x1="450" y1="291" x2="450" y2="318" stroke="#586267" stroke-width="2.5"/>
+</svg>
