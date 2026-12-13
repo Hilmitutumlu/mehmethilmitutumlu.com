@@ -26,12 +26,12 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
-| 2026-12-13 | `taslak/cimentolu-kirmatas-puzolan` | Çimentolu kırmataşta puzolan ikamesi (Hilmi'nin yüksek lisans tezinden) |
 
 ## Yayımlananlar
 
 | Tarih | Yazı | Konu |
 |---|---|---|
+| 2026-12-13 | Çimentolu kırmataşta çimentonun bir kısmını atık puzolanla değiştirmek | Yüksek lisans tezinden: puzolan ikamesi, dayanım, geçirimlilik, donma-çözülme (Hilmi onayıyla) |
 | 2026-12-13 | AYKOME nedir, kazı izni nasıl işler? | AYKOME yapısı, kazı izni süreci, tarife, tamirat, denetim (Hilmi onayıyla) |
 | 2026-12-08 | Kazı kapandı, iş bitti mi? Altyapı kazılarında geri dolgu | Geri dolgu, sıkıştırma, saha kontrolü, Konya'da AYKOME'nin rolü (Hilmi onayıyla) |
 
