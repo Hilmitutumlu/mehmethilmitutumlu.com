@@ -38,7 +38,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 ## Konu havuzu (sırayla, gerektiğinde değiştirilebilir)
 
 1. AYKOME nedir, ne yapar? Kazı izni sürecinin adım adım anlatımı (program, kazı sezonu, ortak tranşe)
-2. Kireçle zemin stabilizasyonu: killi zeminde ne zaman, nasıl?
+2. ~~Kireçle zemin stabilizasyonu~~ (taslak 2026-12-15)
 3. Akışkan dolgu (CLSM): tranşede ne zaman mantıklı?
 4. Sahada sıkışma kontrolü: kum konisi, nükleer yoğunluk ölçer, DCP
 5. Çimento ile zemin stabilizasyonu ve CBR
