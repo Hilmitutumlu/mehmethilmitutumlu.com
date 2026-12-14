@@ -5,6 +5,8 @@ export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ "src/assets": "assets" });
   eleventyConfig.addPassthroughCopy({ "src/guzergah": "guzergah" });
   eleventyConfig.ignores.add("src/guzergah/**");
+  eleventyConfig.addPassthroughCopy({ "src/foto-harita": "foto-harita" });
+  eleventyConfig.ignores.add("src/foto-harita/**");
   eleventyConfig.addPassthroughCopy({ "src/CNAME": "CNAME" });
   eleventyConfig.addPassthroughCopy({ "src/favicon.svg": "favicon.svg" });
   eleventyConfig.addPassthroughCopy({ "src/robots.txt": "robots.txt" });

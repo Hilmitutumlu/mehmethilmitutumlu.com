@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foto harita</title>
+<meta name="claude:search" content="Fotoğrafları konum bilgisine göre haritada gösteren bir web uygulaması. Galeriden ya da klasörden seçilen fotoğrafların EXIF bilgisi tarayıcıda okunur, fotoğraflar haritada kümelenir, telefon modeline ve tarihe göre süzülür, tıklanınca açılır. Google Fotoğraflar arşivini Google Takeout dışa aktarımından okuyup haritaya döker. Fotoğraf haritası, EXIF görüntüleyici, konum albümü.">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="lib/MarkerCluster.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a1f);--ink:light-dark(#10212a,#e6f0f3);--mut:light-dark(#5b6b73,#9fb2ba);--line:light-dark(#dbe4e8,#24353d);--panel:light-dark(#f3f7f8,#15242b);--acc:#0b7a75;--acc2:light-dark(#e3f4f2,#123a38);--hot:#ff5a36}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 14px;background:var(--acc);color:#fff}
+header h1{margin:0;font-size:22px;line-height:1.1;font-weight:700;margin-inline-end:auto}
+header small{display:block;font-size:13px;font-weight:400;opacity:.85}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+header .btn,header button{background:#fff;color:#0b4f4c;border:0;font-weight:600}
+header button.ghost{background:transparent;color:#fff;border:1px solid #ffffff88}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.btn{position:relative}
+#prog{height:4px;background:transparent}#prog div{height:100%;width:0;background:var(--hot);transition:width .2s}
+#msg{padding:6px 14px;font-size:14px;background:var(--acc2);display:none}
+main{flex:1;display:flex;min-height:0}
+#map{flex:1;min-height:300px;width:100%;background:light-dark(#cfe3ea,#0b2530)}
+aside{width:360px;display:flex;flex-direction:column;border-inline-start:1px solid var(--line);background:var(--panel);min-height:0}
+.sec{padding:12px 14px;border-bottom:1px solid var(--line)}
+.sec h2{font-size:15px;margin:0 0 8px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats b{display:block;font-size:24px;line-height:1.1}
+.stats span{font-size:13px;color:var(--mut)}
+.stats button{min-height:0;padding:6px 8px;display:block;text-align:start;width:100%}
+#models label{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:15px;cursor:pointer}
+#models input{width:20px;height:20px;accent-color:var(--acc)}
+#models .n{margin-inline-start:auto;color:var(--mut);font-size:13px}
+#models .mrow{display:flex;align-items:center;gap:6px}
+#models .mrow label{flex:1}
+#models small{display:block;font-size:12px;color:var(--mut);line-height:1.2}
+#models .rn{min-height:36px;padding:2px 10px;font-size:13px}
+#models .ed{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0}
+#models .ed input{flex:1 1 140px;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#models .ed button{min-height:40px;padding:4px 10px;font-size:14px}
+#models .ed button[data-s]{background:var(--acc);color:#fff;border-color:var(--acc)}
+#models .code{font-size:12px;color:var(--mut);margin-bottom:4px}
+
+#models .bar{height:4px;background:var(--acc);border-radius:2px;opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input[type=date]{font:inherit;font-size:16px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:36px;padding:4px 10px;font-size:14px}
+.chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.link{background:none;border:0;color:var(--acc);padding:0;min-height:0;font-size:14px;text-decoration:underline}
+#listWrap{flex:1;overflow:auto;padding:12px 14px}
+#list{display:flex;flex-direction:column;gap:4px}
+.it{border:0;padding:6px 10px;background:var(--bg);border-radius:8px;overflow:hidden;display:block;text-align:start;min-height:44px;width:100%;color:var(--ink)}
+.it b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .th{aspect-ratio:1;background:var(--line);display:grid;place-items:center;font-size:12px;color:var(--mut);overflow:hidden}
+.it img{width:100%;height:100%;object-fit:cover;display:block}
+.it span{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leaflet-tooltip.lbl{display:none;background:#fffe;border:0;box-shadow:0 1px 3px #0004;padding:1px 6px;font-size:12px;color:#222}
+.leaflet-tooltip.lbl:before{display:none}
+#map.names .leaflet-tooltip.lbl{display:block}
+.glink{display:block;margin-top:8px;font-size:14px;color:var(--acc)}
+#vimg .glink{color:#9cf;font-size:16px}
+[hidden]{display:none!important}
+#more{margin-top:10px;width:100%;justify-content:center}
+.empty{color:var(--mut);font-size:15px}
+#mapBox{flex:1;position:relative;display:flex;min-height:0}
+#offNote{cursor:pointer;position:absolute;left:60px;right:60px;top:10px;z-index:1000;margin:0 auto;max-width:560px;background:#10212aee;color:#fff;font-size:14px;line-height:1.4;padding:8px 12px;border-radius:10px}
+.city{position:relative}.city i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#33464d}
+.city span{position:absolute;left:5px;top:-9px;white-space:nowrap;font-size:12px;color:#22343b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--hot);border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.cl{display:grid;place-items:center;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;border:3px solid #fff;box-shadow:0 1px 4px #0006;font-size:13px}
+.pop img{width:220px;max-width:60vw;height:165px;object-fit:cover;border-radius:6px;display:block;background:#ddd}
+.pop .ph{width:220px;height:80px;display:grid;place-items:center;background:#eee;color:#666;border-radius:6px;font-size:13px}
+.pop p{margin:6px 0;font-size:13px;line-height:1.35}
+.pop button{min-height:36px;font-size:14px;padding:4px 10px;background:var(--acc);color:#fff;border:0}
+#viewer{position:fixed;inset:0;background:#000d;display:none;flex-direction:column;z-index:2000;color:#fff}
+#viewer.on{display:flex}
+#viewer .top{display:flex;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap}
+#viewer .top p{margin:0 auto 0 0;font-size:14px}
+#viewer .top button,#viewer .top a{background:#ffffff22;color:#fff;border:0}
+#viewer .top a{font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;display:inline-flex;align-items:center;text-decoration:none}
+#vimg{flex:1;display:grid;place-items:center;min-height:0;padding:8px}
+#vimg img{max-width:100%;max-height:100%;object-fit:contain}
+#help{position:fixed;inset:0;background:#0009;display:none;z-index:2100;padding:16px;overflow:auto}
+#help.on{display:block}
+#help div{max-width:640px;margin:20px auto;background:var(--bg);color:var(--ink);border-radius:14px;padding:18px 20px}
+#help h2{margin:0 0 8px;font-size:20px}
+#help ol{padding-inline-start:22px}
+#help code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.leaflet-container{font:inherit}
+@media(max-width:800px){main{flex-direction:column}#mapBox{flex:none;height:58vh}#offNote{left:50px;right:50px}aside{width:auto;border:0;border-top:1px solid var(--line)}#listWrap{overflow:visible}header h1{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Foto harita<small>Fotoğraflar telefonunuzdan çıkmaz, her şey bu tarayıcıda okunur.</small></h1>
+  <label class="btn" id="bFiles">Fotoğraf seç<input type="file" id="inFiles" accept="image/*,.heic,.heif,.dng" multiple></label>
+  <label class="btn" id="bDir">Klasör seç<input type="file" id="inDir" webkitdirectory multiple></label>
+  <label class="btn" id="bZip">Google Fotoğraflar (Takeout)<input type="file" id="inZip" accept=".zip,.tgz,application/zip" multiple></label>
+  <button id="bHelp" type="button" class="ghost">Nasıl?</button>
+</header>
+<div id="prog"><div></div></div>
+<div id="msg" role="status"></div>
+<main>
+  <div id="mapBox"><div id="map" aria-label="Fotoğraf haritası"></div><p id="offNote" hidden>Bu pencere internetten harita görüntüsü almayı engelliyor, bu yüzden basit harita gösteriliyor. Sokak ve uydu haritası için <b>foto-harita.html</b> dosyasını indirip Chrome'da açın. <u>Kapat</u></p></div>
+  <aside>
+    <div class="sec">
+      <div class="stats">
+        <button type="button" id="sAll"><b id="nAll">0</b><span>fotoğraf</span></button>
+        <button type="button" id="sGps"><b id="nGps">0</b><span>konumlu</span></button>
+        <button type="button" id="sNo"><b id="nNo">0</b><span>konumsuz</span></button>
+      </div>
+    </div>
+    <div class="sec">
+      <h2>Telefon / kamera</h2><p class="empty" style="font-size:13px;margin:-4px 0 6px">Kodla görünen bir telefona "Ad ver" ile kendi adını verebilirsiniz.</p>
+      <div id="models"><p class="empty">Fotoğraf seçince burada telefonlar listelenir.</p></div>
+      <div class="row" style="margin-top:6px"><button type="button" class="link" id="mAll">Hepsi</button><button type="button" class="link" id="mNone">Hiçbiri</button></div>
+    </div>
+    <div class="sec">
+      <h2>Tarih</h2>
+      <div class="row"><input type="date" id="dFrom" aria-label="Başlangıç tarihi"><input type="date" id="dTo" aria-label="Bitiş tarihi"></div>
+      <div class="chips" id="years"></div>
+    </div>
+    <div id="listWrap">
+      <h2 id="listTitle" style="font-size:15px;margin:0 0 8px">Haritada görünen fotoğraflar</h2>
+      <div id="list"></div>
+      <button type="button" id="more" hidden>Daha fazla göster</button>
+    </div>
+  </aside>
+</main>
+
+<div id="viewer" role="dialog" aria-modal="true" aria-label="Fotoğraf">
+  <div class="top"><p id="vinfo"></p><button type="button" id="vPrev">Önceki</button><button type="button" id="vNext">Sonraki</button><button type="button" id="vMap">Haritada göster</button><button type="button" id="vClose">Kapat</button></div>
+  <div id="vimg"></div>
+</div>
+
+<div id="help" role="dialog" aria-modal="true"><div>
+  <h2>Nasıl kullanılır?</h2>
+  <ol>
+    <li><b>Fotoğraf seç</b> ile galeriden istediğiniz kadar fotoğraf seçin, ya da bilgisayarda <b>Klasör seç</b> ile bir klasörün tamamını açın. Fotoğraflar yüklenmez, yalnızca içindeki konum, tarih ve telefon bilgisi okunur.</li>
+    <li>Konumu olan fotoğraflar haritaya düşer. Yakın olanlar bir yuvarlakta toplanır, yaklaştıkça ayrılır.</li>
+    <li>Sağdaki listeden telefon modeli ve tarih seçerek süzün. Liste, haritada o an görünen fotoğrafları gösterir.</li>
+    <li>Bir noktaya ya da listedeki fotoğrafa dokunun, büyük hâli açılır.</li>
+  </ol>
+  <h2>Google Fotoğraflar</h2>
+  <p>Google, 2025'ten beri uygulamaların Google Fotoğraflar arşivini doğrudan okumasına izin vermiyor; seçtirerek verdiği fotoğraflardan da konumu siliyor. Bu yüzden arşivi bir kez Google Takeout ile indirip burada açıyoruz:</p>
+  <ol>
+    <li><b>takeout.google.com</b> adresine girin, <b>Tümünün seçimini kaldır</b> deyin, yalnızca <b>Google Fotoğraflar</b>'ı işaretleyin.</li>
+    <li>Sonraki adımda dosya türü <b>.zip</b>, boyut <b>50 GB</b> seçip <b>Dışa aktarma oluştur</b> deyin. Hazır olunca e-posta gelir (birkaç saat ile birkaç gün sürebilir).</li>
+    <li>İndirdiğiniz zip dosyalarını (birden fazla parça olabilir) <b>Google Fotoğraflar (Takeout)</b> düğmesiyle hepsini birlikte seçin. Bilgisayarda zipleri açtıysanız <b>Klasör seç</b> ile Takeout klasörünü de seçebilirsiniz.</li>
+  </ol>
+  <p>Konum, her fotoğrafın yanındaki .json dosyasından (Google Fotoğraflar'da sonradan eklediğiniz konumlar dahil) ya da fotoğrafın kendisinden okunur; telefon modeli fotoğrafın kendisinden. Zipler açılmaz, kopyalanmaz; yalnızca gereken parçalar okunur.</p>
+  <p><b>Fotoğraflar olmadan:</b> Bilgisayarda zipleri açıp yalnızca .json dosyalarını seçerseniz de olur. Haritada her fotoğrafın konumu ve adı görünür, tıklayınca fotoğraf Google Fotoğraflar'da açılır (telefon modeli .json'da olmadığı için görünmez).</p>
+  <p><b>Not:</b> WhatsApp gibi uygulamalardan gelen fotoğraflarda konum bilgisi genelde silinmiştir.</p>
+  <button type="button" id="hClose">Tamam</button>
+</div></div>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/leaflet.markercluster.js"></script>
+<script src="lib/exifr.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="lib/dunya.js"></script>
+<script src="lib/sehirler.js"></script>
+<script src="lib/zip.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const photos = [];           // tüm fotoğraflar
+let shown = [];              // listede / görüntüleyicide sıradakiler
+let listLimit = 60, listMode = 'view'; // view | nogps | all
+const off = new Set();       // kapatılan telefon modelleri
+const fmtDate = d => d ? d.toLocaleString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'tarih yok';
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+const base = p => p.split('/').pop();
+const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+
+function msg(t, ms) { const m = $('msg'); m.textContent = t; m.style.display = t ? 'block' : 'none'; clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => msg(''), ms); }
+function prog(f) { $('prog').firstChild.style.width = (f >= 1 || f <= 0 ? 0 : f * 100) + '%'; }
+
+// ---------- Harita ----------
+const map = L.map('map', {worldCopyJump: true}).setView([39, 35], 6);
+const nameZoom = () => $('map').classList.toggle('names', map.getZoom() >= 14);
+map.on('zoomend', nameZoom);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap katkıda bulunanlar'});
+const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Harita: Esri'});
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Uydu: Esri, Maxar'});
+// Sokak haritası açılmazsa sırayla yedeğe geçilir: OpenStreetMap > Esri sokak > çevrimdışı dünya haritası
+let tileOk = false, offline = false, fallMax = 10;
+const chain = [osm, esri];
+chain.forEach((t, i) => {
+  t.on('tileload', () => { tileOk = true; });
+  t.on('tileerror', () => { if (tileOk || t.failed) return; t.failed = true; map.removeLayer(t);
+    if (chain[i + 1]) chain[i + 1].addTo(map); else vectorBase(); });
+});
+osm.addTo(map);
+L.control.layers({'Sokak haritası': osm, 'Sokak haritası (Esri)': esri, 'Uydu': sat}, null, {position: 'topright'}).addTo(map);
+L.control.scale({imperial: false}).addTo(map);
+function vectorBase() {
+  // Harita görüntüleri hiç alınamıyorsa (ör. Claude önizleme penceresi) sayfanın içindeki dünya haritası ve şehir adları çizilir
+  if (offline || !window.DUNYA) return; offline = true;
+  map.createPane('base'); map.getPane('base').style.zIndex = 250;
+  map.createPane('labels'); map.getPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
+  const T = window.DUNYA;
+  L.geoJSON(topojson.feature(T, T.objects.countries), {pane: 'base', interactive: false,
+    style: f => ({color: '#7d9aa3', weight: f.id === '792' ? 1.6 : 0.8, fillColor: f.id === '792' ? '#f7f3e6' : '#ece7da', fillOpacity: 1})}).addTo(map);
+  const labels = L.layerGroup().addTo(map), all = (window.SEHIRLER || []).map(([n, la, lo, pop]) =>
+    ({pop, m: L.marker([la, lo], {pane: 'labels', interactive: false, keyboard: false,
+      icon: L.divIcon({className: 'city', html: '<i></i><span>' + esc(n) + '</span>', iconSize: [0, 0]})})}));
+  const draw = () => { const z = map.getZoom(), min = z < 5 ? 3e6 : z < 6 ? 1e6 : z < 7 ? 4e5 : z < 8 ? 1.5e5 : z < 9 ? 5e4 : 0, b = map.getBounds().pad(0.2);
+    labels.clearLayers(); all.forEach(c => { if (c.pop >= min && b.contains(c.m.getLatLng())) labels.addLayer(c.m); }); };
+  map.on('zoomend moveend', draw); draw();
+  map.setMaxZoom(fallMax); if (map.getZoom() > fallMax) map.setZoom(fallMax);
+  $('offNote').hidden = false; $('offNote').onclick = () => { $('offNote').hidden = true; };
+}
+const cluster = L.markerClusterGroup({chunkedLoading: true, showCoverageOnHover: false, maxClusterRadius: 50,
+  iconCreateFunction: c => { const n = c.getChildCount(), s = n < 10 ? 34 : n < 100 ? 42 : n < 1000 ? 50 : 58;
+    return L.divIcon({html: '<div class="cl" style="width:' + s + 'px;height:' + s + 'px">' + n + '</div>', className: '', iconSize: [s, s]}); }});
+map.addLayer(cluster);
+const dotIcon = L.divIcon({html: '<div class="dot"></div>', className: '', iconSize: [14, 14]});
+
+// ---------- Dosya okuma (galeri dosyası ya da zip içindeki dosya) ----------
+if (window.zip) zip.configure({useWebWorkers: false});
+const HEAD = 196608; // EXIF için her fotoğrafın yalnızca ilk 192 KB'ı okunur
+async function zipHead(entry, n) {
+  const ch = []; let got = 0; const ac = new AbortController();
+  const ws = new WritableStream({write(c) { ch.push(c); got += c.length; if (got >= n) ac.abort(); }});
+  try { await entry.getData(ws, {signal: ac.signal}); } catch (e) { if (got < n && e.name !== 'AbortError') throw e; }
+  const out = new Uint8Array(got); let o = 0; for (const c of ch) { out.set(c, o); o += c.length; } return out;
+}
+const MIME = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff'};
+const urlCache = [];
+async function fullUrl(p) {
+  if (p.full) return p.full;
+  let blob = p.file;
+  if (p.entry) blob = await p.entry.getData(new zip.BlobWriter(MIME[(p.name.split('.').pop() || '').toLowerCase()] || 'image/jpeg'));
+  p.full = URL.createObjectURL(blob);
+  if (p.entry) { urlCache.push(p); if (urlCache.length > 30) { const o = urlCache.shift(); if (o.full) { URL.revokeObjectURL(o.full); o.full = null; } } }
+  return p.full;
+}
+function canShow(p) { return !/\.(heic|heif|dng)$/i.test(p.name) || /Safari/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent); }
+async function thumbUrl(p) {
+  if (p.thumb !== undefined) return p.thumb;
+  try { const u = await exifr.thumbnailUrl(p.entry ? await zipHead(p.entry, HEAD) : p.file); if (u) return p.thumb = u; } catch (e) {}
+  if (!canShow(p)) return p.thumb = null;
+  if (p.entry && p.size > 4e6) return null; // büyük dosyayı küçük resim için açma, tıklanınca açılır
+  try { return await fullUrl(p); } catch (e) { return p.thumb = null; }
+}
+function fillThumb(el, p) {
+  thumbUrl(p).then(u => {
+    if (!u) { el.textContent = 'önizleme yok'; return; }
+    const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+    im.onerror = () => { el.textContent = 'önizleme yok'; };
+    im.src = u; el.textContent = ''; el.appendChild(im);
+  });
+}
+
+// ---------- Google Takeout .json yan dosyaları ----------
+const sides = new Map(); // klasör -> [{title, tstem, dup, lat, lon, time}]
+const EDITED = /-(edited|düzenlendi|düzenlenmiş|bearbeitet|modifié|editado|modificato|bewerkt)$/i;
+const nz = g => g && Number.isFinite(+g.latitude) && Number.isFinite(+g.longitude) && !(+g.latitude === 0 && +g.longitude === 0) ? [+g.latitude, +g.longitude] : null;
+function addSide(path, text) {
+  let j; try { j = JSON.parse(text); } catch (e) { return false; }
+  if (!j || typeof j.title !== 'string' || !(j.photoTakenTime || j.geoData || j.geoDataExif)) return false;
+  const name = base(path), m = /\((\d+)\)\.json$/i.exec(name) || /\.json\((\d+)\)$/i.exec(name);
+  const t = j.title.toLowerCase(), ts = +(j.photoTakenTime && j.photoTakenTime.timestamp);
+  const u = typeof j.url === 'string' && /^https:\/\/photos\.google\.com\/[\w\-\/?=&.%]+$/.test(j.url) ? j.url : null;
+  const s = {title: t, name: j.title.split('/').pop(), tstem: t.replace(/\.[^.]*$/, ''), dup: m ? m[1] : '', geo: nz(j.geoData), geoEx: nz(j.geoDataExif), time: ts > 0 ? new Date(ts * 1000) : null, url: u, dir: dirOf(path)};
+  const d = s.dir; if (!sides.has(d)) sides.set(d, []);
+  if (sides.get(d).some(o => o.title === t && o.dup === s.dup)) return true; // aynı bilgi dosyası ikinci kez geldi
+  sides.get(d).push(s); return true;
+}
+function findSide(dir, name) {
+  const arr = sides.get(dir); if (!arr) return null;
+  const m = /^(.*?)(?:\((\d+)\))?(\.[^.]*)?$/.exec(name), stem = m[1], dup = m[2] || '', ext = (m[3] || '').toLowerCase();
+  const orig = stem.replace(EDITED, '');
+  for (const s of [stem, orig]) { const t = (s + ext).toLowerCase(); const h = arr.find(j => j.title === t && j.dup === dup); if (h) return h; }
+  const st = orig.toLowerCase(); // uzun adlar Takeout'ta kısaltılır
+  return st.length >= 20 && arr.find(j => j.dup === dup && j.tstem.startsWith(st)) || null;
+}
+
+// ---------- Fotoğraf ekleme ----------
+const EXIF_OPT = {tiff: true, exif: true, gps: true, ifd1: false, interop: false, xmp: false, icc: false, iptc: false, jfif: false, ihdr: false, makerNote: false, userComment: false,
+  pick: ['Make', 'Model', 'DateTimeOriginal', 'CreateDate', 'GPSLatitude', 'GPSLongitude', 'GPSLatitudeRef', 'GPSLongitudeRef']};
+function phoneKey(make, model) {
+  make = (make || '').trim(); model = (model || '').trim();
+  if (!make && !model) return 'Bilinmiyor';
+  if (make && model.toLowerCase().startsWith(make.toLowerCase())) return model;
+  const m = make ? make.charAt(0).toUpperCase() + make.slice(1) : '';
+  return (m + ' ' + model).trim();
+}
+function place(p) {
+  // konum: Google Fotoğraflar'daki konum > fotoğrafın kendi GPS'i > Google'ın EXIF kaydı; tarih: çekim tarihi > Google kaydı > dosya tarihi
+  const s = p.side, g = s && s.geo || (Number.isFinite(p.ex.lat) && Number.isFinite(p.ex.lon) && !(p.ex.lat === 0 && p.ex.lon === 0) ? [p.ex.lat, p.ex.lon] : null) || s && s.geoEx;
+  p.date = p.ex.date || s && s.time || p.mtime || null; p.dateGuess = !p.ex.date && !(s && s.time);
+  if (g) { p.lat = g[0]; p.lon = g[1]; } p.hasGps = !!g;
+  if (g && !p.marker) { p.marker = L.marker(g, {icon: dotIcon}); p.marker.photo = p; p.marker.bindPopup(() => popup(p), {minWidth: 200}); p.marker.bindTooltip(p.name, {permanent: true, direction: 'right', offset: [8, 0], className: 'lbl'}); }
+  else if (g) p.marker.setLatLng(g);
+}
+// bir fotoğrafa Takeout bilgisini bağla; o bilgi için yalnızca .json'dan yapılmış bir nokta varsa onu kaldır
+function attach(p, s) {
+  p.side = s; if (!s) return;
+  if (s.ghost && s.ghost !== p) { const i = photos.indexOf(s.ghost); if (i >= 0) photos.splice(i, 1); s.ghost = null; }
+}
+// fotoğraf dosyası yüklenmemiş ama konumu olan Takeout bilgileri: haritada adıyla görünür, tıklanınca Google Fotoğraflar'da açılır
+function addGhosts() {
+  let n = 0;
+  sides.forEach(arr => arr.forEach(s => {
+    if (s.ghost || !(s.geo || s.geoEx) || photos.some(p => p.side === s)) return;
+    // aynı fotoğraf başka bir albümde ya da başka bir zip parçasında dosyasıyla zaten yüklendiyse atla
+    if (photos.some(p => !p.jsonOnly && p.side && p.side.title === s.title && p.side.dup === s.dup && +p.side.time === +s.time)) return;
+    const p = {name: s.name, dir: s.dir, path: (s.dir ? s.dir + '/' : '') + s.name, ex: {}, key: 'Telefonu bilinmiyor (yalnız .json)', jsonOnly: true};
+    p.side = s; s.ghost = p; place(p); photos.push(p); n++;
+  }));
+  return n;
+}
+const isImgName = n => /\.(jpe?g|heic|heif|png|webp|tiff?|dng)$/i.test(n);
+const isJsonName = n => /\.json(\(\d+\))?$/i.test(n);
+const seen = new Set();
+// item: {path, size, mtime, file | entry}
+async function loadItems(items) {
+  const jsons = items.filter(it => isJsonName(it.path)), imgs = items.filter(it => isImgName(it.path));
+  if (!imgs.length && !jsons.length) { msg('Seçilenler arasında fotoğraf bulunamadı.', 6000); return; }
+  let nside = 0;
+  if (jsons.length) {
+    msg('Google Takeout bilgileri okunuyor: ' + jsons.length + ' dosya…');
+    await pool(jsons, 8, async it => { if (it.size > 2e6) return; const t = it.entry ? await it.entry.getData(new zip.TextWriter()) : await it.file.text(); if (addSide(it.path, t)) nside++; });
+    photos.slice().forEach(p => { if (!p.side) { const s = findSide(p.dir, p.name); if (s) { attach(p, s); place(p); } } });
+  }
+  const todo = imgs.filter(it => { const k = base(it.path) + '|' + it.size; if (seen.has(k)) return false; seen.add(k); return true; });
+  let done = 0, lastDraw = Date.now();
+  await pool(todo, 6, async it => {
+    let o = null; try { o = await exifr.parse(it.entry ? await zipHead(it.entry, HEAD) : it.file, EXIF_OPT); } catch (e) {}
+    const d = o && (o.DateTimeOriginal || o.CreateDate);
+    const p = {file: it.file, entry: it.entry, path: it.path, name: base(it.path), dir: dirOf(it.path), size: it.size, mtime: it.mtime ? new Date(it.mtime) : null,
+      make: o && o.Make, model: o && o.Model, ex: {lat: o && o.latitude, lon: o && o.longitude, date: d instanceof Date && !isNaN(d) ? d : null}};
+    p.key = phoneKey(p.make, p.model); attach(p, findSide(p.dir, p.name)); place(p); photos.push(p);
+    if (++done % 25 === 0) { prog(done / todo.length); msg('Fotoğraflar okunuyor: ' + done.toLocaleString('tr-TR') + ' / ' + todo.length.toLocaleString('tr-TR')); }
+    if (Date.now() - lastDraw > 2000) { lastDraw = Date.now(); refresh(); }
+  });
+  const ng = addGhosts();
+  prog(1); refresh(true);
+  const g = photos.filter(p => p.hasGps).length;
+  msg((todo.length || !ng ? todo.length.toLocaleString('tr-TR') + ' fotoğraf okundu' : 'Fotoğraf dosyası yok, yalnızca bilgiler okundu') + (imgs.length > todo.length ? ' (' + (imgs.length - todo.length) + ' tanesi aynı fotoğrafın kopyasıydı)' : '') + (nside ? ', ' + nside + ' Takeout bilgi dosyası kullanıldı' : '') + (ng ? ' (' + ng.toLocaleString('tr-TR') + ' tanesinin yalnızca bilgisi var, tıklanınca Google Fotoğraflar\'da açılır)' : '') +
+    '. Toplam ' + photos.length.toLocaleString('tr-TR') + ', konumlu ' + g.toLocaleString('tr-TR') + '.', 10000);
+}
+async function pool(arr, n, fn) { let i = 0; await Promise.all(Array.from({length: Math.min(n, arr.length)}, async () => { while (i < arr.length) { const it = arr[i++]; try { await fn(it); } catch (e) {} } })); }
+const fromFiles = list => [...list].map(f => ({path: f.webkitRelativePath || f.name, size: f.size, mtime: f.lastModified, file: f}));
+async function loadZips(list) {
+  const items = [];
+  for (const f of list) {
+    if (!/\.zip$/i.test(f.name)) { msg(f.name + ': yalnızca .zip dosyaları açılabiliyor. Takeout\'u .tgz yerine .zip olarak isteyin.', 10000); continue; }
+    try {
+      msg(f.name + ' açılıyor…');
+      const es = await new zip.ZipReader(new zip.BlobReader(f), {filenameEncoding: 'utf-8'}).getEntries();
+      es.forEach(e => { if (!e.directory) items.push({path: e.filename, size: e.uncompressedSize, mtime: e.lastModDate && +e.lastModDate, entry: e}); });
+    } catch (e) { msg(f.name + ' açılamadı. Dosya tam inmemiş olabilir.', 10000); }
+  }
+  if (items.length) await loadItems(items);
+}
+$('inFiles').onchange = e => { loadItems(fromFiles(e.target.files)); e.target.value = ''; };
+$('inDir').onchange = e => { loadItems(fromFiles(e.target.files)); e.target.value = ''; };
+$('inZip').onchange = e => { loadZips([...e.target.files]); e.target.value = ''; };
+if (!('webkitdirectory' in document.createElement('input')) || /Android|iPhone|iPad/.test(navigator.userAgent)) $('bDir').hidden = true;
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const fs = [...e.dataTransfer.files]; const z = fs.filter(f => /\.zip$/i.test(f.name));
+  if (z.length) loadZips(z); const o = fs.filter(f => !/\.zip$/i.test(f.name)); if (o.length) loadItems(fromFiles(o)); });
+
+// ---------- Süzme ----------
+function passes(p) {
+  if (off.has(p.key)) return false;
+  const f = $('dFrom').value, t = $('dTo').value;
+  if (f || t) { if (!p.date) return false; const s = ymd(p.date); if (f && s < f) return false; if (t && s > t) return false; }
+  return true;
+}
+let lastKeys = '';
+function refresh(fit) {
+  const mk = photos.filter(p => p.hasGps && passes(p)).map(p => p.marker);
+  cluster.clearLayers(); cluster.addLayers(mk);
+  const g = photos.filter(p => p.hasGps).length;
+  $('nAll').textContent = photos.length.toLocaleString('tr-TR');
+  $('nGps').textContent = g.toLocaleString('tr-TR');
+  $('nNo').textContent = (photos.length - g).toLocaleString('tr-TR');
+  drawModels(); drawYears();
+  if (fit && mk.length) map.fitBounds(L.latLngBounds(mk.map(m => m.getLatLng())), {padding: [30, 30], maxZoom: offline ? 9 : 15});
+  listLimit = 60; drawList();
+}
+// telefon kodlarına kullanıcının verdiği adlar (yalnızca bu tarayıcıda saklanır)
+let names = {}; try { names = JSON.parse(localStorage.getItem('fotoHarita.adlar') || '{}') || {}; } catch (e) {}
+const disp = k => names[k] || k;
+function saveName(k, v) { v = v.trim(); if (v && v !== k) names[k] = v; else delete names[k]; try { localStorage.setItem('fotoHarita.adlar', JSON.stringify(names)); } catch (e) {} lastKeys = ''; drawModels(); drawList(); }
+let editing = null;
+function drawModels() {
+  const c = {}; photos.forEach(p => c[p.key] = (c[p.key] || 0) + 1);
+  const ks = Object.keys(c).sort((a, b) => c[b] - c[a]);
+  const sig = ks.map(k => k + c[k]).join() + [...off].join() + JSON.stringify(names) + editing;
+  if (sig === lastKeys || !ks.length) return; lastKeys = sig;
+  const mx = c[ks[0]];
+  $('models').innerHTML = ks.map((k, i) => (editing === k
+    ? '<div class="ed"><input type="text" id="edIn" value="' + esc(disp(k)) + '" aria-label="Telefon adı" placeholder="' + esc(k) + '"><button type="button" data-s="' + i + '">Kaydet</button><button type="button" data-c="1">Vazgeç</button></div><div class="code">Kod: ' + esc(k) + '</div>'
+    : '<div class="mrow"><label><input type="checkbox" data-k="' + i + '"' + (off.has(k) ? '' : ' checked') + '><span>' + esc(disp(k)) + (names[k] ? '<small>' + esc(k) + '</small>' : '') + '</span></label><span class="n">' + c[k].toLocaleString('tr-TR') + '</span><button type="button" class="rn" data-e="' + i + '" aria-label="' + esc(k) + ' için ad ver">Ad ver</button></div>')
+    + '<div class="bar" style="width:' + (c[k] / mx * 100) + '%"></div>').join('');
+  $('models').querySelectorAll('input[data-k]').forEach(b => b.onchange = () => { const k = ks[b.dataset.k]; b.checked ? off.delete(k) : off.add(k); refresh(); });
+  $('models').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { editing = ks[b.dataset.e]; drawModels(); const f = $('edIn'); f.focus(); f.select(); });
+  $('models').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const k = ks[b.dataset.s]; editing = null; saveName(k, $('edIn').value); });
+  $('models').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { editing = null; lastKeys = ''; drawModels(); });
+  const f = $('edIn'); if (f) f.onkeydown = e => { if (e.key === 'Enter') $('models').querySelector('[data-s]').click(); if (e.key === 'Escape') $('models').querySelector('[data-c]').click(); };
+}
+$('mAll').onclick = () => { off.clear(); lastKeys = ''; refresh(); };
+$('mNone').onclick = () => { photos.forEach(p => off.add(p.key)); lastKeys = ''; refresh(); };
+function drawYears() {
+  const ys = [...new Set(photos.filter(p => p.date).map(p => p.date.getFullYear()))].sort();
+  const f = $('dFrom').value, t = $('dTo').value;
+  $('years').innerHTML = ys.map(y => '<button type="button" data-y="' + y + '"' + (f === y + '-01-01' && t === y + '-12-31' ? ' class="on"' : '') + '>' + y + '</button>').join('') +
+    (f || t ? '<button type="button" data-y="">Tüm tarihler</button>' : '');
+  $('years').querySelectorAll('button').forEach(b => b.onclick = () => { const y = b.dataset.y;
+    $('dFrom').value = y ? y + '-01-01' : ''; $('dTo').value = y ? y + '-12-31' : ''; refresh(); });
+}
+$('dFrom').onchange = $('dTo').onchange = () => refresh();
+
+// ---------- Liste ----------
+function listItems() {
+  if (listMode === 'nogps') return photos.filter(p => !p.hasGps && passes(p));
+  if (listMode === 'all') return photos.filter(passes);
+  const b = map.getBounds();
+  return photos.filter(p => p.hasGps && passes(p) && b.contains(p.marker.getLatLng()));
+}
+function drawList() {
+  shown = listItems().sort((a, b) => (b.date || 0) - (a.date || 0));
+  $('listTitle').textContent = (listMode === 'nogps' ? 'Konumsuz fotoğraflar' : listMode === 'all' ? 'Tüm fotoğraflar' : 'Haritada görünen fotoğraflar') + ' (' + shown.length.toLocaleString('tr-TR') + ')';
+  const box = $('list'); box.innerHTML = '';
+  if (!photos.length) { box.innerHTML = '<p class="empty">Başlamak için yukarıdan fotoğraf seçin. Bilgisayarda klasörü ya da Takeout ziplerini sayfanın üzerine sürükleyip bırakabilirsiniz.</p>'; $('more').hidden = true; return; }
+  if (!shown.length) box.innerHTML = '<p class="empty">Bu görünümde fotoğraf yok.</p>';
+  const list = shown;
+  list.slice(0, listLimit).forEach((p, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'it';
+    const n = document.createElement('b'); n.textContent = p.name;
+    const s = document.createElement('span'); s.textContent = (p.date ? p.date.toLocaleDateString('tr-TR') : 'tarih yok') + ' · ' + disp(p.key) + (p.hasGps ? '' : ' · konumsuz');
+    b.title = p.name; b.append(n, s); b.onclick = () => { shown = list; openViewer(i); };
+    box.appendChild(b);
+  });
+  $('more').hidden = list.length <= listLimit;
+}
+$('more').onclick = () => { listLimit += 60; drawList(); };
+let mvT; map.on('moveend', () => { if (listMode === 'view') { clearTimeout(mvT); mvT = setTimeout(() => { listLimit = 60; drawList(); }, 150); } });
+function setMode(m) { listMode = m; listLimit = 60; drawList(); $('listWrap').scrollTop = 0; if (innerWidth < 800) $('listWrap').scrollIntoView({behavior: 'smooth'}); }
+$('sAll').onclick = () => setMode('all');
+$('sGps').onclick = () => setMode('view');
+$('sNo').onclick = () => setMode('nogps');
+
+// ---------- Açılır pencere ve görüntüleyici ----------
+function popup(p) {
+  const d = document.createElement('div'); d.className = 'pop';
+  const info = document.createElement('p');
+  info.innerHTML = '<b>' + esc(p.name) + '</b><br>' + esc(fmtDate(p.date)) + (p.dateGuess ? ' (dosya tarihi)' : '') + '<br>' + esc(disp(p.key));
+  d.append(info);
+  if (!p.jsonOnly) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Fotoğrafı aç'; b.onclick = () => { shown = [p]; openViewer(0); }; d.append(b); }
+  const g = gLink(p); if (g) d.append(g);
+  return d;
+}
+function gLink(p) {
+  const u = p.side && p.side.url; if (!u) return null;
+  const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'glink'; a.textContent = "Google Fotoğraflar'da aç"; return a;
+}
+let vi = 0;
+function openViewer(i) {
+  vi = (i + shown.length) % shown.length; const p = shown[vi]; if (!p) return;
+  $('vinfo').textContent = fmtDate(p.date) + ' · ' + disp(p.key) + ' · ' + p.name + (shown.length > 1 ? ' · ' + (vi + 1) + '/' + shown.length : '');
+  const box = $('vimg'); box.textContent = p.jsonOnly ? 'Bu fotoğrafın yalnızca Takeout bilgisi yüklendi, dosyası yok.' : canShow(p) ? 'açılıyor…' : 'Bu fotoğraf biçimi (HEIC) bu tarayıcıda gösterilemiyor.';
+  if (p.jsonOnly || !canShow(p)) { const g = gLink(p); if (g) { box.append(document.createElement('br'), g); } }
+  if (!p.jsonOnly && canShow(p)) fullUrl(p).then(u => { if (shown[vi] !== p) return; const im = new Image(); im.alt = p.name;
+    im.onerror = () => { box.textContent = 'Bu fotoğraf tarayıcıda gösterilemiyor.'; }; im.onload = () => { box.textContent = ''; box.appendChild(im); }; im.src = u; })
+    .catch(() => { box.textContent = 'Fotoğraf açılamadı.'; });
+  $('vMap').hidden = !p.hasGps; $('vPrev').hidden = $('vNext').hidden = shown.length < 2;
+  $('viewer').classList.add('on'); $('vClose').focus();
+}
+$('vPrev').onclick = () => openViewer(vi - 1);
+$('vNext').onclick = () => openViewer(vi + 1);
+$('vClose').onclick = () => $('viewer').classList.remove('on');
+$('vMap').onclick = () => { const p = shown[vi]; $('viewer').classList.remove('on'); cluster.zoomToShowLayer(p.marker, () => p.marker.openPopup()); };
+document.addEventListener('keydown', e => {
+  if ($('viewer').classList.contains('on')) { if (e.key === 'Escape') $('vClose').click(); if (e.key === 'ArrowLeft') openViewer(vi - 1); if (e.key === 'ArrowRight') openViewer(vi + 1); }
+  else if (e.key === 'Escape') $('help').classList.remove('on');
+});
+$('bHelp').onclick = () => $('help').classList.add('on');
+$('hClose').onclick = () => $('help').classList.remove('on');
+
+drawList();
+window.fotoHarita = {map, photos, phoneKey, findSide, addSide, loadItems, loadZips, passes, refresh}; // test için
+}
+</script>
+
+</body>
+</html>
