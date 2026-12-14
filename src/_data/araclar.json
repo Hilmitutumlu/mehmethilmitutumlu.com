@@ -23,5 +23,10 @@
     "url": "/guzergah/",
     "ad": "Ruhsat Güzergah",
     "tanim": "Ruhsat/adres listesinden (Excel ya da yazarak) sıralı Google Haritalar güzergahı ve sokak görünümü; saha kontrolleri için."
+  },
+  {
+    "url": "/foto-harita/",
+    "ad": "Foto Harita",
+    "tanim": "Fotoğrafları konum ve çeken telefona göre haritada gösterir; galeri ya da Google Fotoğraflar (Takeout) arşivi tarayıcıda okunur, hiçbir yere yüklenmez."
   }
 ]
