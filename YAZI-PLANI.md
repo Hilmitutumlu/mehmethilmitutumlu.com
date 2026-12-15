@@ -26,6 +26,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
+| 2026-12-15 | Killi zeminde kireç stabilizasyonu: ne zaman işe yarar, sahada nasıl yapılır? | Uygunluk, Eades–Grim, sülfat, saha adımları, kireçli tabakada kazı (Hilmi onayıyla) |
 
 ## Yayımlananlar
 
@@ -38,7 +39,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 ## Konu havuzu (sırayla, gerektiğinde değiştirilebilir)
 
 1. AYKOME nedir, ne yapar? Kazı izni sürecinin adım adım anlatımı (program, kazı sezonu, ortak tranşe)
-2. ~~Kireçle zemin stabilizasyonu~~ (taslak 2026-12-15)
+2. ~~Kireçle zemin stabilizasyonu~~ (yayımlandı 2026-12-15)
 3. Akışkan dolgu (CLSM): tranşede ne zaman mantıklı?
 4. Sahada sıkışma kontrolü: kum konisi, nükleer yoğunluk ölçer, DCP
 5. Çimento ile zemin stabilizasyonu ve CBR
