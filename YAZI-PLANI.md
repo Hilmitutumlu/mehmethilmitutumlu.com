@@ -26,21 +26,22 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
-| 2026-12-15 | Killi zeminde kireç stabilizasyonu: ne zaman işe yarar, sahada nasıl yapılır? | Uygunluk, Eades–Grim, sülfat, saha adımları, kireçli tabakada kazı (Hilmi onayıyla) |
+| 2026-12-15 | `taslak/akiskan-dolgu` | Akışkan dolgu (CLSM): tranşede ne zaman mantıklı? |
 
 ## Yayımlananlar
 
 | Tarih | Yazı | Konu |
 |---|---|---|
+| 2026-12-15 | Killi zeminde kireç stabilizasyonu: ne zaman işe yarar, sahada nasıl yapılır? | Uygunluk, Eades–Grim, sülfat, saha adımları, kireçli tabakada kazı (Hilmi onayıyla) |
 | 2026-12-13 | Çimentolu kırmataşta çimentonun bir kısmını atık puzolanla değiştirmek | Yüksek lisans tezinden: puzolan ikamesi, dayanım, geçirimlilik, donma-çözülme (Hilmi onayıyla) |
 | 2026-12-13 | AYKOME nedir, kazı izni nasıl işler? | AYKOME yapısı, kazı izni süreci, tarife, tamirat, denetim (Hilmi onayıyla) |
 | 2026-12-08 | Kazı kapandı, iş bitti mi? Altyapı kazılarında geri dolgu | Geri dolgu, sıkıştırma, saha kontrolü, Konya'da AYKOME'nin rolü (Hilmi onayıyla) |
 
 ## Konu havuzu (sırayla, gerektiğinde değiştirilebilir)
 
-1. AYKOME nedir, ne yapar? Kazı izni sürecinin adım adım anlatımı (program, kazı sezonu, ortak tranşe)
+1. ~~AYKOME nedir, ne yapar? Kazı izni sürecinin adım adım anlatımı~~ (yayımlandı 2026-12-13)
 2. ~~Kireçle zemin stabilizasyonu~~ (yayımlandı 2026-12-15)
-3. Akışkan dolgu (CLSM): tranşede ne zaman mantıklı?
+3. ~~Akışkan dolgu (CLSM): tranşede ne zaman mantıklı?~~ (taslak 2026-12-15, onay bekliyor)
 4. Sahada sıkışma kontrolü: kum konisi, nükleer yoğunluk ölçer, DCP
 5. Çimento ile zemin stabilizasyonu ve CBR
 6. Kazı güvenliği: şev, iksa ve derin kazıda iş güvenliği mevzuatı
