@@ -1645,7 +1645,8 @@
     const segDist = (p, L) => { let m = Infinity; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy; let t = l2 ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2 : 0; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t)); } return m; };
     for (const pl of plans) {
       const rs = rooms.filter(r => !pl || r.plan === pl.id);
-      if (!rs.length) continue;
+      // adı ya da numarası okunmamış kapalı çizgiler (vaziyet, parsel, pafta çerçevesi) bina değildir
+      if (!rs.length || !rs.some(r => r.named || r.code || r.drawnArea)) continue;
       const o = facadeOutline(rs.map(r => r.pts), { d: D_EXT });
       if (!o || !(o.perim > 0)) continue;
       const ph = planH(pl), H = ph.H > 0 ? ph.H : 0;
