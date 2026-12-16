@@ -76,9 +76,10 @@ table.qty td.neg { color: var(--bad); }
 .badge.off { background: #eee; color: var(--muted); }
 
 .planbar { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
-.plan { height: 520px; border: 1px solid var(--line); border-radius: var(--radius); background: #fbfcfd; overflow: hidden; touch-action: none; cursor: grab; }
+.plan { height: 520px; border: 1px solid var(--line); border-radius: var(--radius); background: #fbfcfd; overflow: hidden; touch-action: none; cursor: grab; position: relative; }
 .plan.drag { cursor: grabbing; }
-.plan svg { width: 100%; height: 100%; display: block; }
+.plan svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.plan canvas.cizim { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .plan .room { fill-opacity: .28; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; }
 .plan .room:hover, .plan .room.sel { fill-opacity: .5; }
 .plan .room.off { fill: #bbb !important; fill-opacity: .15; stroke-dasharray: 4 3; }
@@ -88,6 +89,31 @@ table.qty td.neg { color: var(--bad); }
 .plan .lbl { font: 600 13px system-ui, sans-serif; fill: #12324f; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; }
 .plan .lbl .a { font-weight: 400; fill: #3d4b59; }
 @media (max-width: 860px) { .plan { height: 360px; } }
+.plan.olcum { cursor: crosshair; }
+.plan.olcum .room { pointer-events: none; }
+.plan .olc { fill: none; stroke: #d9480f; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.plan .olc.area { fill: #ff922b; fill-opacity: .22; }
+.plan .olc.dus { stroke: #868e96; stroke-dasharray: 5 3; fill: #adb5bd; fill-opacity: .25; }
+.plan .olc.taslak { stroke: #e8590c; stroke-dasharray: 6 4; }
+.plan circle.pt { fill: #d9480f; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.plan circle.pt.sayim { fill: #7048e8; }
+.plan circle.hl { fill: #fab005; fill-opacity: .35; stroke: #e67700; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.plan .mlbl { font: 600 12px system-ui, sans-serif; fill: #c2410c; paint-order: stroke; stroke: #fff; pointer-events: none; }
+.araclar { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.btn.active { background: var(--accent); color: #fff; border-color: transparent; }
+#planKart h3 { font-size: 1rem; margin: 18px 0 6px; }
+.yaziara { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.yaziara input[type=search] { min-width: 260px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+table.qty input[type=text] { width: 100%; min-width: 120px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+table.maliyet input.poz { min-width: 90px; width: 100px; }
+table.maliyet input.fiyat { min-width: 90px; width: 110px; text-align: right; }
+input.kucuk { width: 60px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; font: inherit; text-align: right; }
+.busy { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; width: min(600px, 92vw); box-shadow: 0 6px 24px rgba(0,0,0,.15); display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #eef4fb; border: 1px solid #c9dbef; border-radius: 8px; }
+.busy span { flex: 0 0 auto; font-weight: 600; color: #12324f; }
+.busy .bar { flex: 1 1 auto; height: 8px; background: #d7e3f1; border-radius: 4px; overflow: hidden; }
+.busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.busy.belirsiz .bar i { width: 30% !important; animation: belirsiz 1.2s ease-in-out infinite; }
+@keyframes belirsiz { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
 
 .roomcard { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 14px; overflow: hidden; }
 .roomcard.sel { box-shadow: 0 0 0 3px #1f6feb55; }
@@ -113,7 +139,7 @@ dialog.ask input { font-size: 1.3rem; }
 @media print {
   body { background: #fff; font-size: 11px; }
   .top { background: none; color: #000; padding: 0; }
-  #girisKart, #ayarKart, #planKart .planbar, .actions, .foot, .hint, select.move, details { display: none !important; }
+  #girisKart, #ayarKart, #planKart .planbar, #planKart .yaziara, #aracNot, .actions, .foot, .hint, select.move, details { display: none !important; }
   .card { border: 0; padding: 0; }
   .plan { height: 340px; border: 1px solid #999; }
   .roomcard { break-inside: avoid; page-break-inside: avoid; }

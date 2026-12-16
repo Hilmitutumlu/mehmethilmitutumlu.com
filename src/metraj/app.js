@@ -36,84 +36,151 @@
     }
   }));
 
+  const MAX_DXF = 1024 * 1048576, MAX_DWG = 150 * 1048576;
   async function handleFile(file) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (ext === 'pdf') {
       msg('PDF dosyasından metraj güvenilir çıkmaz: ölçek, katmanlar ve kapalı oda sınırları PDF\'te kaybolur. Aynı çizimi AutoCAD\'den DWG olarak verin ya da Farklı Kaydet (SAVEAS) ile DXF kaydedin.', 'err');
       return;
     }
+    if (ext === 'json') { openWork(file); return; }
     if (!['dxf', 'dwg'].includes(ext)) { msg('Yalnızca .dwg ve .dxf dosyaları okunur.', 'err'); return; }
-    if (file.size > 150 * 1024 * 1024) { msg('Dosya çok büyük (150 MB üstü). Gereksiz katmanları ve xref\'leri silip PURGE (TEMİZLE) yaptıktan sonra deneyin.', 'err'); return; }
-    msg('Dosya okunuyor…');
-    const buf = new Uint8Array(await file.arrayBuffer());
-    await openBytes(file.name, buf, ext, file.size);
+    if (ext === 'dwg' && file.size > MAX_DWG) { msg(`DWG dosyası çok büyük (${mb(file.size)} MB). Tarayıcıdaki DWG okuyucu en çok 150 MB açabilir. Aynı çizimi AutoCAD'de Farklı Kaydet (SAVEAS) ile "AutoCAD 2013 DXF" olarak kaydedin: DXF dosyaları parça parça okunduğu için 1 GB'a kadar açılabilir.`, 'err'); return; }
+    if (file.size > MAX_DXF) { msg(`Dosya çok büyük (${mb(file.size)} MB, sınır 1 GB). AutoCAD'de gereksiz katmanları ve xref'leri silip PURGE (TEMİZLE) yapın ya da yalnız gereken paftaları WBLOCK ile ayrı dosyaya alın.`, 'err'); return; }
+    await openInput({ file, name: file.name, ext, size: file.size });
   }
+  const mb = n => (n / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+
+  // ---------------- hesap motoru (arka plan işçisi) ----------------
+  // Ağır işler (okuma, çözümleme, oda bulma) Web Worker'da yapılır; sayfa donmaz.
+  // İşçi kurulamazsa (ör. sayfa dosyadan açıldıysa) aynı motor sayfada çalışır.
+  const ENG = (() => {
+    let w, seq = 0;
+    const pend = new Map();
+    function worker() {
+      if (w !== undefined) return w;
+      w = null;
+      if (location.protocol === 'file:' || typeof Worker === 'undefined') return w;
+      try { w = new Worker('metraj-worker.js'); } catch (_) { w = null; return w; }
+      w.onmessage = e => {
+        const m = e.data || {}, p = pend.get(m.id);
+        if (!p) return;
+        if (m.type === 'progress') { if (p.onp) p.onp(m.p); return; }
+        pend.delete(m.id);
+        if (m.type === 'done') p.res(m.r);
+        else p.rej(Object.assign(new Error(m.message), { code: m.code, dwgImport: m.dwgImport }));
+      };
+      w.onerror = e => {
+        if (e && e.preventDefault) e.preventDefault();
+        const err = new Error('Hesap durdu: ' + ((e && e.message) || 'tarayıcının belleği yetmemiş olabilir') + '. Dosya çok büyükse AutoCAD\'de gereksiz katmanları silip PURGE (TEMİZLE) yapın ya da paftaları ayrı dosyalara bölün.');
+        err.code = 'WORKER';
+        pend.forEach(p => p.rej(err)); pend.clear();
+        try { w.terminate(); } catch (_) { /* yok */ }
+        w = undefined;
+      };
+      return w;
+    }
+    function call(cmd, data, onp, transfer) {
+      const wk = worker();
+      if (!wk) return local(cmd, data, onp);
+      const id = ++seq;
+      return new Promise((res, rej) => {
+        pend.set(id, { res, rej, onp });
+        wk.postMessage(Object.assign({ id, cmd }, data), transfer || []);
+      });
+    }
+    async function local(cmd, data, onp) {
+      const E = window.MetrajEngine;
+      const tick = () => new Promise(r => setTimeout(r, 0));
+      const prog = p => { if (onp) onp(p); };
+      if (cmd === 'open') {
+        prog({ stage: 'read', pct: 0 }); await tick();
+        return E.open(data.req, prog, async b => { prog({ stage: 'dwg' }); await tick(); return dwgToDxf(b); });
+      }
+      if (cmd === 'build') { prog({ stage: 'build', step: 0, of: 8 }); await tick(); return E.build(data.opts, prog); }
+      throw new Error('Bilinmeyen komut');
+    }
+    function cancel() {
+      if (w) { try { w.terminate(); } catch (_) { /* yok */ } }
+      w = undefined;
+      const err = new Error('İptal edildi.'); err.code = 'CANCEL';
+      pend.forEach(p => p.rej(err)); pend.clear();
+    }
+    return { open: (req, onp) => call('open', { req }, onp), build: (opts, onp) => call('build', { opts }, onp), cancel, usesWorker: () => !!worker() };
+  })();
+
+  // meşgul göstergesi
+  const busyEl = $('#mesgul');
+  const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', build: 'Odalar ve kalemler çıkarılıyor' };
+  function busy(on, p) {
+    if (!busyEl) return;
+    busyEl.classList.toggle('hidden', !on);
+    if (!on || !p) return;
+    let t = STAGE_TXT[p.stage] || 'Hesaplanıyor', pct = null;
+    if (p.pct !== undefined) pct = p.pct;
+    if (p.stage === 'build' && p.of) pct = Math.round(p.step / p.of * 100);
+    busyEl.querySelector('span').textContent = t + (pct !== null ? ` · %${pct}` : '') + '…';
+    busyEl.querySelector('i').style.width = (pct !== null ? pct : 30) + '%';
+    busyEl.classList.toggle('belirsiz', pct === null);
+  }
+  if (busyEl) busyEl.querySelector('button').addEventListener('click', () => { ENG.cancel(); busy(false); msg('İşlem iptal edildi.', 'err'); });
 
   let dwgLib = null;
   async function dwgToDxf(bytes) {
     if (location.protocol === 'file:') throw new Error('DWG okuyucu, sayfa dosyaya çift tıklanarak açıldığında çalışmaz. Sayfayı siteden açın ya da çizimi DXF kaydedin.');
     if (!dwgLib) {
-      msg('DWG okuyucu yükleniyor (ilk seferde ~8 MB)…');
+      busy(true, { stage: 'dwglib' });
       const mod = await import('./lib/libredwg/dist/libredwg-web.js');
       dwgLib = await mod.LibreDwg.create();
     }
-    msg('DWG çözülüyor…');
+    busy(true, { stage: 'dwg' });
     await new Promise(r => setTimeout(r, 30));
     const out = dwgLib.dwg_write_dxf(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
     if (!out || !out.length) throw new Error('Bu DWG dosyası okunamadı. AutoCAD\'de Farklı Kaydet (SAVEAS) ile DXF kaydedip onu yükleyin.');
     return out;
   }
 
-  async function openBytes(name, bytes, ext, size) {
+  async function openBytes(name, bytes, ext, size) { return openInput({ bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), name, ext, size: size || bytes.length }); }
+
+  async function openInput(req) {
+    const name = req.name, size = req.size;
+    msg('');
+    busy(true, { stage: 'read', pct: 0 });
     try {
-      let dxfBytes = bytes;
-      if (ext === 'dwg') {
-        const head = new TextDecoder('latin1').decode(bytes.subarray(0, 6));
-        if (!/^AC10\d\d/.test(head)) throw new Error('Bu dosya DWG gibi görünmüyor.');
-        dxfBytes = await dwgToDxf(bytes);
-      }
-      msg('Çizim çözümleniyor…');
-      await new Promise(r => setTimeout(r, 20));
-      const doc = C.loadDxfBytes(dxfBytes);
-      const prep = C.prepare(doc);
-      if (ext === 'dwg') {
-        const n = prep.fl.prims.length, geo = prep.fl.prims.filter(p => p.t !== 'text').length;
-        const sz = size || bytes.length;
-        if ((sz > 300000 && n < sz / 3000) || (n && !geo)) throw new Error(`Bu DWG dosyası tarayıcıdaki okuyucuyla tam açılamadı: ${(sz / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB dosyadan yalnız ${n.toLocaleString('tr-TR')} öğe${geo ? '' : ' (hiç çizgi yok)'} okunabildi. Bu durum çoğunlukla ST4, ideCAD, Probina gibi programların kaydettiği DWG'lerde olur. Dosyayı AutoCAD'de açıp Farklı Kaydet (SAVEAS) ile "AutoCAD 2013 DXF" olarak kaydedin ya da statik programından doğrudan DXF alın, sonra onu yükleyin.`);
-      }
-      if (!prep.fl.prims.length) throw new Error('Çizimin model alanında okunabilir çizgi bulunamadı.');
-      S.fileName = name;
-      S.fileKey = LS + 'f.' + name + '.' + (size || bytes.length);
-      S.doc = doc; S.prep = prep;
-      S.roles = Object.assign({}, prep.roles);
-      S.unit = prep.unitInfo.unit;
-      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.sadeSaved = undefined; S.sel = null; S.view = null;
-      // bu dosya için daha önce yapılan düzeltmeler
+      let r;
       try {
-        const saved = JSON.parse(localStorage.getItem(S.fileKey) || 'null');
-        if (saved) {
-          Object.keys(saved.roles || {}).forEach(l => { if (l in S.roles) S.roles[l] = saved.roles[l]; });
-          if (saved.unit) S.unit = saved.unit;
-          if (saved.mode) S.mode = saved.mode;
-          S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {};
-          if (saved.sade !== undefined) S.sadeSaved = saved.sade;
-        }
-      } catch (_) { /* yok say */ }
+        r = await ENG.open(req, p => busy(true, p));
+      } catch (e) {
+        if (!e.dwgImport) throw e;
+        // işçi DWG okuyucusunu yükleyemedi: DWG'yi sayfada DXF'e çevir, okumayı yine işçiye ver
+        const bytes = req.bytes ? new Uint8Array(req.bytes) : new Uint8Array(await req.file.arrayBuffer());
+        const dxf = await dwgToDxf(bytes);
+        r = await ENG.open({ bytes: dxf.buffer.slice(dxf.byteOffset, dxf.byteOffset + dxf.byteLength), name, ext: 'dxf', size }, p => busy(true, p));
+      }
+      const info = r.info;
+      S.fileName = name;
+      S.fileKey = LS + 'f.' + name + '.' + size;
+      S.prep = { unitInfo: info.unitInfo, stats: info.stats, layerNames: info.layerNames, roles: info.roles };
+      S.draw = r.draw; S.extras = r.extras;
+      S.roles = Object.assign({}, info.roles);
+      S.unit = info.unitInfo.unit;
+      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.manual = []; S.blokMal = {}; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
+      // bu dosya için daha önce yapılan düzeltmeler
+      try { applySaved(JSON.parse(localStorage.getItem(S.fileKey) || 'null')); } catch (_) { /* yok say */ }
       S.doorH = parseNum(localStorage.getItem(LS + 'doorH')) || 2.1;
       S.winH = parseNum(localStorage.getItem(LS + 'winH')) || 1.5;
       { const t = parseNum(localStorage.getItem(LS + 't')); S.t = t >= 0 && t <= 1 ? t : 0.15; }
       { const y = parseNum(localStorage.getItem(LS + 'yanak')); S.yanak = y >= 0 && y <= 1 ? y : 0.10; }
-      const ents = prep.fl.prims.length;
+      { const y = parseNum(localStorage.getItem(LS + 'supH')); S.supH = y >= 0 && y <= 1 ? y : 0.10; }
+      const ents = info.nPrims;
       $('#dosyaAdi').textContent = '· ' + name;
-      msg('Odalar, katlar ve kotlar aranıyor…');
-      await new Promise(r => setTimeout(r, 20));
-      buildOnly();
-      msg(S.model.mode === 'kalip' ? `${name} okundu: ${prep.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${prep.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`, 'ok');
+      await buildOnly();
+      busy(false);
+      msg(S.model.mode === 'kalip' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`, 'ok');
       S.sade = S.sadeSaved !== undefined ? S.sadeSaved : S.model.plans.length > 0;
       // kat yüksekliği projede varsa sorma
       const plans = S.model.plans || [];
       const missing = plans.filter(pl => !(pl.H > 0) && !(S.planOv[pl.id] && S.planOv[pl.id].H > 0));
-      const last = parseNum(localStorage.getItem(LS + 'H'));
       const kp = (S.model.kalip && S.model.kalip.plans || []).filter(p => !p.temel);
       if (plans.length && !missing.length) {
         const hs = plans.map(pl => pl.H).sort((a, b) => a - b);
@@ -122,20 +189,40 @@
         // statik/kalıp projesi: kat yükseklikleri kotlardan bulundu, sorulmaz
         const hs = kp.map(p => p.H).sort((a, b) => a - b);
         S.H = hs[Math.floor(hs.length / 2)];
+      } else if (S.savedH > 0) {
+        S.H = S.savedH;
       } else {
         S.H = await askHeight(plans.length ? missing.map(pl => pl.name) : null);
       }
       $('#sonuc').classList.remove('hidden');
       fillSettings();
       renderLayers();
+      renderBlocks();
+      renderManual();
+      setTool('pan');
       afterBuild();
       $('#ayarKart').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
+      busy(false);
       console.error(e);
+      if (e && e.code === 'CANCEL') return;
       let t = e && e.message ? e.message : String(e);
       if (e && e.code === 'BINARY_DXF') t = 'Bu DXF ikili (binary) biçimde. AutoCAD\'de Farklı Kaydet → DXF seçerken Araçlar → Seçenekler\'den "ASCII" biçimini seçin ya da dosyayı DWG olarak yükleyin.';
+      else if (/allocation|out of memory|Invalid array length|Invalid string length/i.test(t)) t = 'Tarayıcının belleği bu çizime yetmedi. AutoCAD\'de gereksiz katmanları ve xref\'leri silip PURGE (TEMİZLE) yapın ya da paftaları WBLOCK ile ayrı dosyalara bölüp tek tek yükleyin.';
       msg(t, 'err');
     }
+  }
+
+  function applySaved(saved) {
+    if (!saved) return;
+    Object.keys(saved.roles || {}).forEach(l => { if (l in S.roles) S.roles[l] = saved.roles[l]; });
+    if (saved.unit) S.unit = saved.unit;
+    if (saved.mode) S.mode = saved.mode;
+    S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {};
+    S.manual = Array.isArray(saved.manual) ? saved.manual : [];
+    S.blokMal = saved.blokMal || {};
+    if (saved.sade !== undefined) S.sadeSaved = saved.sade;
+    if (saved.H > 0) S.savedH = saved.H;
   }
 
   // ---------------- kat yüksekliği sorusu ----------------
@@ -180,21 +267,26 @@
     $('#yontem').value = S.mode;
     $('#dosemeT').value = fmtIn(S.t);
     $('#yanak').value = fmtIn(S.yanak * 100);
+    $('#supH').value = fmtIn(S.supH * 100);
     $('#sade').checked = S.sade;
     const ui = S.prep.unitInfo;
     $('#birimNot').textContent = ui.note || (ui.fromFile ? `Birim dosyadan okundu: ${ui.fromFile}.` : '');
   }
   function save() {
-    try { localStorage.setItem(S.fileKey, JSON.stringify({ roles: S.roles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade })); } catch (_) { /* dolu */ }
+    try { localStorage.setItem(S.fileKey, JSON.stringify(workState())); } catch (_) { /* dolu */ }
+  }
+  function workState() {
+    return { roles: S.roles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, H: S.H };
   }
   $('#katH').addEventListener('change', e => {
     const v = parseNum(e.target.value);
     if (!(v >= 0.5 && v <= 20)) { e.target.value = fmtIn(S.H); return; }
-    S.H = v; localStorage.setItem(LS + 'H', String(v)); e.target.value = fmtIn(v); recompute();
+    S.H = v; localStorage.setItem(LS + 'H', String(v)); e.target.value = fmtIn(v); save(); recompute();
   });
   $('#kapiH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 10) { S.doorH = v; localStorage.setItem(LS + 'doorH', String(v)); } e.target.value = fmtIn(S.doorH); recompute(); });
   $('#pencereH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 10) { S.winH = v; localStorage.setItem(LS + 'winH', String(v)); } e.target.value = fmtIn(S.winH); recompute(); });
   $('#dosemeT').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 1) { S.t = v; localStorage.setItem(LS + 't', String(v)); } e.target.value = fmtIn(S.t); recompute(); });
+  $('#supH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.supH = v / 100; localStorage.setItem(LS + 'supH', String(v / 100)); } e.target.value = fmtIn(S.supH * 100); recompute(); });
   $('#yanak').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.yanak = v / 100; localStorage.setItem(LS + 'yanak', String(v / 100)); } e.target.value = fmtIn(S.yanak * 100); recompute(); });
   $('#sade').addEventListener('change', e => { S.sade = e.target.checked; save(); recompute(); });
   $('#birim').addEventListener('change', e => { S.unit = e.target.value; S.view = null; save(); rebuild(); });
@@ -220,10 +312,17 @@
   }
 
   // ---------------- hesap ----------------
-  function buildOnly() {
-    S.model = C.buildModel(S.doc, S.prep.fl, { unit: S.unit, roles: S.roles, mode: S.mode });
+  let buildSeq = 0;
+  async function buildOnly() {
+    const my = ++buildSeq;
+    const m = window.MetrajEngine.expandItems(await ENG.build({ unit: S.unit, roles: S.roles, mode: S.mode }, p => busy(true, p)));
+    if (my !== buildSeq) { const e = new Error('eski'); e.code = 'STALE'; throw e; }
+    S.model = m;
   }
-  function rebuild() { buildOnly(); afterBuild(); }
+  async function rebuild() {
+    try { busy(true, { stage: 'build', step: 0, of: 8 }); await buildOnly(); busy(false); afterBuild(); }
+    catch (e) { if (e.code === 'STALE') return; busy(false); if (e.code !== 'CANCEL') msg(e.message || String(e), 'err'); }
+  }
   function afterBuild() {
     S.colorOf = {};
     S.model.rooms.forEach((r, i) => { S.colorOf[r.key] = COLORS[i % COLORS.length]; });
@@ -239,12 +338,13 @@
 
   function recompute() {
     if (!S.model) return;
-    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
+    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, supH: S.supH, onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
     { const po = id => { const k = (S.model.plans || []).findIndex(p => p.id === id); return k < 0 ? 999 : k; };
       S.res.rooms.sort((a, b) => po(a.plan) - po(b.plan) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true })); }
     renderRooms();
     renderKalip();
     renderTotals();
+    renderCost();
     updatePlanLabels();
   }
 
@@ -358,46 +458,37 @@
   }
 
   // ---------------- plan ----------------
+  // Çizim <canvas> üzerine çizilir (milyonlarca çizgi de akıcı kalır); odalar, etiketler
+  // ve elle ölçümler üstteki SVG katmanındadır. Koordinatlar metre, y yukarı.
   const planEl = $('#plan');
   function svgEl(tag, attrs) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
   const P = p => `${+p.x.toFixed(3)},${+(-p.y).toFixed(3)}`;
+  const kU = () => C.UNITS[S.unit] || 1;
+  const layerCls = l => { const r = S.roles[l] || 'auto'; return (r === 'wall' || r === 'window' || r === 'door' || r === 'room') ? 'wall' : r === 'ignore' ? 'dim' : 'geo'; };
 
   function renderPlan() {
     const m = S.model;
     planEl.innerHTML = '';
+    const cv = document.createElement('canvas');
+    cv.className = 'cizim';
+    planEl.appendChild(cv);
     const svg = svgEl('svg', { xmlns: 'http://www.w3.org/2000/svg' });
-    const showAll = $('#tumCizim').checked;
-    const k = C.UNITS[S.unit];
-    const paths = { wall: [], geo: [], dim: [] };
-    let count = 0;
-    const roleOf = l => S.roles[l] || 'auto';
-    for (const p of m.prims) {
-      if (p.t === 'text') continue;
-      const r = roleOf(p.layer);
-      const cls = (r === 'wall' || r === 'window' || r === 'door' || r === 'room') ? 'wall' : r === 'ignore' ? 'dim' : 'geo';
-      if (!showAll && cls !== 'wall') continue;
-      if (++count > 120000) break;
-      const arr = paths[cls];
-      if (p.t === 'seg') arr.push(`M${P(p.a)}L${P(p.b)}`);
-      else if (p.pts) arr.push('M' + p.pts.map(P).join('L') + ((p.closed || p.t === 'circle') ? 'Z' : ''));
-      else if (p.loops) p.loops.forEach(l => arr.push('M' + l.map(P).join('L') + 'Z'));
-    }
-    for (const cls of ['dim', 'geo', 'wall']) if (paths[cls].length) svg.appendChild(svgEl('path', { class: 'geo ' + cls, d: paths[cls].join('') }));
     const roomsG = svgEl('g', { id: 'odaKatmani' });
     m.rooms.forEach(r => {
       const pg = svgEl('polygon', { class: 'room', points: r.pts.map(P).join(' '), fill: S.colorOf[r.key], stroke: S.colorOf[r.key], 'data-key': r.key });
-      pg.addEventListener('click', ev => { ev.stopPropagation(); select(r.key, true); });
       roomsG.appendChild(pg);
     });
     svg.appendChild(roomsG);
     const lblG = svgEl('g', { id: 'etiketler' });
-    m.rooms.forEach(r => {
-      const t = svgEl('text', { class: 'lbl', x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key });
-      lblG.appendChild(t);
-    });
+    m.rooms.forEach(r => lblG.appendChild(svgEl('text', { class: 'lbl', x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key })));
     svg.appendChild(lblG);
+    svg.appendChild(svgEl('g', { id: 'vurgu' }));
+    svg.appendChild(svgEl('g', { id: 'olcumler' }));
+    svg.appendChild(svgEl('g', { id: 'cizgiTaslak' }));
     planEl.appendChild(svg);
     if (!S.view) fit();
+    renderManualOnPlan();
+    renderHighlight();
     applyView();
   }
 
@@ -405,13 +496,16 @@
   const planSize = () => { const r = planEl.getBoundingClientRect(); return { W: Math.max(r.width, 50) || 800, H: Math.max(r.height, 50) || 500, r }; };
   function fit() {
     const m = S.model;
-    let b = m.extent;
+    let b = null;
     if (m.rooms.length) {
       const xs = [], ys = [];
       m.rooms.forEach(r => { xs.push(r.bbox.x0, r.bbox.x1); ys.push(r.bbox.y0, r.bbox.y1); });
       b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-    }
-    const w = Math.max(b.x1 - b.x0, 1), h = Math.max(b.y1 - b.y0, 1);
+    } else if (S.draw) {
+      const k = kU(), d = S.draw.box;
+      b = { x0: d.x0 * k, x1: d.x1 * k, y0: d.y0 * k, y1: d.y1 * k };
+    } else b = m.extent;
+    const w = Math.max(b.x1 - b.x0, 1e-3), h = Math.max(b.y1 - b.y0, 1e-3);
     const { W, H } = planSize();
     S.view = { cx: (b.x0 + b.x1) / 2, cy: -(b.y0 + b.y1) / 2, s: Math.max(w / W, h / H) * 1.12 };
   }
@@ -423,6 +517,70 @@
     svg.setAttribute('viewBox', `${cx - s * W / 2} ${cy - s * H / 2} ${s * W} ${s * H}`);
     const fs = s * 13;
     svg.querySelectorAll('.lbl').forEach(t => { t.style.fontSize = fs + 'px'; t.style.strokeWidth = fs * 0.25 + 'px'; t.querySelectorAll('tspan').forEach((x, i) => { if (i) x.setAttribute('dy', fs * 1.15); }); });
+    svg.querySelectorAll('.mlbl').forEach(t => { t.style.fontSize = fs * 0.9 + 'px'; t.style.strokeWidth = fs * 0.22 + 'px'; });
+    svg.querySelectorAll('circle.pt').forEach(c => c.setAttribute('r', s * 4));
+    svg.querySelectorAll('circle.hl').forEach(c => c.setAttribute('r', s * 7));
+    scheduleDraw();
+  }
+  // Büyük çizimlerde kaydırma/yakınlaştırma sırasında son çizilen görüntü kaydırılıp ölçeklenir,
+  // hareket bitince tam çizim yapılır; böylece milyonlarca çizgide de sayfa akıcı kalır.
+  let drawQueued = false, lastInteract = 0, fullMs = 0, cache = null, settleT = 0;
+  const interact = () => { lastInteract = performance.now(); };
+  function scheduleDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; drawCanvas(); }); }
+  function drawCanvas() {
+    const cv = planEl.querySelector('canvas.cizim');
+    if (!cv || !S.draw || !S.view) return;
+    const { W, H } = planSize();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cache = null; }
+    if (cache && fullMs > 30 && performance.now() - lastInteract < 140 && cache.w === cw && cache.h === ch) {
+      const c0 = cache.v, v = S.view, r = c0.s / v.s;
+      const ox = (c0.cx - v.cx + (v.s - c0.s) * W / 2) / v.s * dpr, oy = (c0.cy - v.cy + (v.s - c0.s) * H / 2) / v.s * dpr;
+      const q = cv.getContext('2d');
+      q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, cw, ch);
+      q.setTransform(r, 0, 0, r, ox, oy); q.drawImage(cache.img, 0, 0);
+      clearTimeout(settleT); settleT = setTimeout(scheduleDraw, 160);
+      return;
+    }
+    const t0 = performance.now();
+    fullDraw(cv, W, H, dpr, cw, ch);
+    fullMs = performance.now() - t0;
+    if (fullMs > 30) {
+      if (!cache || cache.w !== cw || cache.h !== ch) { const img = document.createElement('canvas'); img.width = cw; img.height = ch; cache = { img, w: cw, h: ch }; }
+      const q = cache.img.getContext('2d'); q.clearRect(0, 0, cw, ch); q.drawImage(cv, 0, 0);
+      cache.v = Object.assign({}, S.view);
+    }
+  }
+  function fullDraw(cv, W, H, dpr, cw, ch) {
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    const { cx, cy, s } = S.view, k = kU(), D = S.draw;
+    // ekran = a·x + bx , −a·y + by  (x, y: çizim biriminde, orijine göre)
+    const a = k / s * dpr, bx = (D.ox * k - (cx - s * W / 2)) / s * dpr, by = (-D.oy * k - (cy - s * H / 2)) / s * dpr;
+    const showAll = $('#tumCizim').checked;
+    const style = { dim: ['#c4ccd4', 1], geo: ['#7d8791', 1], wall: ['#1d2733', 1.4] };
+    for (const cls of ['dim', 'geo', 'wall']) {
+      if (!showAll && cls !== 'wall') continue;
+      ctx.beginPath();
+      let n = 0;
+      for (const L of D.layers) {
+        if (layerCls(L.layer) !== cls) continue;
+        const g = L.segs, len = g.length;
+        let px = NaN, py = NaN;
+        for (let i = 0; i < len; i += 4) {
+          const x1 = a * g[i] + bx, y1 = by - a * g[i + 1], x2 = a * g[i + 2] + bx, y2 = by - a * g[i + 3];
+          if ((x1 < 0 && x2 < 0) || (x1 > cw && x2 > cw) || (y1 < 0 && y2 < 0) || (y1 > ch && y2 > ch)) { px = NaN; continue; }
+          if (Math.abs(x1 - px) + Math.abs(y1 - py) < 0.5) {
+            if (Math.abs(x2 - px) + Math.abs(y2 - py) < 0.8) continue; // piksel altı parça: atla
+          } else ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2); px = x2; py = y2;
+          if (++n > 60000) { ctx.strokeStyle = style[cls][0]; ctx.lineWidth = style[cls][1] * dpr; ctx.stroke(); ctx.beginPath(); n = 0; px = NaN; }
+        }
+      }
+      ctx.strokeStyle = style[cls][0]; ctx.lineWidth = style[cls][1] * dpr; ctx.stroke();
+    }
   }
   function updatePlanLabels() {
     if (!S.res) return;
@@ -438,41 +596,256 @@
     applyView();
   }
   $('#sigdir').addEventListener('click', () => { fit(); applyView(); });
-  $('#tumCizim').addEventListener('change', () => { renderPlan(); updatePlanLabels(); });
+  $('#tumCizim').addEventListener('change', () => { lastInteract = 0; scheduleDraw(); });
   window.addEventListener('resize', () => applyView());
 
-  // yakınlaştırma / kaydırma
+  // ekran ↔ dünya (metre, y yukarı)
+  function toWorld(e) {
+    const { W, H, r } = planSize(), v = S.view;
+    return { x: v.cx + (e.clientX - r.left - W / 2) * v.s, y: -(v.cy + (e.clientY - r.top - H / 2) * v.s) };
+  }
+  // en yakın çizgi ucuna yakala (12 piksel içinde)
+  function snap(w) {
+    if (!$('#yakala').checked || !S.draw) return w;
+    const k = kU(), D = S.draw, tol = S.view.s * 12 / k;
+    const qx = w.x / k - D.ox, qy = w.y / k - D.oy;
+    let best = null, bd = tol * tol;
+    const showAll = $('#tumCizim').checked;
+    for (const L of D.layers) {
+      if (!showAll && layerCls(L.layer) !== 'wall') continue;
+      const g = L.segs;
+      for (let i = 0; i < g.length; i += 2) {
+        const dx = g[i] - qx; if (dx > tol || dx < -tol) continue;
+        const dy = g[i + 1] - qy; if (dy > tol || dy < -tol) continue;
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = { x: (g[i] + D.ox) * k, y: (g[i + 1] + D.oy) * k }; }
+      }
+    }
+    // elle ölçüm noktaları da yakalanır
+    for (const m of S.manual) for (const p of m.pts) { const d = ((p.x - w.x) / k) ** 2 + ((p.y - w.y) / k) ** 2; if (d < bd) { bd = d; best = { x: p.x, y: p.y }; } }
+    return best ? Object.assign(best, { snapped: true }) : w;
+  }
+
+  // ---------------- elle ölçüm (uzunluk, alan, adet) ----------------
+  const TOOL_TXT = {
+    pan: 'Sürükleyerek kaydırın, tekerlekle yakınlaşın. Odaya tıklayınca metrajına gider.',
+    len: 'Uzunluk: noktalara tıklayın, bitirmek için çift tıklayın ya da Enter. Geri al: Backspace, vazgeç: Esc.',
+    area: 'Alan: köşelere tıklayın, kapatmak için çift tıklayın ya da Enter. Boşluk düşmek için ölçümü listede "düş" yapın.',
+    count: 'Adet: saymak istediğiniz her şeye tıklayın, bitince Enter. Aynı ada sahip sayımlar toplanır.'
+  };
+  let tool = 'pan', draft = null;
+  function setTool(t) {
+    if (draft) finishDraft();
+    tool = t;
+    document.querySelectorAll('[data-arac]').forEach(b => b.classList.toggle('active', b.dataset.arac === t));
+    planEl.classList.toggle('olcum', t !== 'pan');
+    $('#aracNot').textContent = TOOL_TXT[t];
+  }
+  document.querySelectorAll('[data-arac]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.arac)));
+  const TIP_AD = { len: 'Uzunluk', area: 'Alan', count: 'Adet' };
+  const BIRIM = { len: 'mtül', area: 'm²', count: 'adet' };
+  function mVal(m) {
+    if (m.tip === 'len') { let L = 0; for (let i = 1; i < m.pts.length; i++) L += Math.hypot(m.pts[i].x - m.pts[i - 1].x, m.pts[i].y - m.pts[i - 1].y); return L; }
+    if (m.tip === 'area') return m.pts.length >= 3 ? Math.abs(C.polyArea(m.pts)) : 0;
+    return m.pts.length;
+  }
+  function finishDraft() {
+    const d = draft; draft = null;
+    drawDraft(null);
+    if (!d) return;
+    if ((d.tip === 'len' && d.pts.length < 2) || (d.tip === 'area' && d.pts.length < 3) || !d.pts.length) return;
+    const n = S.manual.filter(m => m.tip === d.tip).length + 1;
+    S.manual.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tip: d.tip, ad: `${TIP_AD[d.tip]} ${n}`, pts: d.pts, dus: false });
+    save(); renderManual(); renderManualOnPlan(); applyView(); renderTotals(); renderCost();
+  }
+  function drawDraft(hover) {
+    const g = planEl.querySelector('#cizgiTaslak');
+    if (!g) return;
+    g.innerHTML = '';
+    if (!draft) return;
+    const pts = draft.pts.concat(hover && draft.tip !== 'count' ? [hover] : []);
+    if (draft.tip === 'count') pts.forEach(p => g.appendChild(svgEl('circle', { class: 'pt taslak', cx: p.x, cy: -p.y, r: S.view.s * 4 })));
+    else if (pts.length) {
+      g.appendChild(svgEl(draft.tip === 'area' ? 'polygon' : 'polyline', { class: 'olc taslak ' + draft.tip, points: pts.map(P).join(' ') }));
+      pts.forEach(p => g.appendChild(svgEl('circle', { class: 'pt taslak', cx: p.x, cy: -p.y, r: S.view.s * 4 })));
+      const v = mVal({ tip: draft.tip, pts });
+      const last = pts[pts.length - 1];
+      const t = svgEl('text', { class: 'mlbl', x: last.x, y: -last.y - S.view.s * 10 });
+      t.textContent = `${fmt(v)} ${BIRIM[draft.tip]}`;
+      t.style.fontSize = S.view.s * 12 + 'px'; t.style.strokeWidth = S.view.s * 3 + 'px';
+      g.appendChild(t);
+    }
+  }
+  function renderManualOnPlan() {
+    const g = planEl.querySelector('#olcumler');
+    if (!g) return;
+    g.innerHTML = '';
+    for (const m of S.manual) {
+      if (m.tip === 'count') m.pts.forEach(p => g.appendChild(svgEl('circle', { class: 'pt sayim', cx: p.x, cy: -p.y, r: 1 })));
+      else {
+        g.appendChild(svgEl(m.tip === 'area' ? 'polygon' : 'polyline', { class: 'olc ' + m.tip + (m.dus ? ' dus' : ''), points: m.pts.map(P).join(' ') }));
+        const c = m.tip === 'area' ? C.centroid(m.pts) : m.pts[Math.floor((m.pts.length - 1) / 2)];
+        const t = svgEl('text', { class: 'mlbl', x: c.x, y: -c.y, 'text-anchor': 'middle' });
+        t.textContent = `${m.ad}: ${m.dus ? '−' : ''}${fmt(mVal(m))} ${BIRIM[m.tip]}`;
+        g.appendChild(t);
+      }
+    }
+  }
+  function renderManual() {
+    const box = $('#elleListe');
+    if (!S.manual.length) { box.innerHTML = '<p class="hint">Henüz elle ölçüm yok. Planın üstündeki Uzunluk, Alan ya da Adet aracını seçip çizime tıklayın.</p>'; return; }
+    box.innerHTML = `<div class="tablewrap"><table class="qty"><thead><tr><th>Ad (aynı adlılar toplanır)</th><th>Tür</th><th class="n">Miktar</th><th>Birim</th><th>Düş</th><th></th></tr></thead><tbody>${S.manual.map(m => `<tr data-id="${escH(m.id)}"><td><input type="text" data-m="ad" value="${escH(m.ad)}"></td><td>${TIP_AD[m.tip]}</td><td class="n">${m.dus ? '−' : ''}${m.tip === 'count' ? mVal(m) : fmt(mVal(m))}</td><td>${BIRIM[m.tip]}</td><td>${m.tip === 'count' ? '' : `<input type="checkbox" data-m="dus"${m.dus ? ' checked' : ''} title="Boşluk: toplamdan düş">`}</td><td><button type="button" class="btn small" data-m="goster">Göster</button> <button type="button" class="btn small" data-m="sil">Sil</button></td></tr>`).join('')}</tbody></table></div>`;
+    box.querySelectorAll('tr[data-id]').forEach(tr => {
+      const m = S.manual.find(x => x.id === tr.dataset.id);
+      tr.querySelector('[data-m=ad]').addEventListener('change', e => { m.ad = e.target.value.trim() || m.ad; save(); renderManualOnPlan(); applyView(); renderTotals(); renderCost(); });
+      const d = tr.querySelector('[data-m=dus]');
+      if (d) d.addEventListener('change', e => { m.dus = e.target.checked; save(); renderManual(); renderManualOnPlan(); applyView(); renderTotals(); renderCost(); });
+      tr.querySelector('[data-m=sil]').addEventListener('click', () => { S.manual = S.manual.filter(x => x !== m); save(); renderManual(); renderManualOnPlan(); applyView(); renderTotals(); renderCost(); });
+      tr.querySelector('[data-m=goster]').addEventListener('click', () => { zoomTo(m.pts); planEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    });
+  }
+  function manualGroups() {
+    const g = new Map();
+    for (const m of S.manual) {
+      const key = m.ad + '|' + m.tip;
+      const o = g.get(key) || { ad: m.ad, tip: m.tip, birim: BIRIM[m.tip], v: 0, n: 0 };
+      o.v += (m.dus ? -1 : 1) * mVal(m); o.n++;
+      g.set(key, o);
+    }
+    return Array.from(g.values());
+  }
+  function zoomTo(pts) {
+    if (!pts || !pts.length) return;
+    const b = C.bbox(pts), { W, H } = planSize();
+    const w = Math.max(b.x1 - b.x0, 2), h = Math.max(b.y1 - b.y0, 2);
+    S.view = { cx: (b.x0 + b.x1) / 2, cy: -(b.y0 + b.y1) / 2, s: Math.max(w / W, h / H) * 1.6 };
+    applyView();
+  }
+  document.addEventListener('keydown', e => {
+    if (!draft || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
+    if (e.key === 'Enter') { e.preventDefault(); finishDraft(); }
+    else if (e.key === 'Escape') { draft = null; drawDraft(null); }
+    else if (e.key === 'Backspace') { e.preventDefault(); draft.pts.pop(); drawDraft(null); }
+  });
+
+  // yakınlaştırma / kaydırma / tıklama
   planEl.addEventListener('wheel', e => {
     if (!S.view) return;
     e.preventDefault();
     const { W, H, r } = planSize();
     const v = S.view;
     const px = e.clientX - r.left - W / 2, py = e.clientY - r.top - H / 2;
+    interact();
     const z = Math.exp((e.deltaY > 0 ? 1 : -1) * 0.18);
     // imlecin altındaki nokta yerinde kalsın
     S.view = { cx: v.cx + px * v.s * (1 - z), cy: v.cy + py * v.s * (1 - z), s: v.s * z };
     applyView();
   }, { passive: false });
-  let drag = null;
+  let drag = null, lastClick = 0;
   planEl.addEventListener('pointerdown', e => { if (!S.view) return; drag = { x: e.clientX, y: e.clientY, v: Object.assign({}, S.view), moved: false }; planEl.setPointerCapture(e.pointerId); });
+  let hoverQueued = null;
   planEl.addEventListener('pointermove', e => {
-    if (!drag) return;
-    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) { drag.moved = true; planEl.classList.add('drag'); }
-    if (!drag.moved) return;
-    S.view = { cx: drag.v.cx - (e.clientX - drag.x) * drag.v.s, cy: drag.v.cy - (e.clientY - drag.y) * drag.v.s, s: drag.v.s };
-    applyView();
+    if (drag) {
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) { drag.moved = true; planEl.classList.add('drag'); }
+      if (drag.moved) {
+        interact();
+        S.view = { cx: drag.v.cx - (e.clientX - drag.x) * drag.v.s, cy: drag.v.cy - (e.clientY - drag.y) * drag.v.s, s: drag.v.s };
+        applyView();
+        return;
+      }
+    }
+    if (draft && tool !== 'count') {
+      const ev = { clientX: e.clientX, clientY: e.clientY };
+      if (!hoverQueued) requestAnimationFrame(() => { const h = hoverQueued; hoverQueued = null; if (draft && h) drawDraft(snap(toWorld(h))); });
+      hoverQueued = ev;
+    }
   });
   const endDrag = e => {
     if (!drag) return;
     const moved = drag.moved; drag = null; planEl.classList.remove('drag');
-    if (!moved && e.type === 'pointerup') {
+    if (moved || e.type !== 'pointerup') return;
+    if (tool === 'pan') {
       // tıklama: altındaki odayı seç
       const el = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains('room'));
       if (el) select(el.dataset.key, true);
+      return;
     }
+    const now = Date.now(), dbl = now - lastClick < 350; lastClick = now;
+    const p = snap(toWorld(e));
+    if (!draft) draft = { tip: tool, pts: [] };
+    if (dbl && tool !== 'count') { finishDraft(); return; }
+    draft.pts.push({ x: p.x, y: p.y });
+    drawDraft(null);
   };
   planEl.addEventListener('pointerup', endDrag);
   planEl.addEventListener('pointercancel', endDrag);
+
+  // ---------------- blok ve yazı sayımı ----------------
+  function planOfPoint(p) {
+    const pls = S.model.plans || [];
+    for (const pl of pls) { const b = pl.bbox; if (b && p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return pl; }
+    return null;
+  }
+  function blockTable() {
+    const k = kU(), map = new Map();
+    for (const b of (S.extras && S.extras.blocks) || []) {
+      const o = map.get(b.n) || { n: b.n, layers: new Set(), pts: [], byPlan: {} };
+      const p = { x: b.x * k, y: b.y * k };
+      o.pts.push(p); o.layers.add(b.l);
+      const pl = planOfPoint(p); const pn = pl ? pl.name : '';
+      o.byPlan[pn] = (o.byPlan[pn] || 0) + 1;
+      map.set(b.n, o);
+    }
+    return Array.from(map.values()).filter(o => !/^\*/.test(o.n)).sort((a, b) => b.pts.length - a.pts.length || a.n.localeCompare(b.n, 'tr'));
+  }
+  function renderBlocks() {
+    const box = $('#blokListe');
+    if (!box) return;
+    const rows = blockTable();
+    S.blockRows = rows;
+    if (!rows.length) { box.innerHTML = '<p class="hint">Çizimde blok (INSERT) yok.</p>'; return; }
+    const plans = (S.model.plans || []).map(p => p.name);
+    box.innerHTML = `<div class="tablewrap"><table class="qty"><thead><tr><th>Blok adı</th><th class="n">Adet</th><th>Katman</th>${plans.length ? '<th>Katlara göre</th>' : ''}<th>Maliyete ekle</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((o, i) => `<tr data-i="${i}"><td>${escH(o.n)}</td><td class="n">${o.pts.length}</td><td class="note">${escH(Array.from(o.layers).slice(0, 3).join(', '))}</td>${plans.length ? `<td class="note">${escH(Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · '))}</td>` : ''}<td><input type="checkbox" data-b="mal"${S.blokMal[o.n] ? ' checked' : ''}></td><td><button type="button" class="btn small" data-b="goster">Planda göster</button></td></tr>`).join('')}</tbody></table></div>${rows.length > 400 ? `<p class="hint">İlk 400 blok gösterildi (toplam ${rows.length}).</p>` : ''}`;
+    box.querySelectorAll('tr[data-i]').forEach(tr => {
+      const o = rows[+tr.dataset.i];
+      tr.querySelector('[data-b=goster]').addEventListener('click', () => { S.hl = { ad: o.n, pts: o.pts }; renderHighlight(); zoomTo(o.pts); planEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      tr.querySelector('[data-b=mal]').addEventListener('change', e => { if (e.target.checked) S.blokMal[o.n] = true; else delete S.blokMal[o.n]; save(); renderCost(); });
+    });
+  }
+  function textSearch(q) {
+    const nq = C.norm(q.trim());
+    if (!nq) return null;
+    const k = kU(), hits = [], byLayer = {}, tam = $('#yaziTam').checked;
+    for (const t of (S.extras && S.extras.texts) || []) {
+      const ns = C.norm(t.s);
+      if (tam ? ns !== nq : !ns.includes(nq)) continue;
+      hits.push({ x: t.x * k, y: t.y * k, s: t.s });
+      byLayer[t.l] = (byLayer[t.l] || 0) + 1;
+    }
+    return { hits, byLayer };
+  }
+  $('#yaziTam').addEventListener('change', () => $('#yaziAra').dispatchEvent(new Event('input')));
+  $('#yaziAra').addEventListener('input', () => {
+    const r = textSearch($('#yaziAra').value), out = $('#yaziSonuc');
+    if (!r) { out.textContent = ''; S.hl = null; renderHighlight(); return; }
+    out.innerHTML = `<b>${r.hits.length}</b> yazı bulundu${r.hits.length ? ': ' + escH(Object.entries(r.byLayer).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([l, c]) => `${l} ${c}`).join(' · ')) : ''}`;
+    S.hl = { ad: $('#yaziAra').value, pts: r.hits };
+    renderHighlight();
+  });
+  $('#yaziGoster').addEventListener('click', () => { if (S.hl && S.hl.pts.length) { zoomTo(S.hl.pts); planEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+  $('#yaziSay').addEventListener('click', () => {
+    const q = $('#yaziAra').value.trim(), r = textSearch(q);
+    if (!r || !r.hits.length) return;
+    S.manual.push({ id: Date.now().toString(36), tip: 'count', ad: q, pts: r.hits.map(h => ({ x: h.x, y: h.y })), dus: false });
+    save(); renderManual(); renderManualOnPlan(); applyView(); renderTotals(); renderCost();
+  });
+  function renderHighlight() {
+    const g = planEl.querySelector('#vurgu');
+    if (!g) return;
+    g.innerHTML = '';
+    if (!S.hl) return;
+    S.hl.pts.slice(0, 5000).forEach(p => g.appendChild(svgEl('circle', { class: 'hl', cx: p.x, cy: -p.y, r: S.view ? S.view.s * 7 : 1 })));
+  }
 
   function select(key, scroll) {
     S.sel = key;
@@ -646,7 +1019,7 @@
         S.model.plans.forEach(pl => {
           const rs = inc.filter(r => r.plan === pl.id);
           if (!rs.length) return;
-          const sum = k => rs.reduce((s2, r) => { const x = r.rows.find(q => q.kalem.startsWith(k)); return s2 + (x ? (x.m2 || x.mtul || 0) : 0); }, 0);
+          const sum = k => rs.reduce((s2, r) => { const x = r.rows.find(q => q.kalem.startsWith(k)); return s2 + (x ? ((k === 'Süpürgelik' ? x.mtul : (x.m2 || x.mtul)) || 0) : 0); }, 0);
           h += `<tr><td>${escH(pl.name)}</td>${cell(rs.reduce((s2, r) => s2 + r.area, 0))}${cell(sum('Süpürgelik'))}<td class="note">${rs.length} oda · zemin m² · süpürgelik mtül · duvar sıvası ${fmt(sum('Duvar sıvası'))} m² · boya ${fmt(sum('Duvar boyası'))} m² · seramik ${fmt(sum('Duvar seramiği'))} m²</td></tr>`;
         });
       }
@@ -657,8 +1030,95 @@
         h += `<tr class="${t.doubt ? 'doubt' : ''}"><td>${escH(t.kalem)}</td>${cell(t.m2)}${cell(t.mtul)}<td class="note">${t.doubt ? '<span class="badge doubt">şüpheli</span> iki birimde de hesaplandı; birini seçin' : ''}${t.outside ? (t.doubt ? ' · ' : '') + 'oda dışı kalem içerir' : ''}</td></tr>`;
       });
     }
+    const mg = manualGroups();
+    if (mg.length) {
+      h += '<tr class="sub"><td colspan="4">Elle ölçümler (aynı adlılar toplandı)</td></tr>';
+      mg.forEach(g => { h += `<tr><td>${escH(g.ad)}</td>${g.birim === 'm²' ? cell(g.v) : '<td></td>'}${g.birim === 'mtül' ? cell(g.v) : '<td></td>'}<td class="note">${g.birim === 'adet' ? g.v + ' adet' : ''}${g.n > 1 ? ` · ${g.n} ölçüm` : ''}</td></tr>`; });
+    }
     h += '</tbody>';
     $('#toplamTablo').innerHTML = h;
+  }
+
+  // ---------------- yaklaşık maliyet ----------------
+  // Miktarlar bu çizimden gelir; poz no ve birim fiyatı kullanıcı yazar (uydurulmaz).
+  // Fiyatlar tarayıcıda kalem adına göre saklanır, başka projelerde de hazır gelir.
+  const FKEY = LS + 'fiyat';
+  const fiyatlar = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '{}'); } catch (_) { return {}; } };
+  function costItems() {
+    const res = S.res, out = [];
+    if (!res) return out;
+    const add = (src, kalem, ops) => { const o = ops.filter(x => x[1] !== undefined && Number.isFinite(x[1]) && Math.abs(x[1]) > 1e-9); if (o.length) out.push({ key: src + '|' + kalem, src, kalem, ops: o }); };
+    res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem)).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3]]));
+    res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
+    if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
+    manualGroups().forEach(g => add('Elle ölçüm', g.ad, [[g.birim, g.v]]));
+    (S.blockRows || []).filter(o => S.blokMal[o.n]).forEach(o => add('Blok sayımı', o.n, [['adet', o.pts.length]]));
+    return out;
+  }
+  function costCalc() {
+    const F = fiyatlar(), rows = costItems().map(it => {
+      const f = F[it.key] || {};
+      const op = it.ops.find(o => o[0] === f.birim) || it.ops[0];
+      const fiyat = f.fiyat > 0 ? f.fiyat : 0;
+      return Object.assign(it, { poz: f.poz || '', birim: op[0], miktar: op[1], fiyat, tutar: op[1] * fiyat });
+    });
+    const toplam = rows.reduce((a, r) => a + r.tutar, 0);
+    const kar = (() => { const v = parseNum(localStorage.getItem(LS + 'kar')); return v >= 0 && v <= 100 ? v : 25; })();
+    return { rows, toplam, kar, genel: toplam * (1 + kar / 100) };
+  }
+  function renderCost() {
+    const box = $('#maliyetTablo');
+    if (!box || !S.res) return;
+    const C2 = costCalc();
+    $('#karOran').value = fmtIn(C2.kar);
+    if (!C2.rows.length) { box.innerHTML = '<p class="hint">Maliyete eklenecek kalem yok.</p>'; return; }
+    let h = '<div class="tablewrap"><table class="qty maliyet"><thead><tr><th>Poz no</th><th>Kalem</th><th class="n">Miktar</th><th>Birim</th><th class="n">Birim fiyat (TL)</th><th class="n">Tutar (TL)</th><th class="n">Pursantaj</th></tr></thead><tbody>';
+    let src = '';
+    C2.rows.forEach((r, i) => {
+      if (r.src !== src) { src = r.src; h += `<tr class="sub"><td colspan="7">${escH(src)}</td></tr>`; }
+      h += `<tr data-i="${i}"><td><input type="text" class="poz" data-c="poz" value="${escH(r.poz)}" placeholder="ör. 15.xxx"></td><td>${escH(r.kalem)}</td><td class="n">${r.birim === 'adet' ? r.miktar : fmt(r.miktar)}</td><td>${r.ops.length > 1 ? `<select data-c="birim">${r.ops.map(o => `<option${o[0] === r.birim ? ' selected' : ''}>${o[0]}</option>`).join('')}</select>` : r.birim}</td><td class="n"><input type="text" class="fiyat" data-c="fiyat" inputmode="decimal" value="${r.fiyat ? fmtIn(r.fiyat) : ''}"></td><td class="n">${r.tutar ? fmt(r.tutar) : ''}</td><td class="n">${r.tutar && C2.toplam ? fmt(100 * r.tutar / C2.toplam) + ' %' : ''}</td></tr>`;
+    });
+    h += `<tr class="total"><td></td><td>Toplam</td><td></td><td></td><td></td><td class="n">${fmt(C2.toplam)}</td><td class="n">${C2.toplam ? '100 %' : ''}</td></tr>`;
+    h += `<tr><td></td><td>Yüklenici kârı ve genel gider (%${fmt(C2.kar)})</td><td></td><td></td><td></td><td class="n">${fmt(C2.toplam * C2.kar / 100)}</td><td></td></tr>`;
+    h += `<tr class="strong"><td></td><td>Yaklaşık maliyet (KDV hariç)</td><td></td><td></td><td></td><td class="n">${fmt(C2.genel)}</td><td></td></tr></tbody></table></div>`;
+    box.innerHTML = h;
+    box.querySelectorAll('tr[data-i]').forEach(tr => {
+      const r = C2.rows[+tr.dataset.i];
+      tr.querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => {
+        const F = fiyatlar(), f = F[r.key] || {};
+        if (el.dataset.c === 'fiyat') { const v = parseNum(el.value); f.fiyat = v > 0 ? v : 0; }
+        else f[el.dataset.c] = el.value.trim();
+        F[r.key] = f;
+        try { localStorage.setItem(FKEY, JSON.stringify(F)); } catch (_) { /* dolu */ }
+        renderCost();
+      }));
+    });
+  }
+  $('#karOran').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) localStorage.setItem(LS + 'kar', String(v)); renderCost(); });
+
+  // ---------------- çalışma dosyası ----------------
+  $('#calismaKaydet').addEventListener('click', () => {
+    if (!S.res) return;
+    const data = Object.assign({ tur: 'metraj-calisma', surum: 1, dosya: S.fileName, tarih: new Date().toISOString(), fiyat: fiyatlar(), ayar: { t: S.t, yanak: S.yanak, supH: S.supH, doorH: S.doorH, winH: S.winH } }, workState());
+    download(new Blob([JSON.stringify(data)], { type: 'application/json' }), baseName() + '-calisma.json');
+  });
+  async function openWork(file) {
+    let d;
+    try { d = JSON.parse(await file.text()); } catch (_) { msg('Bu .json dosyası okunamadı.', 'err'); return; }
+    if (!d || d.tur !== 'metraj-calisma') { msg('Bu dosya bir metraj çalışma dosyası değil.', 'err'); return; }
+    if (!S.model) { msg(`Önce çizimi yükleyin (${d.dosya || 'aynı DXF/DWG'}), sonra bu çalışma dosyasını açın.`, 'err'); return; }
+    const other = d.dosya && d.dosya !== S.fileName;
+    if (d.fiyat && typeof d.fiyat === 'object') { const F = Object.assign(fiyatlar(), d.fiyat); try { localStorage.setItem(FKEY, JSON.stringify(F)); } catch (_) { /* dolu */ } }
+    const a = d.ayar || {};
+    if (a.t >= 0) S.t = a.t; if (a.yanak >= 0) S.yanak = a.yanak; if (a.supH >= 0) S.supH = a.supH; if (a.doorH > 0) S.doorH = a.doorH; if (a.winH > 0) S.winH = a.winH;
+    applySaved(d);
+    if (S.sadeSaved !== undefined) S.sade = S.sadeSaved;
+    if (S.savedH > 0) S.H = S.savedH;
+    save();
+    S.view = null;
+    await rebuild();
+    fillSettings(); renderLayers(); renderManual(); renderBlocks(); renderCost();
+    msg(`Çalışma dosyası açıldı${other ? ` (dosya adı farklı: ${d.dosya}; katman ve oda düzeltmeleri eşleştiği kadar uygulandı)` : ''}.`, 'ok');
   }
 
   // ---------------- dışa aktarma ----------------
@@ -686,7 +1146,7 @@
     tot.push([]);
     tot.push([{ v: 'Çizim kalemleri toplamı', s: 'b' }]);
     res.totals.filter(t => t.group !== 'oda').forEach(t => tot.push([t.kalem, num(t.m2, t.doubt), num(t.mtul, t.doubt), '', t.doubt ? { v: 'evet', s: 'dt' } : '', t.doubt ? 'iki birimde de hesaplandı' : '']));
-    const info = [[{ v: 'Metraj Aracı', s: 'b' }], ['Dosya', S.fileName], ['Tarih', new Date().toLocaleString('tr-TR')], ['Çizim birimi', S.unit], ['Kat yüksekliği (m)', (S.model.plans || []).length ? S.model.plans.map(pl => `${pl.name}: ${fmt((S.planOv[pl.id] && S.planOv[pl.id].H) || pl.H || S.H)} m`).join('; ') : S.H], ['Döşeme kalınlığı (m)', S.t], ['Boşluk yanağı (m)', S.yanak], ['Kurallar', 'Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı. Sıva: brüt duvar − bütün kapı/pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = çevre − kapı genişlikleri (ıslak hacimde yok). Denizlik = pencere genişlikleri.'], ['Kapı yüksekliği (m)', S.doorH], ['Pencere yüksekliği (m)', S.winH], ['Oda bulma', S.model.mode === 'poly' ? 'oda sınırı çizgileri' : 'duvar çizgileri ve oda adları'], [], ['Not', 'Şüpheli satırlar hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin.']];
+    const info = [[{ v: 'Metraj Aracı', s: 'b' }], ['Dosya', S.fileName], ['Tarih', new Date().toLocaleString('tr-TR')], ['Çizim birimi', S.unit], ['Kat yüksekliği (m)', (S.model.plans || []).length ? S.model.plans.map(pl => `${pl.name}: ${fmt((S.planOv[pl.id] && S.planOv[pl.id].H) || pl.H || S.H)} m`).join('; ') : S.H], ['Döşeme kalınlığı (m)', S.t], ['Boşluk yanağı (m)', S.yanak], ['Kurallar', 'Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı. Sıva: brüt duvar − bütün kapı/pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = çevre − kapı genişlikleri (ıslak hacimde yok); m² = mtül × süpürgelik yüksekliği. Denizlik = pencere genişlikleri.'], ['Kapı yüksekliği (m)', S.doorH], ['Pencere yüksekliği (m)', S.winH], ['Oda bulma', S.model.mode === 'poly' ? 'oda sınırı çizgileri' : 'duvar çizgileri ve oda adları'], [], ['Not', 'Şüpheli satırlar hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin.']];
     const kontrol = [[{ v: 'Proje kontrolü', s: 'b' }]];
     const ch = S.model.checks;
     if (ch) {
@@ -705,18 +1165,47 @@
       res.kalip.totals.forEach(t => kalip.push([{ v: t.tip + ' toplam', s: 'b' }, '', '', '', t.adet, '', num(t.beton), num(t.kalip), t.eksik ? `${t.eksik} eleman eksik` : '']));
       kalip.push([]); kalip.push(['Kurallar: kolon/perde beton = kesit × H, kalıp = çevre × (H − döşeme); kiriş beton = b × h × net boy, kalıp = (b + 2(h − döşeme)) × net boy; döşeme kalıp = net alan, beton = alan × kalınlık; temel beton = alan × yükseklik, kalıp = çevre × yükseklik.']);
     }
-    return { odaRows, tot, info, kontrol, kalip };
+    const elle = [];
+    if (S.manual.length) {
+      elle.push([{ v: 'Ad', s: 'h' }, { v: 'Tür', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Not', s: 'h' }]);
+      S.manual.forEach(m => elle.push([m.ad, TIP_AD[m.tip], { v: (m.dus ? -1 : 1) * mVal(m), s: 'n' }, BIRIM[m.tip], m.dus ? 'boşluk, düşüldü' : '']));
+      elle.push([]); elle.push([{ v: 'Toplamlar', s: 'b' }]);
+      manualGroups().forEach(g => elle.push([g.ad, TIP_AD[g.tip], { v: g.v, s: 'bn' }, g.birim, `${g.n} ölçüm`]));
+      tot.push([]); tot.push([{ v: 'Elle ölçümler', s: 'b' }]);
+      manualGroups().forEach(g => tot.push([g.ad, g.birim === 'm²' ? num(g.v) : '', g.birim === 'mtül' ? num(g.v) : '', '', '', g.birim === 'adet' ? g.v + ' adet' : '']));
+    }
+    const blok = [];
+    if ((S.blockRows || []).length) {
+      const pn = (S.model.plans || []).map(p => p.name);
+      blok.push([{ v: 'Blok adı', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Katman', s: 'h' }, ...(pn.length ? [{ v: 'Katlara göre', s: 'h' }] : [])]);
+      S.blockRows.forEach(o => blok.push([o.n, o.pts.length, Array.from(o.layers).join(', '), ...(pn.length ? [Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · ')] : [])]));
+    }
+    const mal = [];
+    const C2 = costCalc();
+    if (C2.rows.some(r => r.fiyat > 0)) {
+      mal.push([{ v: 'Poz no', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Birim fiyat (TL)', s: 'h' }, { v: 'Tutar (TL)', s: 'h' }, { v: 'Pursantaj %', s: 'h' }]);
+      C2.rows.forEach(r => mal.push([r.poz, r.kalem, num(r.miktar), r.birim, r.fiyat ? num(r.fiyat) : '', r.tutar ? num(r.tutar) : '', r.tutar && C2.toplam ? num(100 * r.tutar / C2.toplam) : '']));
+      mal.push([]);
+      mal.push(['', { v: 'Toplam', s: 'b' }, '', '', '', { v: C2.toplam, s: 'bn' }]);
+      mal.push(['', `Yüklenici kârı ve genel gider (%${fmt(C2.kar)})`, '', '', '', num(C2.toplam * C2.kar / 100)]);
+      mal.push(['', { v: 'Yaklaşık maliyet (KDV hariç)', s: 'b' }, '', '', '', { v: C2.genel, s: 'bn' }]);
+      mal.push([]); mal.push(['', 'Birim fiyatlar kullanıcı tarafından girildi. Miktar × birim fiyat; pursantaj = kalem tutarı / toplam.']);
+    }
+    return { odaRows, tot, info, kontrol, kalip, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip } = exportRows();
+    const { odaRows, tot, info, kontrol, kalip, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
       { name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 60], rows: odaRows },
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot },
       { name: 'Proje kontrolü', cols: [120], rows: kontrol },
       ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 60], rows: kalip }] : []),
+      ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle }] : []),
+      ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok }] : []),
+      ...(mal.length ? [{ name: 'Yaklaşık maliyet', cols: [14, 46, 14, 8, 16, 18, 12], rows: mal }] : []),
       { name: 'Bilgi', cols: [24, 90], rows: info }
     ]);
     download(blob, baseName() + '-metraj.xlsx');

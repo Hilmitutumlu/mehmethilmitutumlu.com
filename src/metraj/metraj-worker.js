@@ -1,0 +1,41 @@
+/* Metraj Aracı – arka plan işçisi: ağır okuma ve hesap sayfayı dondurmadan burada yapılır. */
+/* global importScripts, MetrajEngine */
+importScripts('dxf.js', 'core.js', 'engine.js');
+
+let dwgLib = null;
+async function dwgConvert(bytes, progress) {
+  if (!dwgLib) {
+    progress({ stage: 'dwglib' });
+    const mod = await import(new URL('lib/libredwg/dist/libredwg-web.js', self.location.href).href);
+    dwgLib = await mod.LibreDwg.create();
+  }
+  progress({ stage: 'dwg' });
+  let out;
+  try {
+    out = dwgLib.dwg_write_dxf(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  } catch (e) {
+    dwgLib = null; // bellek taşmasından sonra okuyucuyu baştan kur
+    const m = String(e && e.message || e);
+    if (/memory|OOM|Aborted/i.test(m)) throw new Error('DWG dosyası tarayıcıdaki DWG okuyucunun belleğine sığmadı. Dosyayı AutoCAD\'de Farklı Kaydet (SAVEAS) ile "AutoCAD 2013 DXF" olarak kaydedip onu yükleyin; DXF dosyaları parça parça okunduğu için çok daha büyük dosyalar açılabilir.');
+    throw e;
+  }
+  if (!out || !out.length) throw new Error('Bu DWG dosyası okunamadı. AutoCAD\'de Farklı Kaydet (SAVEAS) ile DXF kaydedip onu yükleyin.');
+  return out;
+}
+
+self.onmessage = async ev => {
+  const m = ev.data || {};
+  const progress = p => self.postMessage({ id: m.id, type: 'progress', p });
+  try {
+    if (m.cmd === 'open') {
+      const r = await MetrajEngine.open(m.req, progress, dwgConvert);
+      const transfer = r.draw.layers.map(l => l.segs.buffer);
+      self.postMessage({ id: m.id, type: 'done', r }, transfer);
+    } else if (m.cmd === 'build') {
+      const r = MetrajEngine.build(m.opts, progress);
+      self.postMessage({ id: m.id, type: 'done', r }, MetrajEngine.liteTransfer(r));
+    } else throw new Error('Bilinmeyen komut: ' + m.cmd);
+  } catch (e) {
+    self.postMessage({ id: m.id, type: 'error', message: String(e && e.message || e), code: e && e.code, dwgImport: m.cmd === 'open' && m.req && m.req.ext === 'dwg' && !dwgLib && /import|module|Failed to fetch|dynamically/i.test(String(e && e.message || e)) });
+  }
+};

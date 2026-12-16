@@ -11,7 +11,7 @@
 <header class="top">
   <div class="wrap">
     <h1>Metraj Aracı</h1>
-    <p class="lead">AutoCAD çizimini yükleyin. Araç odaları bulur, her odanın taban, tavan, duvar alanını (m²) ve çevre, süpürgelik, çizgi kalemlerini (mtül) ayrı ayrı çıkarır, en altta genel toplamı verir. Emin olamadığı kalemleri hem m² hem mtül olarak gösterir.</p>
+    <p class="lead">AutoCAD çizimini yükleyin. Araç odaları bulur, her odanın taban, tavan, duvar alanını (m²) ve çevre, süpürgelik, çizgi kalemlerini (mtül) ayrı ayrı çıkarır, en altta genel toplamı verir. Emin olamadığı kalemleri hem m² hem mtül olarak gösterir. Plan üzerinde elle uzunluk, alan ve adet ölçebilir, blok ve yazı sayabilir, poz no ve birim fiyat yazarak yaklaşık maliyeti çıkarabilirsiniz.</p>
   </div>
 </header>
 
@@ -19,16 +19,19 @@
   <section class="card" id="girisKart">
     <h2><span class="step">1</span> Çizim dosyası</h2>
     <label class="drop" id="drop">
-      <input type="file" id="dosya" accept=".dxf,.dwg,.pdf">
+      <input type="file" id="dosya" accept=".dxf,.dwg,.json,.pdf">
       <strong>DWG ya da DXF dosyasını buraya bırakın veya seçmek için tıklayın</strong>
       <span>Dosya bilgisayarınızdan hiçbir yere gönderilmez, tarayıcıda okunur.</span>
     </label>
     <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-kalip-plani.dxf">kalıp planı örneği</button></p>
+    <div id="mesgul" class="busy hidden" role="status"><span></span><div class="bar"><i></i></div><button type="button" class="btn small">İptal</button></div>
     <p class="msg" id="dosyaMsg" role="status"></p>
     <details class="help">
       <summary>Hangi dosyalar okunur, çizim nasıl hazırlanmalı?</summary>
       <ul>
-        <li><b>DWG</b> doğrudan okunur (AutoCAD 2000 ile 2018 ve sonrası biçimleri). İlk açılışta okuyucu (yaklaşık 8 MB) bir kez indirilir.</li>
+        <li><b>DWG</b> doğrudan okunur (AutoCAD 2000 ile 2018 ve sonrası biçimleri), en çok 150 MB. İlk açılışta okuyucu (yaklaşık 8 MB) bir kez indirilir.</li>
+        <li><b>Büyük dosyalar:</b> DXF 1 GB'a kadar açılır. Dosya parça parça, arka planda okunur; sayfa donmaz, ilerleme çubuğu görünür, isterseniz iptal edebilirsiniz. Çok büyük çizimlerde DWG yerine DXF daha az bellek ister.</li>
+        <li><b>Çalışma dosyası (.json):</b> elle ölçümleriniz, oda/katman düzeltmeleriniz ve birim fiyatlarınız tarayıcıda saklanır; başka bilgisayara taşımak için en alttaki "Çalışmayı kaydet" ile indirip çizimi yükledikten sonra buraya bırakın.</li>
         <li><b>DXF</b> en hızlı ve en güvenli yoldur: AutoCAD'de <i>Farklı Kaydet (SAVEAS)</i> → dosya türü <i>AutoCAD DXF</i>. İkili (binary) değil, normal DXF seçin.</li>
         <li><b>PDF okunmaz.</b> PDF çıktısında ölçek, katmanlar ve kapalı oda sınırları kaybolduğu için metraj güvenilir çıkmaz. Aynı çizimin DWG ya da DXF dosyasını kullanın.</li>
         <li>Yalnız <b>model alanı</b> okunur; antet ve kağıt alanı hesaba girmez. Bloklar (kapı, pencere) açılarak okunur.</li>
@@ -51,6 +54,9 @@
         </label>
         <label>Boşluk yanağı (cm)
           <input type="text" id="yanak" autocomplete="off" value="10" inputmode="decimal">
+        </label>
+        <label>Süpürgelik yüksekliği (cm) <small>0 = yalnız mtül</small>
+          <input type="text" id="supH" autocomplete="off" value="10" inputmode="decimal">
         </label>
         <label>Çizim birimi
           <select id="birim">
@@ -88,12 +94,31 @@
     </section>
 
     <section class="card" id="planKart">
-      <h2><span class="step">3</span> Plan <small>odaya tıklayınca metrajına gider · tekerlek ile yakınlaş, sürükle</small></h2>
+      <h2><span class="step">3</span> Plan ve elle ölçüm <small>tekerlek ile yakınlaş, sürükle</small></h2>
       <div class="planbar">
+        <div class="araclar" role="group" aria-label="Ölçüm aracı">
+          <button type="button" class="btn small active" data-arac="pan">Kaydır / seç</button>
+          <button type="button" class="btn small" data-arac="len">Uzunluk (mtül)</button>
+          <button type="button" class="btn small" data-arac="area">Alan (m²)</button>
+          <button type="button" class="btn small" data-arac="count">Adet</button>
+        </div>
+        <label class="check inline"><input type="checkbox" id="yakala" checked> Çizgi uçlarına yakala</label>
         <button type="button" class="btn small" id="sigdir">Sığdır</button>
         <label class="check inline"><input type="checkbox" id="tumCizim" checked> Tüm çizgileri göster</label>
       </div>
+      <p class="hint" id="aracNot"></p>
       <div id="plan" class="plan"></div>
+      <h3>Elle ölçümler</h3>
+      <div id="elleListe"></div>
+      <h3>Blok ve yazı sayımı</h3>
+      <div class="yaziara">
+        <input type="search" id="yaziAra" placeholder="Yazı ara ve say (ör. P1, S101, LAVABO)" autocomplete="off">
+        <label class="check inline"><input type="checkbox" id="yaziTam"> Tam eşleşme</label>
+        <button type="button" class="btn small" id="yaziGoster">Planda göster</button>
+        <button type="button" class="btn small" id="yaziSay">Adet ölçümü olarak ekle</button>
+        <span class="hint" id="yaziSonuc"></span>
+      </div>
+      <details class="settings"><summary>Bloklar (kapı, pencere, vitrifiye, armatür …) <small>adet, katman ve katlara göre</small></summary><div id="blokListe"></div></details>
     </section>
 
     <section class="card" id="odaKart">
@@ -115,7 +140,14 @@
         <button type="button" class="btn primary" id="excelBtn">Excel'e aktar (.xlsx)</button>
         <button type="button" class="btn" id="csvBtn">CSV indir</button>
         <button type="button" class="btn" id="yazdirBtn">Yazdır</button>
+        <button type="button" class="btn" id="calismaKaydet">Çalışmayı kaydet (.json)</button>
       </div>
+    </section>
+
+    <section class="card" id="maliyetKart">
+      <h2><span class="step">6</span> Yaklaşık maliyet <small>poz no ve birim fiyatı siz yazın</small></h2>
+      <p class="hint">Miktarlar yukarıdaki metrajdan gelir. Poz numarasını ve birim fiyatı Çevre, Şehircilik ve İklim Değişikliği Bakanlığı birim fiyat listesinden ya da kendi analizinizden yazın; araç fiyat uydurmaz. Yazdığınız fiyatlar bu tarayıcıda kalem adına göre saklanır. Tutar = miktar × birim fiyat, pursantaj = kalem tutarı / toplam. Yüklenici kârı ve genel gider oranı: <input type="text" id="karOran" class="kucuk" inputmode="decimal" value="25"> %. Blok adetlerini eklemek için blok tablosunda "Maliyete ekle"yi işaretleyin.</p>
+      <div id="maliyetTablo"></div>
     </section>
   </div>
 </main>
@@ -137,6 +169,7 @@
 
 <script src="dxf.js"></script>
 <script src="core.js"></script>
+<script src="engine.js"></script>
 <script src="xlsx.js"></script>
 <script src="app.js"></script>
 </body>

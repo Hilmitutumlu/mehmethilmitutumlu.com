@@ -337,119 +337,192 @@
     return Object.assign(base, { type: 'HATCH', pattern, solid, loops });
   }
 
-  function parse(text) {
-    const pairs = toPairs(text);
-    const header = {};
-    const layers = {};
-    const blocks = {};
-    const entities = [];
-    let i = 0;
-    const N = pairs.length;
+  /**
+   * Akış (parça parça) DXF okuyucu. Dosyanın tamamı tek metin olarak bellekte tutulmaz:
+   * satırlar geldikçe grup kodu/değer çiftleri gruplara (0 koduyla başlayan) toplanır ve
+   * gruplar hemen işlenir. Böylece yüzlerce MB'lık dosyalar da okunabilir.
+   */
+  function createParser() {
+    const header = {}, layers = {}, blocks = {}, entities = [];
+    let section = null, sawSection = false, done = false;
+    let grpType = null, grp = null;          // açık grup
+    let pendingCode = null, carry = '';      // satır eşleştirme durumu
+    let ctx = null;                          // varlık listesi bağlamı
+    let curBlock = null;
 
-    function groupFrom(start) {
-      // start: [0, TYPE] çiftinin indeksi. Sonraki 0'a kadar topla.
-      const g = [];
-      let j = start + 1;
-      while (j < N && pairs[j][0] !== 0) { g.push(pairs[j]); j++; }
-      return { g, next: j };
-    }
+    function newCtx(target, blockCtx) { return { target, blockCtx, poly: null, lastInsert: null }; }
 
-    function readEntityList(start, endTypes, target, blockCtx) {
-      let j = start;
-      let lastInsert = null, poly = null;
-      while (j < N) {
-        const [c, v] = pairs[j];
-        if (c !== 0) { j++; continue; }
-        const type = v.trim();
-        if (endTypes.includes(type)) return j;
-        const { g, next } = groupFrom(j);
-        j = next;
-        if (type === 'POLYLINE') {
-          const flag = parseInt(first(g, 70, '0'), 10) || 0;
-          poly = Object.assign(common(g), { type: 'POLY', src: 'POLYLINE', verts: [], closed: !!(flag & 1), skip: !!(flag & (16 | 64)), ez: num(first(g, 230, 1), 1) });
-          continue;
-        }
-        if (type === 'VERTEX') {
-          if (poly) {
-            const vf = parseInt(first(g, 70, '0'), 10) || 0;
-            if (!(vf & 16)) poly.verts.push({ x: num(first(g, 10, 0)), y: num(first(g, 20, 0)), bulge: num(first(g, 42, 0)) });
-          }
-          continue;
-        }
-        if (type === 'SEQEND') {
-          if (poly) { if (!poly.skip && poly.verts.length >= 2) target.push(poly); poly = null; }
-          lastInsert = null;
-          continue;
-        }
-        if (type === 'ATTRIB') {
-          const t = readEntity('ATTRIB', g);
-          const flags = parseInt(first(g, 70, '0'), 10) || 0;
-          if (t && lastInsert && !(flags & 1) && t.text) lastInsert.attribs.push(t);
-          continue;
-        }
-        let e = null;
-        if (type === 'HATCH') e = readHatch(g);
-        else e = readEntity(type, g);
-        if (!e) continue;
-        if (e.paper && !blockCtx) continue; // kağıt alanı
-        target.push(e);
-        lastInsert = e.type === 'INSERT' ? e : null;
+    function entity(type, g) {
+      const c = ctx; if (!c) return;
+      if (type === 'POLYLINE') {
+        const flag = parseInt(first(g, 70, '0'), 10) || 0;
+        c.poly = Object.assign(common(g), { type: 'POLY', src: 'POLYLINE', verts: [], closed: !!(flag & 1), skip: !!(flag & (16 | 64)), ez: num(first(g, 230, 1), 1) });
+        return;
       }
-      return j;
+      if (type === 'VERTEX') {
+        if (c.poly) {
+          const vf = parseInt(first(g, 70, '0'), 10) || 0;
+          if (!(vf & 16)) c.poly.verts.push({ x: num(first(g, 10, 0)), y: num(first(g, 20, 0)), bulge: num(first(g, 42, 0)) });
+        }
+        return;
+      }
+      if (type === 'SEQEND') {
+        if (c.poly) { if (!c.poly.skip && c.poly.verts.length >= 2) c.target.push(c.poly); c.poly = null; }
+        c.lastInsert = null;
+        return;
+      }
+      if (type === 'ATTRIB') {
+        const t = readEntity('ATTRIB', g);
+        const flags = parseInt(first(g, 70, '0'), 10) || 0;
+        if (t && c.lastInsert && !(flags & 1) && t.text) c.lastInsert.attribs.push(t);
+        return;
+      }
+      const e = type === 'HATCH' ? readHatch(g) : readEntity(type, g);
+      if (!e) return;
+      if (e.paper && !c.blockCtx) return; // kağıt alanı
+      c.target.push(e);
+      c.lastInsert = e.type === 'INSERT' ? e : null;
     }
 
-    while (i < N) {
-      const [c, v] = pairs[i];
-      if (c === 0 && v.trim() === 'SECTION') {
-        const name = (pairs[i + 1] && pairs[i + 1][1] || '').trim();
-        i += 2;
-        if (name === 'HEADER') {
+    function closeBlock() {
+      if (curBlock && curBlock.name) blocks[curBlock.name] = curBlock;
+      curBlock = null; ctx = null;
+    }
+
+    function group(type, g) {
+      if (done) return;
+      if (type === 'SECTION') {
+        sawSection = true;
+        section = (first(g, 2, '') || '').trim();
+        if (section === 'HEADER') {
           let key = null;
-          while (i < N && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) {
-            const [cc, vv] = pairs[i];
+          for (let i = 1; i < g.length; i++) {
+            const [cc, vv] = g[i];
             if (cc === 9) key = vv.trim();
             else if (key && !(key in header)) header[key] = vv.trim();
             else if (key && (cc === 20 || cc === 30)) header[key + '_' + cc] = vv.trim();
-            i++;
           }
-        } else if (name === 'TABLES') {
-          while (i < N && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) {
-            if (pairs[i][0] === 0 && pairs[i][1].trim() === 'LAYER') {
-              const { g, next } = groupFrom(i);
-              const nm = first(g, 2, null);
-              if (nm !== null) {
-                const col = parseInt(first(g, 62, '7'), 10);
-                const flags = parseInt(first(g, 70, '0'), 10) || 0;
-                layers[nm.trim()] = { color: Math.abs(col), off: col < 0, frozen: !!(flags & 1) };
-              }
-              i = next;
-            } else i++;
-          }
-        } else if (name === 'BLOCKS') {
-          while (i < N && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) {
-            if (pairs[i][0] === 0 && pairs[i][1].trim() === 'BLOCK') {
-              const { g, next } = groupFrom(i);
-              const nm = (first(g, 2, '') || '').trim();
-              const blk = { name: nm, base: { x: num(first(g, 10, 0)), y: num(first(g, 20, 0)) }, entities: [], layer: (first(g, 8, '0') || '0').trim() };
-              i = readEntityList(next, ['ENDBLK', 'ENDSEC'], blk.entities, true);
-              if (nm) blocks[nm] = blk;
-              if (i < N && pairs[i][1].trim() === 'ENDBLK') i++;
-            } else i++;
-          }
-        } else if (name === 'ENTITIES') {
-          i = readEntityList(i, ['ENDSEC'], entities, false);
-        } else {
-          while (i < N && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) i++;
-        }
-        continue;
+        } else if (section === 'ENTITIES') ctx = newCtx(entities, false);
+        return;
       }
-      if (c === 0 && v.trim() === 'EOF') break;
-      i++;
+      if (type === 'ENDSEC') { if (section === 'BLOCKS') closeBlock(); section = null; ctx = null; return; }
+      if (type === 'EOF') { done = true; return; }
+      if (section === 'TABLES') {
+        if (type === 'LAYER') {
+          const nm = first(g, 2, null);
+          if (nm !== null) {
+            const col = parseInt(first(g, 62, '7'), 10);
+            const flags = parseInt(first(g, 70, '0'), 10) || 0;
+            layers[nm.trim()] = { color: Math.abs(col), off: col < 0, frozen: !!(flags & 1) };
+          }
+        }
+        return;
+      }
+      if (section === 'BLOCKS') {
+        if (type === 'BLOCK') {
+          closeBlock();
+          const nm = (first(g, 2, '') || '').trim();
+          curBlock = { name: nm, base: { x: num(first(g, 10, 0)), y: num(first(g, 20, 0)) }, entities: [], layer: (first(g, 8, '0') || '0').trim() };
+          ctx = newCtx(curBlock.entities, true);
+          return;
+        }
+        if (type === 'ENDBLK') { closeBlock(); return; }
+        if (curBlock) entity(type, g);
+        return;
+      }
+      if (section === 'ENTITIES') entity(type, g);
     }
-    return { header, layers, blocks, entities };
+
+    function pair(code, val) {
+      if (code === 0) {
+        if (grpType !== null) group(grpType, grp);
+        grpType = val.trim(); grp = [];
+      } else if (grp) grp.push([code, val]);
+    }
+
+    function line(l) {
+      if (pendingCode === null) {
+        const c = parseInt(l, 10);   // parseInt baştaki/sondaki boşlukları yok sayar
+        if (Number.isNaN(c)) return; // kaymayı toparla: bu satırı atla
+        pendingCode = c;
+      } else { const c = pendingCode; pendingCode = null; pair(c, l); }
+    }
+
+    /** Metin parçası ekle (satır ortasında bölünebilir). */
+    function pushText(str) {
+      if (done) return;
+      const txt = carry + str;
+      const lines = txt.split(/\r\n|\r|\n/);
+      carry = lines.pop(); // son (yarım) satır bir sonraki parçaya
+      for (let i = 0; i < lines.length; i++) { line(lines[i]); if (done) return; }
+    }
+
+    function finish() {
+      if (!done && carry) { line(carry); carry = ''; }
+      if (grpType !== null && !done) group(grpType, grp);
+      grpType = null; grp = null;
+      if (curBlock) closeBlock();
+      if (!sawSection) { const e = new Error('Bu dosya DXF gibi görünmüyor.'); e.code = 'NOT_DXF'; throw e; }
+      return { header, layers, blocks, entities };
+    }
+    return { pushText, finish, get done() { return done; } };
   }
 
-  const api = { parse, decodeBytes, cleanText, bulgeToPoints, bulgeLength, arcPoints };
+  /** Bayt akışını parçalar halinde metne çeviren çözücü (UTF-8, olmazsa kod sayfası). */
+  function createByteDecoder() {
+    let mode = null, cpDec = null, utf = null, rest = null;
+    const latin = new TextDecoder('latin1');
+    function sniff(u8) {
+      const head = latin.decode(u8.subarray(0, 22));
+      if (head.startsWith('AutoCAD Binary DXF')) { const e = new Error('İkili (binary) DXF'); e.code = 'BINARY_DXF'; throw e; }
+      const sn = latin.decode(u8.subarray(0, Math.min(u8.length, 40000)));
+      const m = sn.match(/\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n([^\r\n]+)/);
+      const cp = (m && CODEPAGES[m[1].trim().toUpperCase()]) || 'windows-1254';
+      try { cpDec = new TextDecoder(cp); } catch (_) { cpDec = new TextDecoder('windows-1254'); }
+      utf = new TextDecoder('utf-8', { fatal: true });
+      mode = 'utf8';
+    }
+    function dec(u8) {
+      if (mode === 'utf8') { try { return utf.decode(u8); } catch (_) { mode = 'cp'; } }
+      return cpDec.decode(u8);
+    }
+    /** Parça ekle; tamamlanmış satırları içeren metni döndür (son LF'ye kadar). */
+    function push(chunk, final) {
+      let u8 = chunk;
+      if (rest && rest.length) { const t = new Uint8Array(rest.length + chunk.length); t.set(rest); t.set(chunk, rest.length); u8 = t; }
+      if (mode === null) { if (!u8.length) return ''; sniff(u8); }
+      if (final) { rest = null; return dec(u8); }
+      const lf = u8.lastIndexOf(10);
+      if (lf < 0) { rest = u8; return ''; }
+      rest = u8.slice(lf + 1);
+      return dec(u8.subarray(0, lf + 1));
+    }
+    return { push };
+  }
+
+  /** Bayt dizisini parça parça okuyup belgeye çevir. onProgress(0..1) isteğe bağlı. */
+  function parseBytes(bytes, onProgress) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const P = createParser(), D = createByteDecoder();
+    const STEP = 4 << 20;
+    for (let o = 0; o < u8.length && !P.done; o += STEP) {
+      const end = Math.min(u8.length, o + STEP);
+      P.pushText(D.push(u8.subarray(o, end), end >= u8.length));
+      if (onProgress) onProgress(end / u8.length);
+    }
+    if (!u8.length) P.pushText('');
+    return P.finish();
+  }
+
+  /** Eski arayüz: tüm metinden belge. */
+  function parse(text) {
+    const P = createParser();
+    const STEP = 1 << 22;
+    for (let o = 0; o < text.length && !P.done; o += STEP) P.pushText(text.slice(o, o + STEP));
+    return P.finish();
+  }
+
+  const api = { parse, parseBytes, createParser, createByteDecoder, decodeBytes, cleanText, bulgeToPoints, bulgeLength, arcPoints };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajDXF = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,9 +10,16 @@
   const INSUNITS = { 1: 'inch', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm' };
 
   // ---------------- Türkçe metin yardımcıları ----------------
+  const NORM_CACHE = new Map();
   function norm(s) {
-    return String(s || '').toLocaleUpperCase('tr-TR')
+    const k = String(s || '');
+    let v = NORM_CACHE.get(k);
+    if (v !== undefined) return v;
+    v = k.toLocaleUpperCase('tr-TR')
       .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C').replace(/Â/g, 'A').replace(/Î/g, 'I').replace(/Û/g, 'U');
+    if (NORM_CACHE.size > 50000) NORM_CACHE.clear();
+    NORM_CACHE.set(k, v);
+    return v;
   }
 
   // Katman adı kalıpları (normalize edilmiş, büyük harf, Türkçe harfsiz)
@@ -132,11 +139,13 @@
         if ((a.y > y) !== (q.y > y)) xs.push(a.x + (y - a.y) * (q.x - a.x) / (q.y - a.y));
       }
       xs.sort((u, v) => u - v);
-      for (let i = 0; i + 1 < xs.length; i += 2) {
-        const p = { x: (xs[i] + xs[i + 1]) / 2, y };
-        const d = distToBoundary(p, pts);
-        if (d > bestD) { bestD = d; best = p; }
-      }
+      // her tarama çizgisinde en geniş aralığın ortası aday (büyük şekillerde hız için)
+      let wi = -1, ww = -1;
+      for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > ww) { ww = xs[i + 1] - xs[i]; wi = i; }
+      if (wi < 0) continue;
+      const p = { x: (xs[wi] + xs[wi + 1]) / 2, y };
+      const d = pts.length <= 200 ? Math.min(ww / 2, distToBoundary(p, pts)) : ww / 2;
+      if (d > bestD) { bestD = d; best = p; }
     }
     return best || c;
   }
@@ -541,7 +550,7 @@
    * opts: { unit, roles:{layer:role}, mode:'auto'|'poly'|'face' }
    */
   function buildModel(doc, fl0, opts) {
-    const T0 = Date.now(), dbg = m => { if (typeof process !== 'undefined' && process.env && process.env.MDEBUG) console.log('[dbg]', m, Date.now() - T0, 'ms'); };
+    const T0 = Date.now(), dbg = m => { if (opts && typeof opts.onStage === 'function') opts.onStage(m); if (typeof process !== 'undefined' && process.env && process.env.MDEBUG) console.log('[dbg]', m, Date.now() - T0, 'ms'); };
     const k = UNITS[opts.unit] || 0.01;
     const fl = scalePrims(fl0, k);
     const prims = fl.prims;
@@ -747,13 +756,26 @@
       if (p.t === 'hatch') {
         // dış/iç döngüler: çift-tek kuralı
         let A = 0, P = 0;
-        p.loops.forEach((l, i) => {
-          const depth = p.loops.filter((m2, j) => j !== i && inPoly(l[0], m2)).length;
-          const a = Math.abs(polyArea(l));
-          A += depth % 2 ? -a : a;
-          P += polyLen(l, true);
-        });
-        const outer = p.loops.reduce((m, l) => Math.abs(polyArea(l)) > Math.abs(polyArea(m)) ? l : m, p.loops[0]);
+        const L = p.loops, nL = L.length;
+        const areas = L.map(l => Math.abs(polyArea(l)));
+        const boxes = nL > 1 ? L.map(bbox) : null;
+        let oi = 0;
+        for (let i = 0; i < nL; i++) {
+          let depth = 0;
+          if (nL > 1) {
+            const q = L[i][0];
+            for (let j = 0; j < nL; j++) {
+              if (j === i || areas[j] <= areas[i]) continue;
+              const b = boxes[j];
+              if (q.x < b.x0 || q.x > b.x1 || q.y < b.y0 || q.y > b.y1) continue;
+              if (inPoly(q, L[j])) depth++;
+            }
+          }
+          A += depth % 2 ? -areas[i] : areas[i];
+          P += polyLen(L[i], true);
+          if (areas[i] > areas[oi]) oi = i;
+        }
+        const outer = L[oi];
         items.push({ layer: p.layer, kind: 'closed', area: Math.max(0, A), perim: P, at: interiorPoint(outer), pts: outer, src: 'tarama' });
       } else if ((p.t === 'poly' && p.closed) || p.t === 'circle') {
         const A = Math.abs(polyArea(p.pts));
@@ -1406,7 +1428,11 @@
       rows.push({ kalem: 'Duvar sıvası (net)', m2: wallN, group: 'oda', strong: true });
       if (wet) rows.push({ kalem: 'Duvar seramiği (ıslak hacim, tam yükseklik)', m2: wallN, group: 'oda', not: 'ıslak hacimde duvar boyası yerine seramik alındı' });
       else rows.push({ kalem: 'Duvar boyası', m2: wallN, group: 'oda' });
-      if (!wet) rows.push({ kalem: 'Süpürgelik', mtul: Math.max(0, r.perim - dW), group: 'oda', not: dW ? `çevre − kapı genişlikleri (${fmt(dW)} m)` : '' });
+      if (!wet) {
+        const sL = Math.max(0, r.perim - dW), supH = settings.supH > 0 ? settings.supH : 0;
+        const nt = [dW ? `çevre − kapı genişlikleri (${fmt(dW)} m)` : '', supH ? `m² = mtül × ${fmt(supH)} m süpürgelik yüksekliği; Bayındırlık döşeme kaplaması tariflerinde süpürgelik kaplama alanına eklenir` : ''].filter(Boolean).join(' · ');
+        rows.push({ kalem: 'Süpürgelik', mtul: sL, m2: supH ? sL * supH : undefined, group: 'oda', not: nt });
+      }
       if (wins.length) rows.push({ kalem: 'Denizlik', mtul: wins.reduce((s2, w) => s2 + w.w, 0), group: 'oda' });
       if (doors.length) rows.push({ kalem: 'Kapı', adet: doors.length, group: 'oda', not: lst(doors) });
       if (wins.length) rows.push({ kalem: 'Pencere', adet: wins.length, group: 'oda', not: lst(wins) });
@@ -1504,18 +1530,16 @@
     return res;
   }
 
+  const NF = {};
   function fmt(v, d = 2) {
     if (v === undefined || v === null || !Number.isFinite(v)) return '';
-    return v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const f = NF[d] || (NF[d] = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+    return f.format(v);
   }
 
   /** Dosya baytlarından belge (DXF). */
-  function loadDxfBytes(bytes) {
-    const text = DXF.decodeBytes(bytes);
-    if (!/SECTION/.test(text.slice(0, 5000)) && !/ENTITIES/.test(text)) {
-      const e = new Error('Bu dosya DXF gibi görünmüyor.'); e.code = 'NOT_DXF'; throw e;
-    }
-    return DXF.parse(text);
+  function loadDxfBytes(bytes, onProgress) {
+    return DXF.parseBytes(bytes, onProgress);
   }
 
   function prepare(doc) {
