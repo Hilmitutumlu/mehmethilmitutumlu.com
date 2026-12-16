@@ -70,7 +70,35 @@
       if (texts.length >= 300000) break;
     }
     const blocks = fl.inserts.filter(r => !r.parent).map(r => ({ n: r.name, l: r.layer, x: r.p.x, y: r.p.y }));
-    return { texts, blocks };
+    // her blok için küçük önizleme: ilk yerleşiminin çizgileri, 0..100 kutusuna sığdırılmış SVG yolu
+    const icons = {};
+    let nIcon = 0;
+    for (const r of fl.inserts) {
+      if (r.parent || icons[r.name] || !r.prims || /^\*/.test(r.name) || nIcon >= 2000) continue;
+      const segs = [];
+      for (let i = r.prims[0]; i < r.prims[1] && segs.length < 1600; i++) {
+        const p = fl.prims[i];
+        if (!p || p.t === 'text' || p.t === 'dim') continue;
+        if (p.t === 'seg') segs.push(p.a.x, p.a.y, p.b.x, p.b.y);
+        else if (p.pts) {
+          const L = p.loops ? p.loops : [p.pts];
+          for (const pts of L) {
+            const cl = p.closed || p.t === 'circle' || p.t === 'hatch';
+            for (let j = 0; j + 1 < pts.length; j++) segs.push(pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y);
+            if (cl && pts.length > 2) { const a = pts[pts.length - 1], b = pts[0]; segs.push(a.x, a.y, b.x, b.y); }
+          }
+        }
+      }
+      if (!segs.length) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < segs.length; i += 2) { const x = segs[i], y = segs[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const sc = 100 / Math.max(x1 - x0, y1 - y0, 1e-9), w = (x1 - x0) * sc, h = (y1 - y0) * sc;
+      let d = '';
+      for (let i = 0; i < segs.length; i += 4) d += `M${((segs[i] - x0) * sc).toFixed(1)} ${((y1 - segs[i + 1]) * sc).toFixed(1)}L${((segs[i + 2] - x0) * sc).toFixed(1)} ${((y1 - segs[i + 3]) * sc).toFixed(1)}`;
+      icons[r.name] = { d, w: Math.max(w, 1), h: Math.max(h, 1) };
+      nIcon++;
+    }
+    return { texts, blocks, icons };
   }
 
   async function open(req, progress, dwgConvert) {

@@ -182,3 +182,5 @@ td.note small { color: #6b7280; }
 
 .plan .snapmk{fill:none;stroke:#0a7d32;stroke-width:2;vector-effect:non-scaling-stroke}
 .plan.noktada{cursor:move}
+.blokres{width:44px;padding:2px 4px}.blokres svg{display:block;background:#fff;border:1px solid var(--line);border-radius:4px}
+.blokres svg path{stroke-width:1.2}

@@ -1003,14 +1003,26 @@
   function blockTable() {
     const k = kU(), map = new Map();
     for (const b of (S.extras && S.extras.blocks) || []) {
-      const o = map.get(b.n) || { n: b.n, layers: new Set(), pts: [], byPlan: {} };
+      const o = map.get(b.n) || { n: b.n, layers: new Set(), byLayer: {}, pts: [], byPlan: {} };
       const p = { x: b.x * k, y: b.y * k };
-      o.pts.push(p); o.layers.add(b.l);
+      o.pts.push(p); o.layers.add(b.l); o.byLayer[b.l] = (o.byLayer[b.l] || 0) + 1;
       const pl = planOfPoint(p); const pn = pl ? pl.name : '';
       o.byPlan[pn] = (o.byPlan[pn] || 0) + 1;
       map.set(b.n, o);
     }
     return Array.from(map.values()).filter(o => !/^\*/.test(o.n)).sort((a, b) => b.pts.length - a.pts.length || a.n.localeCompare(b.n, 'tr'));
+  }
+  // katman katman adet: tek katmansa yalnız adı
+  function katmanYazi(o) {
+    const e = Object.entries(o.byLayer || {}).sort((a, b) => b[1] - a[1]);
+    if (e.length <= 1) return e.length ? e[0][0] : '';
+    return e.slice(0, 4).map(([l, c]) => `${l}: ${c}`).join(' · ') + (e.length > 4 ? ` · +${e.length - 4} katman` : '');
+  }
+  function blokIkon(n) {
+    const ic = S.extras && S.extras.icons && S.extras.icons[n];
+    if (!ic) return '';
+    const pad = 6;
+    return `<svg viewBox="${-pad} ${-pad} ${ic.w + 2 * pad} ${ic.h + 2 * pad}" width="40" height="40" aria-hidden="true"><path d="${ic.d}" fill="none" stroke="#12324f" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
   }
   function renderBlocks() {
     const box = $('#blokListe');
@@ -1019,7 +1031,7 @@
     S.blockRows = rows;
     if (!rows.length) { box.innerHTML = '<p class="hint">Çizimde blok (INSERT) yok.</p>'; return; }
     const plans = (S.model.plans || []).map(p => p.name);
-    box.innerHTML = `<div class="tablewrap"><table class="qty"><thead><tr><th>Blok adı</th><th class="n">Adet</th><th>Katman</th>${plans.length ? '<th>Katlara göre</th>' : ''}<th>Maliyete ekle</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((o, i) => `<tr data-i="${i}"><td>${escH(o.n)}</td><td class="n">${o.pts.length}</td><td class="note">${escH(Array.from(o.layers).slice(0, 3).join(', '))}</td>${plans.length ? `<td class="note">${escH(Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · '))}</td>` : ''}<td><input type="checkbox" data-b="mal"${S.blokMal[o.n] ? ' checked' : ''}></td><td><button type="button" class="btn small" data-b="goster">Planda göster</button></td></tr>`).join('')}</tbody></table></div>${rows.length > 400 ? `<p class="hint">İlk 400 blok gösterildi (toplam ${rows.length}).</p>` : ''}`;
+    box.innerHTML = `<div class="tablewrap"><table class="qty"><thead><tr><th></th><th>Blok adı</th><th class="n">Adet</th><th>Katman</th>${plans.length ? '<th>Katlara göre</th>' : ''}<th>Maliyete ekle</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((o, i) => `<tr data-i="${i}"><td class="blokres">${blokIkon(o.n)}</td><td>${escH(o.n)}</td><td class="n">${o.pts.length}</td><td class="note">${escH(katmanYazi(o))}</td>${plans.length ? `<td class="note">${escH(Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · '))}</td>` : ''}<td><input type="checkbox" data-b="mal"${S.blokMal[o.n] ? ' checked' : ''}></td><td><button type="button" class="btn small" data-b="goster">Planda göster</button></td></tr>`).join('')}</tbody></table></div>${rows.length > 400 ? `<p class="hint">İlk 400 blok gösterildi (toplam ${rows.length}).</p>` : ''}`;
     box.querySelectorAll('tr[data-i]').forEach(tr => {
       const o = rows[+tr.dataset.i];
       tr.querySelector('[data-b=goster]').addEventListener('click', () => { S.hl = { ad: o.n, pts: o.pts }; renderHighlight(); zoomTo(o.pts); planEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -1408,7 +1420,7 @@
     if ((S.blockRows || []).length) {
       const pn = (S.model.plans || []).map(p => p.name);
       blok.push([{ v: 'Blok adı', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Katman', s: 'h' }, ...(pn.length ? [{ v: 'Katlara göre', s: 'h' }] : [])]);
-      S.blockRows.forEach(o => blok.push([o.n, o.pts.length, Array.from(o.layers).join(', '), ...(pn.length ? [Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · ')] : [])]));
+      S.blockRows.forEach(o => blok.push([o.n, o.pts.length, katmanYazi(o), ...(pn.length ? [Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · ')] : [])]));
     }
     const mal = [];
     const C2 = costCalc();
