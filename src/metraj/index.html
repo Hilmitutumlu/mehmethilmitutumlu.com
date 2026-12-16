@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612161716">
+<link rel="stylesheet" href="style.css?v=202612161734">
 </head>
 <body>
 <header class="top">
@@ -20,7 +20,7 @@
     <h2><span class="step">1</span> Çizim dosyası</h2>
     <label class="drop" id="drop">
       <input type="file" id="dosya" accept=".dxf,.dwg,.json,.pdf">
-      <strong>DWG ya da DXF dosyasını buraya bırakın veya seçmek için tıklayın</strong>
+      <strong>DWG, DXF ya da PDF dosyasını buraya bırakın veya seçmek için tıklayın</strong>
       <span>Dosya bilgisayarınızdan hiçbir yere gönderilmez, tarayıcıda okunur.</span>
     </label>
     <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-kalip-plani.dxf">kalıp planı örneği</button></p>
@@ -47,7 +47,7 @@
         <li><b>Büyük dosyalar:</b> DXF 1 GB'a kadar açılır. Dosya parça parça, arka planda okunur; sayfa donmaz, ilerleme çubuğu görünür, isterseniz iptal edebilirsiniz. Çok büyük çizimlerde DWG yerine DXF daha az bellek ister.</li>
         <li><b>Çalışma dosyası (.json):</b> elle ölçümleriniz, oda/katman düzeltmeleriniz ve birim fiyatlarınız tarayıcıda saklanır; başka bilgisayara taşımak için en alttaki "Çalışmayı kaydet" ile indirip çizimi yükledikten sonra buraya bırakın.</li>
         <li><b>DXF</b> en hızlı ve en güvenli yoldur: AutoCAD'de <i>Farklı Kaydet (SAVEAS)</i> → dosya türü <i>AutoCAD DXF</i>. İkili (binary) değil, normal DXF seçin.</li>
-        <li><b>PDF okunmaz.</b> PDF çıktısında ölçek, katmanlar ve kapalı oda sınırları kaybolduğu için metraj güvenilir çıkmaz. Aynı çizimin DWG ya da DXF dosyasını kullanın.</li>
+        <li><b>PDF de okunur</b>, ama yalnız AutoCAD'den "PDF olarak çiz" ile alınmış (vektörel) PDF. Taranmış resim PDF'ten metraj çıkmaz. Ölçek pafta yazısından (ÖLÇEK 1/50) okunur, bulunamazsa siz seçersiniz. Katman bilgisi olmayan PDF'te duvarlar çizgi kalınlığından tahmin edilir. En doğru sonuç için DWG ya da DXF kullanın.</li>
         <li>Yalnız <b>model alanı</b> okunur; antet ve kağıt alanı hesaba girmez. Bloklar (kapı, pencere) açılarak okunur.</li>
         <li><b>En doğru sonuç:</b> her odanın iç sınırını <i>BOUNDARY (SINIR)</i> komutuyla kapalı çoklu çizgi yapıp <i>ODA</i> adlı bir katmana koyun, oda adını odanın içine yazın. Oda sınırı yoksa araç odaları duvar çizgilerinden ve oda adı yazılarından bulmaya çalışır.</li>
         <li>Kapılar: 90°lik kapı yayı (kanat açılışı) kapı sayılır, genişliği yayın yarıçapıdır. Pencereler: adı ya da katmanı PENCERE/WINDOW olan bloklar.</li>
@@ -79,6 +79,18 @@
             <option value="m">metre (m)</option>
             <option value="inch">inç</option>
             <option value="ft">fit</option>
+          </select>
+        </label>
+        <label id="pdfOlcekKutu" class="hidden">PDF pafta ölçeği
+          <select id="pdfOlcek">
+            <option value="20">1/20</option>
+            <option value="25">1/25</option>
+            <option value="50">1/50</option>
+            <option value="100">1/100</option>
+            <option value="200">1/200</option>
+            <option value="250">1/250</option>
+            <option value="500">1/500</option>
+            <option value="1000">1/1000</option>
           </select>
         </label>
         <label>Kapı yüksekliği (m)
@@ -216,10 +228,10 @@
   <p id="turMetin"></p>
   <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
 </div>
-<script src="dxf.js?v=202612161716"></script>
-<script src="core.js?v=202612161716"></script>
-<script src="engine.js?v=202612161716"></script>
-<script src="xlsx.js?v=202612161716"></script>
-<script src="app.js?v=202612161716"></script>
+<script src="dxf.js?v=202612161734"></script>
+<script src="core.js?v=202612161734"></script>
+<script src="engine.js?v=202612161734"></script>
+<script src="xlsx.js?v=202612161734"></script>
+<script src="app.js?v=202612161734"></script>
 </body>
 </html>

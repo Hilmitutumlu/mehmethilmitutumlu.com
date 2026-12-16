@@ -1,0 +1,3 @@
+PDF.js 4.10.38 (Mozilla, Apache 2.0 lisansı, LICENSE dosyasına bakın).
+Metraj aracı PDF çizimlerini okumak için kullanır: pdf.min.mjs ve pdf.worker.min.mjs.
+Kaynak: https://github.com/mozilla/pdf.js

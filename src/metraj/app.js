@@ -39,15 +39,18 @@
     }
   }));
 
-  const MAX_DXF = 1024 * 1048576, MAX_DWG = 150 * 1048576;
+  const MAX_DXF = 1024 * 1048576, MAX_DWG = 150 * 1048576, MAX_PDF = 200 * 1048576;
   async function handleFile(file) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (ext === 'pdf') {
-      msg('PDF dosyasından metraj güvenilir çıkmaz: ölçek, katmanlar ve kapalı oda sınırları PDF\'te kaybolur. Aynı çizimi AutoCAD\'den DWG olarak verin ya da Farklı Kaydet (SAVEAS) ile DXF kaydedin.', 'err');
+      if (file.size > MAX_PDF) { msg(`PDF dosyası çok büyük (${mb(file.size)} MB, sınır 200 MB). Yalnız metrajı alınacak paftaları ayrı PDF olarak kaydedin.`, 'err'); return; }
+      S.pdfFile = file;
+      await openPdf(file, 0, '');
       return;
     }
     if (ext === 'json') { openWork(file); return; }
-    if (!['dxf', 'dwg'].includes(ext)) { msg('Yalnızca .dwg ve .dxf dosyaları okunur.', 'err'); return; }
+    if (!['dxf', 'dwg'].includes(ext)) { msg('Yalnızca .dwg, .dxf ve .pdf dosyaları okunur.', 'err'); return; }
+    S.pdfFile = null; S.pdfInfo = null;
     if (ext === 'dwg' && file.size > MAX_DWG) { msg(`DWG dosyası çok büyük (${mb(file.size)} MB). Tarayıcıdaki DWG okuyucu en çok 150 MB açabilir. Aynı çizimi AutoCAD'de Farklı Kaydet (SAVEAS) ile "AutoCAD 2013 DXF" olarak kaydedin: DXF dosyaları parça parça okunduğu için 1 GB'a kadar açılabilir.`, 'err'); return; }
     if (file.size > MAX_DXF) { msg(`Dosya çok büyük (${mb(file.size)} MB, sınır 1 GB). AutoCAD'de gereksiz katmanları ve xref'leri silip PURGE (TEMİZLE) yapın ya da yalnız gereken paftaları WBLOCK ile ayrı dosyaya alın.`, 'err'); return; }
     await openInput({ file, name: file.name, ext, size: file.size });
@@ -114,7 +117,7 @@
 
   // meşgul göstergesi
   const busyEl = $('#mesgul');
-  const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', build: 'Odalar ve kalemler çıkarılıyor' };
+  const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', pdflib: 'PDF okuyucu yükleniyor (ilk seferde yaklaşık 2 MB)', pdf: 'PDF çizgileri ölçeğe göre çevriliyor', build: 'Odalar ve kalemler çıkarılıyor' };
   // kalan süre: aşama başladığından beri geçen süre ve yüzdeye göre; yüzde yoksa geçen süre
   const BZ = { stage: null, t0: 0, last: null, timer: null, size: 0, all0: 0, pc: null };
   const sure = sn => sn < 60 ? `${Math.max(1, Math.round(sn))} sn` : `${Math.floor(sn / 60)} dk ${String(Math.round(sn % 60)).padStart(2, '0')} sn`;
@@ -164,6 +167,54 @@
     return out;
   }
 
+  // PDF: çizgiler ve yazılar pafta ölçeğiyle gerçek ölçüye çevrilip DXF gibi okunur
+  let pdfLib = null;
+  async function openPdf(file, scale, why) {
+    S.pdfScale = scale || 0; S.pdfWhy = why || '';
+    if (location.protocol === 'file:') { msg('PDF okuyucu, sayfa dosyaya çift tıklanarak açıldığında çalışmaz. Sayfayı siteden açın.', 'err'); return; }
+    msg(''); BZ.size = file.size;
+    busy(true, { stage: 'pdflib' });
+    let r;
+    try {
+      if (!pdfLib) {
+        const [pdfjs, conv] = await Promise.all([import('./lib/pdfjs/pdf.min.mjs'), import('./pdf2dxf.js' + VER)]);
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL('lib/pdfjs/pdf.worker.min.mjs', location.href).href;
+        pdfLib = { pdfjs, conv };
+      }
+      busy(true, { stage: 'pdf', pct: 0 });
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      r = await pdfLib.conv.pdfToDxf(bytes, { pdfjs: pdfLib.pdfjs, scale, onProgress: (i, n) => busy(true, { stage: 'pdf', pct: Math.round((i - 1) / n * 100) }) });
+    } catch (e) {
+      busy(false);
+      const pw = e && (e.name === 'PasswordException' || /password/i.test(e.message || ''));
+      msg(pw ? 'Bu PDF parola korumalı. Parolasız kaydedip tekrar yükleyin.' : 'Bu PDF okunamadı (' + ((e && e.message) || e) + '). Çizimin DWG ya da DXF dosyasını deneyin.', 'err');
+      return;
+    }
+    if (!r.nCizgi) { busy(false); msg('Bu PDF\'te çizgi bulunamadı: büyük olasılıkla taranmış (resim) bir PDF. Resimden metraj çıkarılamaz; çizimin kendisini (DWG, DXF ya da AutoCAD\'den alınmış PDF) yükleyin.', 'err'); return; }
+    S.pdfInfo = r;
+    const dxf = new TextEncoder().encode(r.dxf);
+    await openInput({ bytes: dxf.buffer, name: file.name, ext: 'dxf', size: file.size, pdf: r });
+  }
+
+  function pdfNot(r) {
+    const N = [...new Set(r.sayfalar.map(p => p.N))];
+    const bulundu = r.sayfalar.every(p => p.bulundu);
+    const sy = r.sayfalar.length;
+    let t = `PDF: ${sy} sayfa${r.toplamSayfa > sy ? ` (ilk ${sy} sayfa okundu, toplam ${r.toplamSayfa})` : ''}, ölçek ${N.map(n => '1/' + n).join(', ')}`;
+    if (S.pdfWhy === 'alan') t += ' (çizimdeki oda alanı yazılarına göre bulundu: çizilen alanlar yazılan alanları ancak bu ölçekte tutuyor).';
+    else if (S.pdfScale) t += ' (sizin seçtiğiniz).';
+    else if (bulundu) t += ' (pafta yazısından okundu). Bir ölçü rakamını çizimle karşılaştırarak doğrulayın.';
+    else t += '. Ölçek yazısı bulunamadı, 1/50 varsayıldı: Ayarlar\'daki "PDF pafta ölçeği" ile düzeltin, yanlış ölçek bütün metrajı yanlış yapar.';
+    if (!r.katmanli) t += ' PDF\'te katman bilgisi yok: en kalın çizgiler ve koyu dolgular duvar sayıldı, Katmanlar listesinden değiştirebilirsiniz.';
+    return t;
+  }
+  function pdfKutu(r) {
+    const k = $('#pdfOlcekKutu');
+    if (!k) return;
+    k.classList.toggle('hidden', !r);
+    if (r) $('#pdfOlcek').value = String(S.pdfScale || r.sayfalar[0].N);
+  }
+
   async function openBytes(name, bytes, ext, size) { return openInput({ bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), name, ext, size: size || bytes.length }); }
 
   async function openInput(req) {
@@ -189,6 +240,7 @@
       S.draw = r.draw; S.extras = r.extras; S.donati = null;
       S.roles = Object.assign({}, info.roles);
       S.unit = info.unitInfo.unit;
+      if (req.pdf) { S.unit = 'm'; Object.assign(S.roles, req.pdf.roller || {}); }
       S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
       // bu dosya için daha önce yapılan düzeltmeler
       try { applySaved(JSON.parse(localStorage.getItem(S.fileKey) || 'null')); } catch (_) { /* yok say */ }
@@ -200,8 +252,23 @@
       const ents = info.nPrims;
       $('#dosyaAdi').textContent = '· ' + name;
       await buildOnly();
+      // PDF: ölçeği oda alanı yazılarıyla doğrula (ör. 1/50 yazıyor ama alanlar 1/100'de tutuyor)
+      if (req.pdf && S.pdfWhy !== 'secim' && S.pdfWhy !== 'alan' && S.pdfFile) {
+        const Ns = [...new Set(req.pdf.sayfalar.map(p => p.N))];
+        const q = Ns.length === 1 ? S.model.rooms.filter(r => r.drawnArea > 0 && r.area > 0).map(r => Math.sqrt(r.drawnArea / r.area) * Ns[0]).sort((a, b) => a - b) : [];
+        if (q.length) {
+          const med = q[Math.floor(q.length / 2)];
+          const aday = [20, 25, 50, 100, 200, 250, 500, 1000].find(n => Math.abs(med / n - 1) < 0.03);
+          const uyan = aday ? q.filter(v => Math.abs(v / aday - 1) < 0.05).length : 0;
+          const gerek = req.pdf.sayfalar.every(p => p.bulundu) ? 2 : 1;
+          if (aday && aday !== Ns[0] && uyan >= gerek && uyan >= q.length * 0.6) { busy(false); await openPdf(S.pdfFile, aday, 'alan'); return; }
+        }
+      }
       busy(false);
-      msg(S.model.mode === 'kalip' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`, 'ok');
+      let okMsg = (S.model.mode === 'kalip' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`);
+      if (req.pdf) okMsg += ' ' + pdfNot(req.pdf);
+      msg(okMsg, 'ok');
+      pdfKutu(req.pdf);
       S.sade = S.sadeSaved !== undefined ? S.sadeSaved : S.model.plans.length > 0;
       // kat yüksekliği projede varsa sorma
       const plans = S.model.plans || [];
@@ -318,6 +385,7 @@
   $('#supH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.supH = v / 100; localStorage.setItem(LS + 'supH', String(v / 100)); } e.target.value = fmtIn(S.supH * 100); recompute(); });
   $('#yanak').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.yanak = v / 100; localStorage.setItem(LS + 'yanak', String(v / 100)); } e.target.value = fmtIn(S.yanak * 100); recompute(); });
   $('#sade').addEventListener('change', e => { S.sade = e.target.checked; save(); recompute(); });
+  { const o = $('#pdfOlcek'); if (o) o.addEventListener('change', e => { if (!S.pdfFile) return; openPdf(S.pdfFile, +e.target.value || 0, 'secim'); }); }
   $('#birim').addEventListener('change', e => { S.unit = e.target.value; S.view = null; save(); rebuild(); });
   $('#yontem').addEventListener('change', e => { S.mode = e.target.value; S.view = null; save(); rebuild(); });
 
