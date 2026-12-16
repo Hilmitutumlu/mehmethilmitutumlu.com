@@ -1188,26 +1188,40 @@
     const res = S.res;
     const odaRows = [[{ v: 'Kat', s: 'h' }, { v: 'Oda', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Şüpheli', s: 'h' }, { v: 'Not', s: 'h' }]];
     res.rooms.filter(r => !r.off).forEach(r => {
-      odaRows.push([r.planName || '', { v: r.name, s: 'b' }, `Kat yüksekliği ${fmt(r.H)} m (${r.Hsrc || ''}), duvar yüksekliği ${fmt(r.h)} m`]);
+      odaRows.push([{ v: r.planName || '', s: 'b' }, { v: r.name, s: 'b' }, { v: `${fmt(r.area)} m² · kat yüksekliği ${fmt(r.H)} m (${r.Hsrc || ''}), duvar yüksekliği ${fmt(r.h)} m`, s: 'w' }]);
       r.rows.forEach(row => {
         const d = row.doubt;
-        odaRows.push([r.planName || '', r.name, row.kalem, num(row.m2, d), num(row.mtul, d), num(row.m3, d), row.adet !== undefined && row.group === 'oda' ? row.adet : '', d ? { v: 'evet', s: 'dt' } : '', row.group === 'katman' ? `${row.adet} parça${d ? ' · ' + row.why : ''}` : (row.not || '')]);
+        odaRows.push([r.planName || '', r.name, row.kalem, num(row.m2, d), num(row.mtul, d), num(row.m3, d), row.adet !== undefined && row.group === 'oda' ? row.adet : '', d ? { v: 'evet', s: 'dt' } : '', { v: row.group === 'katman' ? `${row.adet} parça${d ? ' · ' + row.why : ''}` : (row.not || ''), s: 'w' }]);
       });
-      if (r.doubts.length) odaRows.push([r.planName || '', r.name, { v: 'Uyarı: ' + r.doubts.join(' '), s: 'dt' }]);
+      if (r.doubts.length) odaRows.push([r.planName || '', r.name, { v: 'Uyarı: ' + r.doubts.join(' '), s: 'dw' }]);
       odaRows.push([]);
     });
     if (res.outside.rows.length) res.outside.rows.forEach(row => odaRows.push(['', 'Oda dışı', row.kalem, num(row.m2, row.doubt), num(row.mtul, row.doubt), '', '', row.doubt ? { v: 'evet', s: 'dt' } : '', `${row.adet} parça${row.doubt ? ' · ' + row.why : ''}`]));
     const tot = [[{ v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Şüpheli', s: 'h' }, { v: 'Not', s: 'h' }]];
     const inc = res.rooms.filter(r => !r.off);
-    tot.push([{ v: 'Oda listesi', s: 'b' }]);
-    inc.forEach(r => tot.push([r.name, r.area, r.perim, r.area * r.h, '', `${r.planName ? r.planName + ' · ' : ''}duvar yüksekliği ${fmt(r.h)} m`]));
-    tot.push([{ v: 'Toplam taban alanı', s: 'b' }, { v: inc.reduce((s, r) => s + r.area, 0), s: 'bn' }, { v: inc.reduce((s, r) => s + r.perim, 0), s: 'bn' }]);
-    tot.push([]);
-    tot.push([{ v: 'Oda kalemleri toplamı', s: 'b' }]);
-    res.totals.filter(t => t.group === 'oda').forEach(t => tot.push([t.kalem, num(t.m2), num(t.mtul), num(t.m3), '', t.adet !== undefined ? t.adet + ' adet' : '']));
-    tot.push([]);
-    tot.push([{ v: 'Çizim kalemleri toplamı', s: 'b' }]);
-    res.totals.filter(t => t.group !== 'oda').forEach(t => tot.push([t.kalem, num(t.m2, t.doubt), num(t.mtul, t.doubt), '', t.doubt ? { v: 'evet', s: 'dt' } : '', t.doubt ? 'iki birimde de hesaplandı' : '']));
+    if (inc.length) {
+      tot.push([{ v: 'Oda listesi', s: 'b' }]);
+      inc.forEach(r => tot.push([r.name, r.area, r.perim, r.area * r.h, '', `${r.planName ? r.planName + ' · ' : ''}duvar yüksekliği ${fmt(r.h)} m`]));
+      tot.push([{ v: 'Toplam taban alanı', s: 'b' }, { v: inc.reduce((s, r) => s + r.area, 0), s: 'bt' }, { v: inc.reduce((s, r) => s + r.perim, 0), s: 'bt' }]);
+      tot.push([]);
+    }
+    const odaT = res.totals.filter(t => t.group === 'oda');
+    if (odaT.length) {
+      tot.push([{ v: 'Oda kalemleri toplamı', s: 'b' }]);
+      odaT.forEach(t => tot.push([t.kalem, num(t.m2), num(t.mtul), num(t.m3), '', t.adet !== undefined ? t.adet + ' adet' : '']));
+      tot.push([]);
+    }
+    if (res.kalip && res.kalip.totals && res.kalip.totals.length) {
+      tot.push([{ v: 'Kalıp ve beton (kalıp planından)', s: 'b' }]);
+      res.kalip.totals.forEach(t => tot.push([`${t.tip} (kalıp m², beton m³)`, num(t.kalip), '', num(t.beton), '', `${t.adet} eleman${t.eksik ? ` · ${t.eksik} eleman eksik` : ''}`]));
+      tot.push([{ v: 'Toplam', s: 'b' }, { v: res.kalip.totals.reduce((a, t) => a + (t.kalip || 0), 0), s: 'bt' }, '', { v: res.kalip.totals.reduce((a, t) => a + (t.beton || 0), 0), s: 'bt' }]);
+      tot.push([]);
+    }
+    const cizT = res.totals.filter(t => t.group !== 'oda');
+    if (cizT.length) {
+      tot.push([{ v: 'Çizim kalemleri toplamı', s: 'b' }]);
+      cizT.forEach(t => tot.push([t.kalem, num(t.m2, t.doubt), num(t.mtul, t.doubt), '', t.doubt ? { v: 'evet', s: 'dt' } : '', t.doubt ? 'iki birimde de hesaplandı' : '']));
+    }
     const info = [[{ v: 'Metraj Aracı', s: 'b' }], ['Dosya', S.fileName], ['Tarih', new Date().toLocaleString('tr-TR')], ['Çizim birimi', S.unit], ['Kat yüksekliği (m)', (S.model.plans || []).length ? S.model.plans.map(pl => `${pl.name}: ${fmt((S.planOv[pl.id] && S.planOv[pl.id].H) || pl.H || S.H)} m`).join('; ') : S.H], ['Döşeme kalınlığı (m)', S.t], ['Boşluk yanağı (m)', S.yanak], ['Kurallar', 'Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı. Sıva: brüt duvar − bütün kapı/pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = çevre − kapı genişlikleri (ıslak hacimde yok); m² = mtül × süpürgelik yüksekliği. Denizlik = pencere genişlikleri.'], ['Kapı yüksekliği (m)', S.doorH], ['Pencere yüksekliği (m)', S.winH], ['Oda bulma', S.model.mode === 'poly' ? 'oda sınırı çizgileri' : 'duvar çizgileri ve oda adları'], [], ['Not', 'Şüpheli satırlar hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin.']];
     const kontrol = [[{ v: 'Proje kontrolü', s: 'b' }]];
     const ch = S.model.checks;
@@ -1233,7 +1247,8 @@
       S.manual.forEach(m => elle.push([m.ad, TIP_AD[m.tip], { v: (m.dus ? -1 : 1) * mVal(m), s: 'n' }, BIRIM[m.tip], m.dus ? 'boşluk, düşüldü' : '']));
       elle.push([]); elle.push([{ v: 'Toplamlar', s: 'b' }]);
       manualGroups().forEach(g => elle.push([g.ad, TIP_AD[g.tip], { v: g.v, s: 'bn' }, g.birim, `${g.n} ölçüm`]));
-      tot.push([]); tot.push([{ v: 'Elle ölçümler', s: 'b' }]);
+      if (tot[tot.length - 1].length) tot.push([]);
+      tot.push([{ v: 'Elle ölçümler', s: 'b' }]);
       manualGroups().forEach(g => tot.push([g.ad, g.birim === 'm²' ? num(g.v) : '', g.birim === 'mtül' ? num(g.v) : '', '', '', g.birim === 'adet' ? g.v + ' adet' : '']));
     }
     const blok = [];
@@ -1244,14 +1259,20 @@
     }
     const mal = [];
     const C2 = costCalc();
-    if (C2.rows.some(r => r.fiyat > 0)) {
+    if (C2.rows.length) {
+      // Excel'de birim fiyatı değiştirince tutar, toplam, kâr ve pursantaj kendiliğinden hesaplansın
       mal.push([{ v: 'Poz no', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Birim fiyat (TL)', s: 'h' }, { v: 'Tutar (TL)', s: 'h' }, { v: 'Pursantaj %', s: 'h' }]);
-      C2.rows.forEach(r => mal.push([r.poz, r.kalem, num(r.miktar), r.birim, r.fiyat ? num(r.fiyat) : '', r.tutar ? num(r.tutar) : '', r.tutar && C2.toplam ? num(100 * r.tutar / C2.toplam) : '']));
+      const r0 = 2, rN = r0 + C2.rows.length - 1, rT = rN + 2, rK = rT + 1, rG = rK + 1;
+      C2.rows.forEach((r, i) => {
+        const R = r0 + i;
+        mal.push([r.poz, { v: r.kalem, s: 'w' }, num(r.miktar), r.birim, { v: r.fiyat || '', s: 'i' }, { f: `C${R}*E${R}`, v: r.tutar || 0, s: 'nz' }, { f: `IF($F$${rT}=0,0,F${R}/$F$${rT}*100)`, v: C2.toplam ? 100 * (r.tutar || 0) / C2.toplam : 0, s: 'nz' }]);
+      });
       mal.push([]);
-      mal.push(['', { v: 'Toplam', s: 'b' }, '', '', '', { v: C2.toplam, s: 'bn' }]);
-      mal.push(['', `Yüklenici kârı ve genel gider (%${fmt(C2.kar)})`, '', '', '', num(C2.toplam * C2.kar / 100)]);
-      mal.push(['', { v: 'Yaklaşık maliyet (KDV hariç)', s: 'b' }, '', '', '', { v: C2.genel, s: 'bn' }]);
-      mal.push([]); mal.push(['', 'Birim fiyatlar kullanıcı tarafından girildi. Miktar × birim fiyat; pursantaj = kalem tutarı / toplam.']);
+      mal.push(['', { v: 'Toplam', s: 'b' }, '', '', '', { f: `SUM(F${r0}:F${rN})`, v: C2.toplam, s: 'bt' }, { f: `SUM(G${r0}:G${rN})`, v: C2.toplam ? 100 : 0, s: 'nz' }]);
+      mal.push(['', 'Yüklenici kârı ve genel gider oranı (%) →', '', '', { v: C2.kar, s: 'i' }, { f: `F${rT}*E${rK}/100`, v: C2.toplam * C2.kar / 100, s: 'n' }]);
+      mal.push(['', { v: 'Yaklaşık maliyet (KDV hariç)', s: 'b' }, '', '', '', { f: `F${rT}+F${rK}`, v: C2.genel, s: 'bt' }]);
+      mal.push([]); mal.push(['', { v: 'Yeşil hücreler (birim fiyat, kâr oranı) doldurulabilir; tutar, toplam ve pursantaj kendiliğinden hesaplanır. Poz no ve birim fiyatları siz yazarsınız, araç uydurmaz.', s: 'w' }]);
+      mal.filterEnd = rN;
     }
     return { odaRows, tot, info, kontrol, kalip, elle, blok, mal };
   }
@@ -1261,14 +1282,14 @@
     if (!S.res) return;
     const { odaRows, tot, info, kontrol, kalip, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
-      { name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 60], rows: odaRows },
-      { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot },
-      { name: 'Proje kontrolü', cols: [120], rows: kontrol },
-      ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 60], rows: kalip }] : []),
-      ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle }] : []),
-      ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok }] : []),
-      ...(mal.length ? [{ name: 'Yaklaşık maliyet', cols: [14, 46, 14, 8, 16, 18, 12], rows: mal }] : []),
-      { name: 'Bilgi', cols: [24, 90], rows: info }
+      ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
+      { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
+      { name: 'Proje kontrolü', cols: [120], rows: kontrol.map(r => r.map(c => typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true },
+      ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: Math.max(0, kalip.findIndex((r, i) => i > 0 && !r.length)) || undefined, titles: 1, landscape: true, fit: true }] : []),
+      ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle, freeze: 1, titles: 1, fit: true }] : []),
+      ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, titles: 1, fit: true }] : []),
+      ...(mal.length ? [{ name: 'Yaklaşık maliyet', cols: [14, 50, 14, 8, 16, 18, 12], rows: mal, freeze: 1, filter: 1, filterEnd: mal.filterEnd, titles: 1, landscape: true, fit: true }] : []),
+      { name: 'Bilgi', cols: [24, 90], rows: info.map(r => r.map((c, i) => i === 1 && typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true }
     ]);
     download(blob, baseName() + '-metraj.xlsx');
   });

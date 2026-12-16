@@ -34,34 +34,53 @@
 
   /**
    * sheets: [{ name, cols:[genişlik], rows:[[hücre...]] }]
-   * hücre: string | number | null | { v, s } (s: 'b' kalın, 'n' sayı 0,00, 'bn' kalın sayı, 'h' başlık, 'd' şüpheli sayı)
+   * hücre: string | number | null | { v, s, f } (s: 'b' kalın, 'n' sayı 0,00, 'bn' kalın sayı, 'h' başlık, 'd' şüpheli sayı,
+   *        'w' kaydırmalı metin, 'nz' sayı (sıfırsa boş), 'bt' kalın toplam (üst çizgili), 'i' elle doldurulacak sayı; f: formül, v: önceden hesaplanmış değer)
+   * sayfa seçenekleri: freeze (üstte sabit satır sayısı), filter (başlık satırına süzgeç), landscape, fit (sayfa genişliğine sığdır), titles (her sayfada tekrar eden üst satır)
    */
+  function definedNames(sheets, names) {
+    const out = [];
+    sheets.forEach((sh, i) => {
+      const q = `'${names[i].replace(/'/g, "''")}'`;
+      if (sh.filter && sh.rows.length > 1) { const ncol = Math.max(1, ...sh.rows.map(r => r.length)); out.push(`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${q}!$A$${sh.filter}:$${colName(ncol - 1)}$${sh.filterEnd || sh.rows.length}</definedName>`); }
+      if (sh.titles) out.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${q}!$1:$${sh.titles}</definedName>`);
+    });
+    return out.length ? `<definedNames>${out.join('')}</definedNames>` : '';
+  }
   function build(sheets) {
-    const STY = { '': 0, b: 1, n: 2, bn: 3, h: 4, d: 5, dt: 6 };
+    const STY = { '': 0, b: 1, n: 2, bn: 3, h: 4, d: 5, dt: 6, w: 7, nz: 8, bt: 9, i: 10, dw: 11 };
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
+<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.00;-#,##0.00;&quot;&quot;"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FF8EA9C8"/></bottom><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF333333"/></top><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="7">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
-<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
-<xf numFmtId="164" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>
-<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>
+<cellXfs count="12">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="165" fontId="0" fillId="4" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
     const files = [];
     const names = sheets.map((s, i) => esc(String(s.name || ('Sayfa' + (i + 1))).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31)));
     sheets.forEach((sh, si) => {
-      let xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+      let xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+      if (sh.fit) xml += '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+      if (sh.freeze) xml += `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>`;
       if (sh.cols) xml += '<cols>' + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
       xml += '<sheetData>';
       sh.rows.forEach((row, ri) => {
@@ -69,22 +88,29 @@
         row.forEach((cell, ci) => {
           if (cell === null || cell === undefined || cell === '') return;
           const c = typeof cell === 'object' ? cell : { v: cell };
-          if (c.v === null || c.v === undefined || c.v === '') { if (c.s) xml += `<c r="${colName(ci)}${ri + 1}" s="${STY[c.s] || 0}"/>`; return; }
+          if ((c.v === null || c.v === undefined || c.v === '') && !c.f) { if (c.s) xml += `<c r="${colName(ci)}${ri + 1}" s="${STY[c.s] || 0}"/>`; return; }
           let s = STY[c.s || ''] || 0;
           if (typeof c.v === 'number' && !c.s) s = STY.n;
           const ref = colName(ci) + (ri + 1);
+          if (c.f) { xml += `<c r="${ref}" s="${s}"><f>${esc(c.f)}</f>${typeof c.v === 'number' && Number.isFinite(c.v) ? `<v>${Math.round(c.v * 1e6) / 1e6}</v>` : ''}</c>`; return; }
           if (typeof c.v === 'number' && Number.isFinite(c.v)) xml += `<c r="${ref}" s="${s}"><v>${Math.round(c.v * 1e6) / 1e6}</v></c>`;
           else xml += `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(c.v)}</t></is></c>`;
         });
         xml += '</row>';
       });
-      xml += '</sheetData></worksheet>';
+      xml += '</sheetData>';
+      const ncol = Math.max(1, ...sh.rows.map(r => r.length));
+      if (sh.filter && sh.rows.length > 1) xml += `<autoFilter ref="A${sh.filter}:${colName(ncol - 1)}${sh.filterEnd || sh.rows.length}"/>`;
+      xml += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>';
+      if (sh.landscape || sh.fit) xml += `<pageSetup paperSize="9"${sh.landscape ? ' orientation="landscape"' : ''}${sh.fit ? ' fitToWidth="1" fitToHeight="0"' : ''}/>`;
+      xml += `<headerFooter><oddFooter>&amp;L${esc(String(sh.name || ''))}&amp;RSayfa &amp;P / &amp;N</oddFooter></headerFooter>`;
+      xml += '</worksheet>';
       files.push({ name: `xl/worksheets/sheet${si + 1}.xml`, data: xml });
     });
     files.unshift(
       { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
       { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-      { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+      { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${definedNames(sheets, names)}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
       { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
       { name: 'xl/styles.xml', data: styles }
     );
