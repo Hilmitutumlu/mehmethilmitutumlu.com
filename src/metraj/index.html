@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612161555">
+<link rel="stylesheet" href="style.css?v=202612161601">
 </head>
 <body>
 <header class="top">
@@ -135,6 +135,13 @@
       <div class="tablewrap"><table class="qty" id="kalipTablo"></table></div>
     </section>
 
+    <section class="card hidden" id="donatiKart">
+      <h2><span class="step">4c</span> Donatı (demir) metrajı <small id="donatiOzet"></small></h2>
+      <p class="hint">Çizimdeki donatı etiketlerinden okunur: adet × çap × boy, ör. <b>10Ø12/20 l=310</b>, <b>2x7Ø8/20 l=388</b>, <b>12Ø14+8Ø12 l=145</b> (boy cm). Ağırlık 0,00617 × Ø² kg/m. Adedi ya da boyu yazmayan etiketler (ör. kesitteki <b>4Ø14</b>, <b>Etr. Ø8/15/10</b>) sayılamaz; aşağıda listelenir. Aynı donatı iki katmanda birebir tekrar yazılmışsa bir kez sayılır. Bir katmanı hesaptan çıkarmak için kutusunu kaldırın.</p>
+      <div class="tablewrap"><table class="qty" id="donatiTablo"></table></div>
+      <details><summary>Katman katman kaynak ve sayılamayan etiketler</summary><div id="donatiKaynak"></div></details>
+    </section>
+
     <section class="card" id="toplamKart">
       <h2><span class="step">5</span> Genel toplam</h2>
       <div class="tablewrap"><table class="qty" id="toplamTablo"></table></div>
@@ -169,10 +176,10 @@
   <p>Hesaplar yaklaşıktır ve çizimin doğruluğuna bağlıdır; ihale ve hakediş öncesi kontrol edin. DWG okuma <a href="https://github.com/mlightcad/libredwg-web">libredwg-web</a> (LibreDWG, GPL-3.0) ile yapılır.</p>
 </footer>
 
-<script src="dxf.js?v=202612161555"></script>
-<script src="core.js?v=202612161555"></script>
-<script src="engine.js?v=202612161555"></script>
-<script src="xlsx.js?v=202612161555"></script>
-<script src="app.js?v=202612161555"></script>
+<script src="dxf.js?v=202612161601"></script>
+<script src="core.js?v=202612161601"></script>
+<script src="engine.js?v=202612161601"></script>
+<script src="xlsx.js?v=202612161601"></script>
+<script src="app.js?v=202612161601"></script>
 </body>
 </html>

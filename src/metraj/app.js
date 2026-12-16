@@ -163,10 +163,10 @@
       S.fileName = name;
       S.fileKey = LS + 'f.' + name + '.' + size;
       S.prep = { unitInfo: info.unitInfo, stats: info.stats, layerNames: info.layerNames, roles: info.roles };
-      S.draw = r.draw; S.extras = r.extras;
+      S.draw = r.draw; S.extras = r.extras; S.donati = null;
       S.roles = Object.assign({}, info.roles);
       S.unit = info.unitInfo.unit;
-      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.manual = []; S.blokMal = {}; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
+      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
       // bu dosya için daha önce yapılan düzeltmeler
       try { applySaved(JSON.parse(localStorage.getItem(S.fileKey) || 'null')); } catch (_) { /* yok say */ }
       S.doorH = parseNum(localStorage.getItem(LS + 'doorH')) || 2.1;
@@ -223,6 +223,7 @@
     S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {};
     S.manual = Array.isArray(saved.manual) ? saved.manual : [];
     S.blokMal = saved.blokMal || {};
+    S.donatiOff = saved.donatiOff || {};
     if (saved.sade !== undefined) S.sadeSaved = saved.sade;
     if (saved.H > 0) S.savedH = saved.H;
   }
@@ -278,7 +279,7 @@
     try { localStorage.setItem(S.fileKey, JSON.stringify(workState())); } catch (_) { /* dolu */ }
   }
   function workState() {
-    return { roles: S.roles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, H: S.H };
+    return { roles: S.roles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, H: S.H };
   }
   $('#katH').addEventListener('change', e => {
     const v = parseNum(e.target.value);
@@ -345,6 +346,7 @@
       S.res.rooms.sort((a, b) => po(a.plan) - po(b.plan) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true })); }
     renderRooms();
     renderKalip();
+    renderDonati();
     renderTotals();
     renderCost();
     updatePlanLabels();
@@ -1218,6 +1220,42 @@
   }
 
 
+  // ---------------- donatı (çizimdeki etiketlerden) ----------------
+  function donatiHesap() {
+    if (!S.extras || !S.extras.texts) return null;
+    const off = S.donatiOff || {}, key = Object.keys(off).sort().join('|');
+    if (!S.donati || S.donati.key !== key) {
+      // tüm katmanlar (kaynak listesi için) ve çıkarılanlar olmadan (toplam için) ayrı hesaplanır;
+      // böylece bir katman çıkarılınca onun tekrarı sayılan öbür katmandaki etiketler geri gelir
+      const all = S.donati && S.donati.all || C.donati(S.extras.texts);
+      const D = key ? C.donati(S.extras.texts.filter(t => !off[t.l])) : all;
+      const aktif = D.rows;
+      S.donati = Object.assign({}, all, { key, all, aktif, toplamA: D.toplam, dup: D.dup, labels: all.labels });
+    }
+    return S.donati;
+  }
+  function renderDonati() {
+    const box = $('#donatiKart');
+    const D = donatiHesap();
+    if (!D || !D.labels.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0), kalin = D.toplamA - ince;
+    $('#donatiOzet').textContent = `· ${fmt(D.toplamA / 1000)} ton`;
+    let h = '<thead><tr><th>Çap</th><th class="n">Adet</th><th class="n">Toplam boy (m)</th><th class="n">kg/m</th><th class="n">Ağırlık (kg)</th></tr></thead><tbody>';
+    D.aktif.forEach(r => { h += `<tr><td>Ø${r.d}</td><td class="n">${r.adet.toLocaleString('tr-TR')}</td>${cell(r.boy)}<td class="n">${(0.00617 * r.d * r.d).toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</td>${cell(r.kg)}</tr>`; });
+    h += `<tr class="strong"><td>Ø8–Ø12</td><td></td><td></td><td></td>${cell(ince)}</tr><tr class="strong"><td>Ø14 ve üstü</td><td></td><td></td><td></td>${cell(kalin)}</tr>`;
+    h += `<tr class="total"><td>Toplam</td><td></td><td></td><td></td>${cell(D.toplamA)}</tr></tbody>`;
+    $('#donatiTablo').innerHTML = h;
+    const off = S.donatiOff || {};
+    let k = '<div class="tablewrap"><table class="qty"><thead><tr><th>Hesaba kat</th><th>Katman</th><th class="n">Etiket</th><th class="n">kg</th><th>Çaplara göre</th></tr></thead><tbody>';
+    D.kaynak.forEach(s => { k += `<tr${off[s.layer] ? ' class="off"' : ''}><td><input type="checkbox" data-dl="${escH(s.layer)}"${off[s.layer] ? '' : ' checked'}></td><td>${escH(s.layer)}</td><td class="n">${s.etiket}</td>${cell(s.kg)}<td class="note">${escH(Object.entries(s.byD).map(([d, v]) => `Ø${d}: ${fmt(v)}`).join(' · '))}</td></tr>`; });
+    k += '</tbody></table></div>';
+    if (D.dup.length) k += `<p class="hint">Bir kez sayılan tekrarlar: ${D.dup.map(d => `${escH(d.layer)} katmanındaki ${d.n} etiket ${escH(d.same)} ile aynı (${fmt(d.kg)} kg)`).join('; ')}.</p>`;
+    if (D.sayilmayanAdet) k += `<p class="hint">Adedi ya da boyu yazmadığı için sayılamayan ${D.sayilmayanAdet.toLocaleString('tr-TR')} etiket. En sık görülenler: ${D.sayilmayan.slice(0, 12).map(([t, n]) => `<b>${escH(t)}</b> (${n})`).join(', ')}. Bunlar çoğunlukla kesitlerde ya da planda aynı donatının ikinci gösterimidir; kolon etriyesi gibi boyu yazılmayan donatı varsa toplamda eksik kalır.</p>`;
+    $('#donatiKaynak').innerHTML = k;
+    $('#donatiKaynak').querySelectorAll('[data-dl]').forEach(c => c.addEventListener('change', e => { const l = e.target.dataset.dl; S.donatiOff = S.donatiOff || {}; if (e.target.checked) delete S.donatiOff[l]; else S.donatiOff[l] = true; save(); renderDonati(); renderTotals(); renderCost(); }));
+  }
+
   // ---------------- toplam ----------------
   function renderTotals() {
     const res = S.res;
@@ -1257,6 +1295,12 @@
         h += `<tr class="${t.doubt ? 'doubt' : ''}"><td>${escH(t.kalem)}</td>${cell(t.m2)}${cell(t.mtul)}<td class="note">${t.doubt ? '<span class="badge doubt">şüpheli</span> iki birimde de hesaplandı; birini seçin' : ''}${t.outside ? (t.doubt ? ' · ' : '') + 'oda dışı kalem içerir' : ''}</td></tr>`;
       });
     }
+    { const D = donatiHesap();
+      if (D && D.aktif && D.aktif.length) {
+        h += '<tr class="sub"><td colspan="4">Donatı (çizimdeki etiketlerden, ayrıntı 4c\'de)</td></tr>';
+        D.aktif.forEach(r => { h += `<tr><td>Ø${r.d}</td><td></td><td></td><td class="note">${fmt(r.kg)} kg</td></tr>`; });
+        h += `<tr class="strong"><td>Donatı toplamı</td><td></td><td></td><td class="note">${fmt(D.toplamA)} kg (${fmt(D.toplamA / 1000)} ton)</td></tr>`;
+      } }
     const mg = manualGroups();
     if (mg.length) {
       h += '<tr class="sub"><td colspan="4">Elle ölçümler (aynı adlılar toplandı)</td></tr>';
@@ -1278,6 +1322,7 @@
     res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem)).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3]]));
     res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
     if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
+    { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0); add('Donatı', 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
     manualGroups().forEach(g => add('Elle ölçüm', g.ad, [[g.birim, g.v]]));
     (S.blockRows || []).filter(o => S.blokMal[o.n]).forEach(o => add('Blok sayımı', o.n, [['adet', o.pts.length]]));
     return out;
@@ -1406,6 +1451,27 @@
       res.kalip.totals.forEach(t => kalip.push([{ v: t.tip + ' toplam', s: 'b' }, '', '', '', t.adet, '', num(t.beton), num(t.kalip), t.eksik ? `${t.eksik} eleman eksik` : '']));
       kalip.push([]); kalip.push(['Kurallar: kolon/perde beton = kesit × H, kalıp = çevre × (H − döşeme); kiriş beton = b × h × net boy, kalıp = (b + 2(h − döşeme)) × net boy; döşeme kalıp = net alan, beton = alan × kalınlık; temel beton = alan × yükseklik, kalıp = çevre × yükseklik.']);
     }
+    const donati = [];
+    { const D = donatiHesap();
+      if (D && D.aktif && D.aktif.length) {
+        if (tot[tot.length - 1].length) tot.push([]);
+        tot.push([{ v: 'Donatı (çizimdeki etiketlerden, kg)', s: 'b' }]);
+        D.aktif.forEach(r => tot.push([`Ø${r.d}`, '', '', '', '', `${fmt(r.kg)} kg`]));
+        tot.push([{ v: 'Donatı toplamı', s: 'b' }, '', '', '', '', `${fmt(D.toplamA)} kg`]);
+        donati.push([{ v: 'Çap', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Toplam boy (m)', s: 'h' }, { v: 'kg/m', s: 'h' }, { v: 'Ağırlık (kg)', s: 'h' }]);
+        const r0 = 2;
+        D.aktif.forEach((r, i) => donati.push([`Ø${r.d}`, r.adet, { v: r.boy, s: 'n' }, { v: 0.00617 * r.d * r.d, s: 'n' }, { f: `C${r0 + i}*D${r0 + i}`, v: r.boy * 0.00617 * r.d * r.d, s: 'n' }]));
+        const rN = r0 + D.aktif.length - 1;
+        donati.filterEnd = rN;
+        donati.push([{ v: 'Toplam', s: 'b' }, '', '', '', { f: `SUM(E${r0}:E${rN})`, v: D.toplamA, s: 'bt' }]);
+        donati.push([]);
+        donati.push([{ v: 'Katman', s: 'h' }, { v: 'Etiket', s: 'h' }, { v: 'kg', s: 'h' }, { v: 'Hesapta', s: 'h' }, { v: 'Çaplara göre', s: 'h' }]);
+        D.kaynak.forEach(k => donati.push([k.layer, k.etiket, { v: k.kg, s: 'n' }, (S.donatiOff || {})[k.layer] ? 'hayır' : 'evet', Object.entries(k.byD).map(([d, v]) => `Ø${d}: ${fmt(v)}`).join(' · ')]));
+        donati.push([]);
+        if (D.dup.length) donati.push([{ v: 'Bir kez sayılan tekrarlar: ' + D.dup.map(d => `${d.layer} katmanındaki ${d.n} etiket ${d.same} ile aynı (${fmt(d.kg)} kg)`).join('; '), s: 'w' }]);
+        if (D.sayilmayanAdet) donati.push([{ v: `Adedi ya da boyu yazmadığı için sayılamayan ${D.sayilmayanAdet} etiket (ör. ${D.sayilmayan.slice(0, 8).map(([t, n]) => `${t} ×${n}`).join(', ')}). Boyu yazılmayan donatı varsa toplamda eksik kalır.`, s: 'w' }]);
+        donati.push([{ v: 'Ağırlık = adet × boy × 0,00617 × Ø² (kg/m). Etiketler: adet × çap / aralık l = boy (cm).', s: 'w' }]);
+      } }
     const elle = [];
     if (S.manual.length) {
       elle.push([{ v: 'Ad', s: 'h' }, { v: 'Tür', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Not', s: 'h' }]);
@@ -1439,18 +1505,19 @@
       mal.push([]); mal.push(['', { v: 'Yeşil hücreler (birim fiyat, kâr oranı) doldurulabilir; tutar, toplam ve pursantaj kendiliğinden hesaplanır. Poz no ve birim fiyatları siz yazarsınız, araç uydurmaz.', s: 'w' }]);
       mal.filterEnd = rN;
     }
-    return { odaRows, tot, info, kontrol, kalip, elle, blok, mal };
+    return { odaRows, tot, info, kontrol, kalip, donati, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip, elle, blok, mal } = exportRows();
+    const { odaRows, tot, info, kontrol, kalip, donati, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
       { name: 'Proje kontrolü', cols: [120], rows: kontrol.map(r => r.map(c => typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true },
       ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: Math.max(0, kalip.findIndex((r, i) => i > 0 && !r.length)) || undefined, titles: 1, landscape: true, fit: true }] : []),
+      ...(donati.length ? [{ name: 'Donatı', cols: [40, 10, 16, 10, 16, 50], rows: donati, freeze: 1, filter: 1, filterEnd: donati.filterEnd, titles: 1, fit: true }] : []),
       ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle, freeze: 1, titles: 1, fit: true }] : []),
       ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, titles: 1, fit: true }] : []),
       ...(mal.length ? [{ name: 'Yaklaşık maliyet', cols: [14, 50, 14, 8, 16, 18, 12], rows: mal, freeze: 1, filter: 1, filterEnd: mal.filterEnd, titles: 1, landscape: true, fit: true }] : []),

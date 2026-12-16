@@ -1542,6 +1542,65 @@
     return DXF.parseBytes(bytes, onProgress);
   }
 
+
+  // ---------------- donatı (demir) metrajı: çizimdeki etiket yazılarından ----------------
+  // "10ƒ12/20 l=310", "2x7ƒ8/20 l= 388", "12ƒ14+8ƒ12 l=145", "4ƒ14 mon. l= 825" gibi: adet × çap × boy (cm).
+  // ST4 çapı "ƒ" (Ø'nin kod sayfası karşılığı) yazar; AutoCAD %%c → Ø. Boyu ya da adedi olmayan etiketler sayılmaz, listelenir.
+  const DONATI_SYM = '[ƒØøΦφ⌀]';
+  const DONATI_RX = new RegExp('(?:(\\d+)\\s*[xX×]\\s*)?(\\d+)\\s*' + DONATI_SYM + '\\s*(\\d{1,2})(?:\\s*\\/\\s*(\\d+))?((?:\\s*\\+\\s*\\d+\\s*' + DONATI_SYM + '\\s*\\d{1,2})*)([^=]*?)\\b[lL]\\s*=\\s*(\\d+(?:[.,]\\d+)?)');
+  const DONATI_ANY = new RegExp(DONATI_SYM + '\\s*\\d{1,2}');
+  const kgM = d => 0.00617 * d * d; // kg/m (ρ=7850 kg/m³)
+  function donati(texts) {
+    const lbl = [], skip = new Map();
+    for (const t of texts || []) {
+      const s = String(t.s || '').replace(/[ÿ\u0000-\u001f]/g, ' ');
+      if (!DONATI_ANY.test(s)) continue;
+      const m = s.match(DONATI_RX);
+      if (!m) { const k = s.replace(/\s+/g, ' ').trim(); skip.set(k, (skip.get(k) || 0) + 1); continue; }
+      const mult = m[1] ? +m[1] : 1, L = parseFloat(m[7].replace(',', '.')) / 100;
+      if (!(L > 0) || L > 40) { skip.set(s.trim(), (skip.get(s.trim()) || 0) + 1); continue; }
+      const parts = [[+m[2], +m[3]]];
+      if (m[5]) for (const q of m[5].matchAll(new RegExp('(\\d+)\\s*' + DONATI_SYM + '\\s*(\\d{1,2})', 'g'))) parts.push([+q[1], +q[2]]);
+      for (const [n, d] of parts) {
+        if (d < 6 || d > 50 || !n) continue;
+        lbl.push({ n: mult * n, d, L, layer: t.l, x: t.x, y: t.y, s: s.trim(), sig: `${mult * n}x${d}@${m[7]}` });
+      }
+    }
+    // aynı donatının iki katmanda tekrar yazılması (ör. perde donatısı hem planda hem açılımda):
+    // küçük katmanın etiketlerinin %80'i büyük katmanda birebir varsa, ortak olanları bir kez say
+    const byLayer = new Map();
+    lbl.forEach(l => { if (!byLayer.has(l.layer)) byLayer.set(l.layer, []); byLayer.get(l.layer).push(l); });
+    const sigMap = a => { const m = new Map(); a.forEach(l => m.set(l.sig, (m.get(l.sig) || 0) + 1)); return m; };
+    const layers = [...byLayer.keys()].sort((a, b) => byLayer.get(b).length - byLayer.get(a).length);
+    const dup = [];
+    for (let i = 0; i < layers.length; i++) for (let j = i + 1; j < layers.length; j++) {
+      const A = byLayer.get(layers[i]), B = byLayer.get(layers[j]);
+      if (!A.length || !B.length) continue;
+      const sa = sigMap(A.filter(l => !l.dup)), sb = sigMap(B.filter(l => !l.dup));
+      let c = 0; sb.forEach((v, k) => { if (sa.has(k)) c += Math.min(v, sa.get(k)); });
+      const nb = B.filter(l => !l.dup).length;
+      if (nb >= 5 && c / nb >= 0.8) {
+        const left = new Map(); sa.forEach((v, k) => left.set(k, v));
+        let kg = 0;
+        B.forEach(l => { const v = left.get(l.sig); if (!l.dup && v) { l.dup = layers[i]; left.set(l.sig, v - 1); kg += l.n * l.L * kgM(l.d); } });
+        dup.push({ layer: layers[j], same: layers[i], n: c, kg });
+      }
+    }
+    const byD = {}, src = {};
+    lbl.forEach(l => {
+      if (l.dup) return;
+      const kg = l.n * l.L * kgM(l.d);
+      const o = byD[l.d] || (byD[l.d] = { d: l.d, adet: 0, boy: 0, kg: 0 });
+      o.adet += l.n; o.boy += l.n * l.L; o.kg += kg;
+      const s = src[l.layer] || (src[l.layer] = { layer: l.layer, etiket: 0, kg: 0, byD: {} });
+      s.etiket++; s.kg += kg; s.byD[l.d] = (s.byD[l.d] || 0) + kg;
+    });
+    const rows = Object.values(byD).sort((a, b) => a.d - b.d);
+    const toplam = rows.reduce((s, r) => s + r.kg, 0);
+    const sayilmayan = [...skip].sort((a, b) => b[1] - a[1]);
+    return { rows, toplam, kaynak: Object.values(src).sort((a, b) => b.kg - a.kg), dup, etiket: lbl.filter(l => !l.dup).length, labels: lbl, sayilmayan, sayilmayanAdet: sayilmayan.reduce((s, x) => s + x[1], 0) };
+  }
+
   function prepare(doc) {
     const fl = flatten(doc);
     const unit = guessUnit(doc, fl);
@@ -1552,7 +1611,7 @@
     return { doc, fl, stats, layerNames, roles, unitInfo: unit };
   }
 
-  const api = { RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit };
+  const api = { donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
