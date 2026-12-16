@@ -1184,7 +1184,7 @@
     let lastPlan = null;
     res.rooms.slice().sort((a, b) => {
       const pa = S.model.plans.findIndex(p => p.id === a.plan), pb = S.model.plans.findIndex(p => p.id === b.plan);
-      return (pa < 0 ? 999 : pa) - (pb < 0 ? 999 : pb) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true });
+      return (pa < 0 ? 999 : pa) - (pb < 0 ? 999 : pb) || (a.code ? 0 : 1) - (b.code ? 0 : 1) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true });
     }).forEach(r => {
       const ov = S.roomOv[r.key] || {};
       if (r.plan !== lastPlan && S.model.plans.length) {
@@ -1469,7 +1469,7 @@
     const res = S.res, out = [];
     if (!res) return out;
     const add = (src, kalem, ops) => { const o = ops.filter(x => x[1] !== undefined && Number.isFinite(x[1]) && Math.abs(x[1]) > 1e-9); if (o.length) out.push({ key: src + '|' + kalem, src, kalem, ops: o }); };
-    res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem)).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3], ['adet', t.adet]]));
+    res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem) && !(res.dograma && /^(Kapı|Pencere)$/.test(t.kalem))).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3], ['adet', t.adet]]));
     res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
     if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
     { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0); add('Donatı', 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
