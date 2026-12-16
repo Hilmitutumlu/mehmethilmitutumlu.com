@@ -1389,6 +1389,13 @@
         out.summary.push(`Akslar (${sum}): düşey ${fmtList(ref.axes.x)}; yatay ${fmtList(ref.axes.y)}.`);
       }
     }
+    // aynı mahal numaraları iki ayrı planda: plan iki kez çizilmiş olabilir (ör. 1/50 ve 1/100 kopyası), odalar iki kez sayılır
+    { const byPlan = plans.map(pl => ({ pl, codes: new Set(rooms.filter(r => r.plan === pl.id && r.code).map(r => r.code)) })).filter(x => x.codes.size >= 3);
+      for (let i = 0; i < byPlan.length; i++) for (let j = i + 1; j < byPlan.length; j++) {
+        const A = byPlan[i], B = byPlan[j], ort = [...A.codes].filter(c => B.codes.has(c));
+        if (ort.length >= 3 && ort.length >= 0.5 * Math.min(A.codes.size, B.codes.size))
+          out.codeIssues.push(`"${A.pl.name}" ile "${B.pl.name}" planlarında ${ort.length} mahal numarası ortak (${ort.slice(0, 5).join(', ')}${ort.length > 5 ? ' …' : ''}). Aynı kat iki kez çizilmiş olabilir; öyleyse fazla olan planın odalarını "Hesaba kat" kutusundan çıkarın, yoksa iki kez sayılır.`);
+      } }
     // mahal numaraları: her katta aynı numara bir kez; ön ek kat ile uyumlu
     plans.forEach(pl => {
       const rs = rooms.filter(r => r.plan === pl.id && r.code);
