@@ -1727,16 +1727,60 @@
         dograma.push([]);
         dograma.push([{ v: 'Ölçüler çizimdeki etiketlerden (genişlik/yükseklik cm). Etiketi olmayan kapının genişliği çizimden, yüksekliği varsayılan ' + fmt(D.doorH) + ' m; pencerede ' + fmt(D.winH) + ' m. İki odaya açılan kapı bir kez sayıldı.', s: 'w' }]);
       } }
-    return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, elle, blok, mal };
+    // metraj cetveli: imalat imalat, altında yerleri; ara toplam formüllü (Durum boş olanlar toplanır)
+    const cetvel = [[{ v: 'Sıra', s: 'h' }, { v: 'İmalatın cinsi / yeri', s: 'h' }, { v: 'Benzer (adet)', s: 'h' }, { v: 'En (m)', s: 'h' }, { v: 'Boy / yük. (m)', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Açıklama', s: 'h' }]];
+    { let sira = 0;
+      const grup = (ad, birim, satirlar, not) => {
+        satirlar = satirlar.filter(x => x && Number.isFinite(x.v) && Math.abs(x.v) > 1e-9);
+        if (!satirlar.length) return;
+        sira++;
+        cetvel.push([{ v: sira, s: 'b' }, { v: ad, s: 'b' }, '', '', '', '', { v: birim, s: 'b' }, '', not ? { v: not, s: 'w' } : '']);
+        const r0 = cetvel.length + 1;
+        satirlar.forEach(x => { const i = cetvel.length + 1;
+          const f = x.c !== undefined ? { f: `C${i}*D${i}*E${i}`, v: x.v, s: x.doubt ? 'd' : 'n' } : { v: x.v, s: x.doubt ? 'd' : 'n' };
+          cetvel.push(['', '   ' + x.yer, x.c !== undefined ? x.c : '', x.en !== undefined ? { v: x.en, s: 'n' } : '', x.boy !== undefined ? { v: x.boy, s: 'n' } : '', f, birim, x.doubt ? 'şüpheli' : '', x.not || '']); });
+        const rN = cetvel.length, tv = satirlar.filter(x => !x.doubt).reduce((a, x) => a + x.v, 0);
+        cetvel.push(['', { v: ad + ' toplamı', s: 'b' }, '', '', '', { f: `SUMIF(H${r0}:H${rN},"",F${r0}:F${rN})`, v: tv, s: 'bt' }, { v: birim, s: 'b' }, '', satirlar.some(x => x.doubt) ? 'şüpheli satırlar toplama girmez' : '']);
+        cetvel.push([]);
+      };
+      const inc = res.rooms.filter(r => !r.off);
+      const yer = r => (r.planName ? r.planName + ' · ' : '') + r.name;
+      const mtulK = /^(Süpürgelik|Denizlik)/;
+      res.totals.filter(t => t.group === 'oda' && !/^(Hacim|Oda çevresi|Kapı$|Pencere$)/.test(t.kalem)).forEach(t => {
+        const birim = mtulK.test(t.kalem) ? 'mtül' : (t.m2 !== undefined ? 'm²' : (t.mtul !== undefined ? 'mtül' : (t.m3 !== undefined ? 'm³' : 'adet')));
+        const key = birim === 'm²' ? 'm2' : birim === 'mtül' ? 'mtul' : birim === 'm³' ? 'm3' : 'adet';
+        grup(t.kalem, birim, inc.map(r => { const x = r.rows.find(q => q.kalem === t.kalem && !!q.doubt === !!t.doubt); return x ? { yer: yer(r), v: x[key], doubt: !!x.doubt } : null; }));
+      });
+      const W = res.walls;
+      if (W) W.totals.filter(t => !t.doubt).forEach(t => grup('Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' · ' + t.mat : ''), 'm²',
+        W.plans.filter(P => !P.out).flatMap(P => P.rows.filter(r => !r.doubt && Math.abs(r.t - t.t) < 1e-6 && r.mat === t.mat).map(r => ({ yer: P.name, v: r.net, not: `${fmt(r.len)} m × ${fmt(P.h)} m${r.add ? ' + ' + fmt(r.add) : ''}${r.sub ? ' − ' + fmt(r.sub) : ''}` })))));
+      const F = res.facade;
+      if (F) grup('Dış cephe (sıva, boya ya da mantolama, yaklaşık)', 'm²', F.plans.map(P => ({ yer: P.name, v: P.net, doubt: P.doubt, not: `${fmt(P.perim)} m × ${fmt(P.H)} m − pencere ${fmt(P.winA)} − dış kapı ${fmt(P.doorA)}` })));
+      const D = res.dograma;
+      if (D) ['pencere', 'kapi'].forEach(k => { if (D[k].length) grup(dogTur(k) + ' doğraması', 'm²', D[k].map(e => ({ yer: (e.code || 'etiketsiz') + ' · ' + dogKat(e), c: e.adet, en: e.w, boy: e.h, v: e.alan, doubt: false, not: e.hDef ? 'yükseklik varsayılan' : '' }))); });
+      if (D && D.pencere.length && !res.totals.some(t => t.group === 'oda' && /^Denizlik/.test(t.kalem))) grup('Denizlik (pencere genişlikleri)', 'mtül', D.pencere.map(e => ({ yer: (e.code || 'etiketsiz') + ' · ' + dogKat(e), v: e.boy, not: e.adet + ' × ' + fmt(e.w) + ' m' })), 'yanlara taşma payı hariç');
+      const K = res.kalip;
+      if (K && K.rows && K.rows.length) {
+        const tips = [...new Set(K.rows.map(r => r.tip))];
+        const byKat = (tip, f) => { const m = new Map(); K.rows.filter(r => r.tip === tip && Number.isFinite(r[f])).forEach(r => m.set(r.kat || '', (m.get(r.kat || '') || 0) + r[f])); return [...m.entries()].map(([kat, v]) => ({ yer: kat || 'kalıp planı', v })); };
+        tips.forEach(tip => grup(tip + ' betonu', 'm³', byKat(tip, 'beton')));
+        tips.forEach(tip => grup(tip + ' kalıbı', 'm²', byKat(tip, 'kalip')));
+      }
+      const Dn = donatiHesap();
+      if (Dn && Dn.aktif && Dn.aktif.length) grup('Betonarme demiri', 'kg', Dn.aktif.map(r => ({ yer: 'Ø' + r.d, v: r.kg, not: `${r.adet} adet, ${fmt(r.boy)} m` })), 'çizimdeki donatı etiketlerinden');
+      if (sira) cetvel.push([{ v: 'Her imalatın altında yerleri ve ara toplamı vardır. Ara toplam formülü yalnız Durum sütunu boş satırları toplar; şüpheli satırlar ayrıca görünür. Doğramada Miktar = Benzer × En × Boy. Ayrıntılar ilgili sayfalarda.', s: 'w' }]);
+    }
+    return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, cetvel, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, elle, blok, mal } = exportRows();
+    const { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, cetvel, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
+      ...(cetvel.length > 2 ? [{ name: 'Metraj cetveli', cols: [6, 52, 10, 10, 12, 14, 8, 10, 46], rows: cetvel, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Proje kontrolü', cols: [120], rows: kontrol.map(r => r.map(c => typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true },
       ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: Math.max(0, kalip.findIndex((r, i) => i > 0 && !r.length)) || undefined, titles: 1, landscape: true, fit: true }] : []),
       ...(duvar.length ? [{ name: 'Duvar', cols: [22, 12, 12, 12, 12, 16, 16, 12, 10, 40], rows: duvar, freeze: 1, filter: 1, filterEnd: duvar.filterEnd, titles: 1, fit: true }] : []),
