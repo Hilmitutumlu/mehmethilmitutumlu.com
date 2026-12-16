@@ -442,22 +442,46 @@
     let g = `<polygon points="${pts.map(p => X(p).toFixed(1) + ',' + Y(p).toFixed(1)).join(' ')}" fill="#eef4ff" stroke="#1f2937" stroke-width="1.5"/>`;
     const n = pts.length;
     const minL = n > 14 ? 0.5 : 0.25;
+    // ölçü yazıları: uzun kenardan başlayarak yerleştir; çakışan yazıyı dışa ve kenar boyunca kaydır, yer yoksa atla
+    const labs = [];
     for (let i = 0; i < n; i++) {
       const a = pts[i], b = pts[(i + 1) % n];
       const L = Math.hypot(b.x - a.x, b.y - a.y);
-      if (L < minL) continue;
+      if (L >= minL) labs.push({ a, b, L });
+    }
+    labs.sort((p, q) => q.L - p.L);
+    const placed = [], skipped = [];
+    const hit = (A, B) => A.x0 < B.x1 && B.x0 < A.x1 && A.y0 < B.y1 && B.y0 < A.y1;
+    for (const { a, b, L } of labs) {
       const ax = X(a), ay = Y(a), bx = X(b), by = Y(b);
       const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+      const ux = dx / l, uy = dy / l;
       // dışa dönük normal (ekranda y aşağı; saat yönü tersi poligon ekranda saat yönü)
       let nx = -dy / l, ny = dx / l;
       // yazıyı her zaman oda dışına koy: kenar ortasından biraz ötedeki nokta odanın içindeyse yönü çevir
       const tx = (ax + bx) / 2 + nx * 3, ty = (ay + by) / 2 + ny * 3;
       const inside = C.inPoly({ x: x0 + (tx - ox) / sc, y: y0 + (Hh - oy - ty) / sc }, pts);
       if (!inside) { nx = -nx; ny = -ny; }
-      const mx = (ax + bx) / 2 - nx * 12, my = (ay + by) / 2 - ny * 12;
       let ang = Math.atan2(dy, dx) * 180 / Math.PI;
       if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-      g += `<text class="dimt" x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})">${fmt(L)}</text>`;
+      const txt = fmt(L), tw = txt.length * 6.2 + 4, th = 13;
+      const ca = Math.abs(Math.cos(ang * Math.PI / 180)), sa = Math.abs(Math.sin(ang * Math.PI / 180));
+      const bw = ca * tw + sa * th, bh = sa * tw + ca * th;
+      let ok = null;
+      for (const off of [12, 24, 36]) {
+        for (const sl of [0, 0.7, -0.7]) {
+          const mx = (ax + bx) / 2 - nx * off + ux * sl * tw, my = (ay + by) / 2 - ny * off + uy * sl * tw;
+          const box = { x0: mx - bw / 2, x1: mx + bw / 2, y0: my - bh / 2, y1: my + bh / 2 };
+          if (box.x0 < 0 || box.x1 > W || box.y0 < 16 || box.y1 > Hh - 14) continue;
+          if (placed.some(p => hit(p, box))) continue;
+          ok = { mx, my, box }; break;
+        }
+        if (ok) break;
+      }
+      if (!ok) { skipped.push(L); continue; }
+      placed.push(ok.box);
+      const { mx, my } = ok;
+      g += `<text class="dimt" x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})">${txt}</text>`;
     }
     // kapı ve pencereler: en yakın kenara izdüşüm
     const mark = (o, cls) => {
@@ -484,6 +508,7 @@
     g += `<text class="nm" x="${X(ip).toFixed(1)}" y="${(Y(ip) - 4).toFixed(1)}" text-anchor="middle">${escH(nm)}</text>`;
     g += `<text class="ar" x="${X(ip).toFixed(1)}" y="${(Y(ip) + 11).toFixed(1)}" text-anchor="middle">${fmt(r.area)} m²</text>`;
     g += `<text class="sz" x="${W / 2}" y="${Hh - 4}" text-anchor="middle">dış ölçüler ${fmt(x1 - x0)} × ${fmt(y1 - y0)} m · çevre ${fmt(r.perim)} m · duvar yüksekliği ${fmt(r.h)} m</text>`;
+    if (skipped.length) g += `<text class="sz" x="${W - 6}" y="13" text-anchor="end">yer olmadığı için yazılmayan kısa kenarlar: ${skipped.slice(0, 6).map(v => fmt(v)).join(', ')}${skipped.length > 6 ? ' …' : ''} m</text>`;
     g += `<g class="leg"><line class="door" x1="6" y1="10" x2="20" y2="10"/><text x="24" y="13">kapı</text><line class="win" x1="56" y1="10" x2="70" y2="10"/><text x="74" y="13">pencere</text></g>`;
     return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escH(r.name)} ölçülü çizimi">${g}</svg>`;
   }
@@ -1042,6 +1067,7 @@
     return Array.from(map.values()).filter(o => !/^\*/.test(o.n)).sort((a, b) => b.pts.length - a.pts.length || a.n.localeCompare(b.n, 'tr'));
   }
   // katman katman adet: tek katmansa yalnız adı
+  function katYazi(o) { return Object.entries(o.byPlan).sort((p, q) => (p[0] ? 0 : 1) - (q[0] ? 0 : 1)).map(([n, c]) => `${n || 'plan dışı'}: ${c}`).join(' · '); }
   function katmanYazi(o) {
     const e = Object.entries(o.byLayer || {}).sort((a, b) => b[1] - a[1]);
     if (e.length <= 1) return e.length ? e[0][0] : '';
@@ -1060,7 +1086,7 @@
     S.blockRows = rows;
     if (!rows.length) { box.innerHTML = '<p class="hint">Çizimde blok (INSERT) yok.</p>'; return; }
     const plans = (S.model.plans || []).map(p => p.name);
-    box.innerHTML = `<div class="tablewrap"><table class="qty"><thead><tr><th></th><th>Blok adı</th><th class="n">Adet</th><th>Katman</th>${plans.length ? '<th>Katlara göre</th>' : ''}<th>Maliyete ekle</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((o, i) => `<tr data-i="${i}"><td class="blokres">${blokIkon(o.n)}</td><td>${escH(o.n)}</td><td class="n">${o.pts.length}</td><td class="note">${escH(katmanYazi(o))}</td>${plans.length ? `<td class="note">${escH(Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · '))}</td>` : ''}<td><input type="checkbox" data-b="mal"${S.blokMal[o.n] ? ' checked' : ''}></td><td><button type="button" class="btn small" data-b="goster">Planda göster</button></td></tr>`).join('')}</tbody></table></div>${rows.length > 400 ? `<p class="hint">İlk 400 blok gösterildi (toplam ${rows.length}).</p>` : ''}`;
+    box.innerHTML = `<div class="tablewrap"><table class="qty"><thead><tr><th></th><th>Blok adı</th><th class="n">Adet</th><th>Katman</th>${plans.length ? '<th>Katlara göre</th>' : ''}<th>Maliyete ekle</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((o, i) => `<tr data-i="${i}"><td class="blokres">${blokIkon(o.n)}</td><td>${escH(o.n)}</td><td class="n">${o.pts.length}</td><td class="note">${escH(katmanYazi(o))}</td>${plans.length ? `<td class="note">${escH(katYazi(o))}</td>` : ''}<td><input type="checkbox" data-b="mal"${S.blokMal[o.n] ? ' checked' : ''}></td><td><button type="button" class="btn small" data-b="goster">Planda göster</button></td></tr>`).join('')}</tbody></table></div>${rows.length > 400 ? `<p class="hint">İlk 400 blok gösterildi (toplam ${rows.length}).</p>` : ''}`;
     box.querySelectorAll('tr[data-i]').forEach(tr => {
       const o = rows[+tr.dataset.i];
       tr.querySelector('[data-b=goster]').addEventListener('click', () => { S.hl = { ad: o.n, pts: o.pts }; renderHighlight(); zoomTo(o.pts); planEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -1565,7 +1591,7 @@
     if ((S.blockRows || []).length) {
       const pn = (S.model.plans || []).map(p => p.name);
       blok.push([{ v: 'Blok adı', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Katman', s: 'h' }, ...(pn.length ? [{ v: 'Katlara göre', s: 'h' }] : [])]);
-      S.blockRows.forEach(o => blok.push([o.n, o.pts.length, katmanYazi(o), ...(pn.length ? [Object.entries(o.byPlan).filter(([n]) => n).map(([n, c]) => `${n}: ${c}`).join(' · ')] : [])]));
+      S.blockRows.forEach(o => blok.push([o.n, o.pts.length, katmanYazi(o), ...(pn.length ? [katYazi(o)] : [])]));
     }
     const mal = [];
     const C2 = costCalc();
