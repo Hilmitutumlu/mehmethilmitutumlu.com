@@ -1,0 +1,9 @@
+Bu klasördeki dosyalar @mlightcad/libredwg-web 0.9.12 paketinden alınmıştır.
+DWG dosyalarını tarayıcıda DXF'e çeviren LibreDWG kütüphanesinin WebAssembly sürümüdür.
+
+Lisans: GNU General Public License v3.0 (GPL-3.0)
+Kaynak kod: https://github.com/mlightcad/libredwg-web
+LibreDWG: https://www.gnu.org/software/libredwg/
+Lisans metni: https://www.gnu.org/licenses/gpl-3.0.html
+
+Bu dosyalar değiştirilmeden kopyalanmıştır.

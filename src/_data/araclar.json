@@ -5,6 +5,11 @@
     "tanim": "Oda ve kat düzenini çizerek metrajdan inşaat maliyeti; ruhsattan iskana süreç, belge örnekleri, ön proje çizimleri ve PDF rapor. Ev sahibi ve mühendis modları."
   },
   {
+    "url": "/metraj/",
+    "ad": "Metraj Aracı",
+    "tanim": "AutoCAD çizimini (DWG/DXF) yükleyin: oda oda taban, tavan ve duvar alanı (m²), çevre ve süpürgelik (mtül), şüpheli kalemler her iki birimde, genel toplam ve Excel çıktısı. Çizim tarayıcıda okunur."
+  },
+  {
     "url": "/hesaplamalar/",
     "ad": "Hesaplamalar",
     "tanim": "Jeodezik kubbe ve ferrocement yapılar için ön boyutlandırma ve metraj hesaplayıcıları."

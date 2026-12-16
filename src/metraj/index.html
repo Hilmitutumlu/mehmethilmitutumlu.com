@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
+<meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Metraj Aracı</h1>
+    <p class="lead">AutoCAD çizimini yükleyin. Araç odaları bulur, her odanın taban, tavan, duvar alanını (m²) ve çevre, süpürgelik, çizgi kalemlerini (mtül) ayrı ayrı çıkarır, en altta genel toplamı verir. Emin olamadığı kalemleri hem m² hem mtül olarak gösterir.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="girisKart">
+    <h2><span class="step">1</span> Çizim dosyası</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="dosya" accept=".dxf,.dwg,.pdf">
+      <strong>DWG ya da DXF dosyasını buraya bırakın veya seçmek için tıklayın</strong>
+      <span>Dosya bilgisayarınızdan hiçbir yere gönderilmez, tarayıcıda okunur.</span>
+    </label>
+    <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button></p>
+    <p class="msg" id="dosyaMsg" role="status"></p>
+    <details class="help">
+      <summary>Hangi dosyalar okunur, çizim nasıl hazırlanmalı?</summary>
+      <ul>
+        <li><b>DWG</b> doğrudan okunur (AutoCAD 2000 ile 2018 ve sonrası biçimleri). İlk açılışta okuyucu (yaklaşık 8 MB) bir kez indirilir.</li>
+        <li><b>DXF</b> en hızlı ve en güvenli yoldur: AutoCAD'de <i>Farklı Kaydet (SAVEAS)</i> → dosya türü <i>AutoCAD DXF</i>. İkili (binary) değil, normal DXF seçin.</li>
+        <li><b>PDF okunmaz.</b> PDF çıktısında ölçek, katmanlar ve kapalı oda sınırları kaybolduğu için metraj güvenilir çıkmaz. Aynı çizimin DWG ya da DXF dosyasını kullanın.</li>
+        <li>Yalnız <b>model alanı</b> okunur; antet ve kağıt alanı hesaba girmez. Bloklar (kapı, pencere) açılarak okunur.</li>
+        <li><b>En doğru sonuç:</b> her odanın iç sınırını <i>BOUNDARY (SINIR)</i> komutuyla kapalı çoklu çizgi yapıp <i>ODA</i> adlı bir katmana koyun, oda adını odanın içine yazın. Oda sınırı yoksa araç odaları duvar çizgilerinden ve oda adı yazılarından bulmaya çalışır.</li>
+        <li>Kapılar: 90°lik kapı yayı (kanat açılışı) kapı sayılır, genişliği yayın yarıçapıdır. Pencereler: adı ya da katmanı PENCERE/WINDOW olan bloklar.</li>
+        <li>Metraj kalemleri katman katman çıkar: kapalı şekil ve taramalar m², açık çizgiler mtül. Katman rollerini aşağıdaki tablodan değiştirebilirsiniz.</li>
+      </ul>
+    </details>
+  </section>
+
+  <div id="sonuc" class="hidden">
+    <section class="card" id="ayarKart">
+      <h2><span class="step">2</span> Ayarlar <small id="dosyaAdi"></small></h2>
+      <div class="grid4">
+        <label>Kat yüksekliği (m)
+          <input type="text" id="katH" autocomplete="off" inputmode="decimal">
+        </label>
+        <label>Çizim birimi
+          <select id="birim">
+            <option value="mm">milimetre (mm)</option>
+            <option value="cm">santimetre (cm)</option>
+            <option value="m">metre (m)</option>
+            <option value="inch">inç</option>
+            <option value="ft">fit</option>
+          </select>
+        </label>
+        <label>Kapı yüksekliği (m)
+          <input type="text" id="kapiH" autocomplete="off" value="2,10" inputmode="decimal">
+        </label>
+        <label>Pencere yüksekliği (m)
+          <input type="text" id="pencereH" autocomplete="off" value="1,50" inputmode="decimal">
+        </label>
+        <label>Odaları bulma
+          <select id="yontem">
+            <option value="auto">Otomatik</option>
+            <option value="poly">Oda sınırı katmanındaki kapalı çizgiler</option>
+            <option value="face">Duvar çizgileri ve oda adlarından</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="birimNot"></p>
+      <ul class="warn" id="uyarilar"></ul>
+      <details class="settings" id="katmanKutu">
+        <summary>Katmanlar ve rolleri <small id="katmanSay"></small></summary>
+        <p class="hint">Oda sınırı: odaların kapalı sınır çizgileri. Duvar: oda sınırı yoksa odaları bulmak için kullanılır. Metraj kalemi: içindeki şekiller oda oda ölçülür (otomatikte kapalı = m², açık = mtül, emin olunamayan = ikisi).</p>
+        <div class="tablewrap"><table class="layers" id="katmanTablo"><thead><tr><th>Katman</th><th>İçerik</th><th>Rol</th></tr></thead><tbody></tbody></table></div>
+      </details>
+    </section>
+
+    <section class="card" id="planKart">
+      <h2><span class="step">3</span> Plan <small>odaya tıklayınca metrajına gider · tekerlek ile yakınlaş, sürükle</small></h2>
+      <div class="planbar">
+        <button type="button" class="btn small" id="sigdir">Sığdır</button>
+        <label class="check inline"><input type="checkbox" id="tumCizim" checked> Tüm çizgileri göster</label>
+      </div>
+      <div id="plan" class="plan"></div>
+    </section>
+
+    <section class="card" id="odaKart">
+      <h2><span class="step">4</span> Oda oda metraj <small id="odaOzet"></small></h2>
+      <p class="hint">Oda adlarını ve oda yüksekliğini değiştirebilirsiniz. <span class="badge doubt">şüpheli</span> satırlar hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin.</p>
+      <div id="odalar"></div>
+    </section>
+
+    <section class="card" id="toplamKart">
+      <h2><span class="step">5</span> Genel toplam</h2>
+      <div class="tablewrap"><table class="qty" id="toplamTablo"></table></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="excelBtn">Excel'e aktar (.xlsx)</button>
+        <button type="button" class="btn" id="csvBtn">CSV indir</button>
+        <button type="button" class="btn" id="yazdirBtn">Yazdır</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="yukseklikSor" class="ask">
+  <form method="dialog" id="yukseklikForm">
+    <h3>Kat yüksekliği kaç metre?</h3>
+    <p class="hint">Duvar alanları (çevre × yükseklik) ve hacim bununla hesaplanır. Döşeme üstünden tavan altına net yüksekliği yazın. Farklı yükseklikteki odaları sonra tek tek değiştirebilirsiniz.</p>
+    <input type="text" id="soruH" autocomplete="off" inputmode="decimal" placeholder="ör. 2,80" required>
+    <p class="msg err" id="soruMsg"></p>
+    <div class="actions"><button type="submit" class="btn primary" id="soruTamam">Hesapla</button></div>
+  </form>
+</dialog>
+
+<footer class="wrap foot">
+  <p><a href="/yardimci-programlar/">← Yardımcı Programlar</a></p>
+  <p>Hesaplar yaklaşıktır ve çizimin doğruluğuna bağlıdır; ihale ve hakediş öncesi kontrol edin. DWG okuma <a href="https://github.com/mlightcad/libredwg-web">libredwg-web</a> (LibreDWG, GPL-3.0) ile yapılır.</p>
+</footer>
+
+<script src="dxf.js"></script>
+<script src="core.js"></script>
+<script src="xlsx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
