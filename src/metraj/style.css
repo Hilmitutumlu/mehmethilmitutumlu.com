@@ -206,3 +206,4 @@ td.note small { color: #6b7280; }
 }
 .qty input.finAd { width: 100%; min-width: 9em; padding: 4px 6px; font: inherit; border: 1px solid #c9ced6; border-radius: 4px; }
 .qty td.nw { white-space: nowrap; }
+@media (max-width: 640px) { #mahalTablo td.note { min-width: 420px; } }
