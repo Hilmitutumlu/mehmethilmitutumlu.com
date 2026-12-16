@@ -88,6 +88,7 @@ table.qty td.neg { color: var(--bad); }
 .plan .geo.dim { stroke: #c4ccd4; }
 .plan .lbl { font: 600 13px system-ui, sans-serif; fill: #12324f; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; }
 .plan .lbl .a { font-weight: 400; fill: #3d4b59; }
+.plan .lbl.gizli { display: none; }
 @media (max-width: 860px) { .plan { height: 360px; } }
 .plan.olcum { cursor: crosshair; }
 .plan.olcum .room { pointer-events: none; }

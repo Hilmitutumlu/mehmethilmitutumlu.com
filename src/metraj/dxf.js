@@ -164,7 +164,9 @@
       case 'TEXT': case 'ATTRIB': {
         const h = parseInt(first(g, 72, '0'), 10) || 0, vj = parseInt(first(g, 73, first(g, 74, '0')), 10) || 0;
         const p = (h || vj) && first(g, 11) !== undefined ? { x: f(11), y: f(21) } : { x: f(10), y: f(20) };
-        return Object.assign(base, { type: 'TEXT', src: type, p, h: f(40, 1), rot: f(50), text: cleanText(first(g, 1, ''), false), tag: first(g, 2, '') });
+        // çizim için hizalama: [yatay pay (0 sol, .5 orta, 1 sağ), düşey (0 taban, .5 orta, 1 üst)]
+        const al = p.x === f(10) && p.y === f(20) && !(h || vj) ? [0, 0] : [h === 1 || h === 4 ? 0.5 : h === 2 ? 1 : 0, h === 4 ? 0.5 : vj === 2 ? 0.5 : vj === 3 ? 1 : 0];
+        return Object.assign(base, { type: 'TEXT', src: type, p, h: f(40, 1), rot: f(50), al, text: cleanText(first(g, 1, ''), false), tag: first(g, 2, '') });
       }
       case 'MTEXT': {
         let t = '';
@@ -177,7 +179,9 @@
         const lines = cleanText(t, true).split('\n').length;
         const cx = p.x + (col === 0 ? w / 2 : col === 2 ? -w / 2 : 0) * (w ? 1 : 0);
         const cy = p.y + (row === 0 ? -hgt * lines / 2 : row === 2 ? hgt * lines / 2 : 0);
-        return Object.assign(base, { type: 'TEXT', src: 'MTEXT', p: { x: cx, y: cy }, h: hgt, rot: 0, text: cleanText(t, true) });
+        const dx = f(11), dy = f(21);
+        const drot = (dx || dy) ? Math.atan2(dy, dx) * 180 / Math.PI : f(50);
+        return Object.assign(base, { type: 'TEXT', src: 'MTEXT', p: { x: cx, y: cy }, h: hgt, rot: 0, drot, al: [w ? 0.5 : col / 2, 0.5], text: cleanText(t, true) });
       }
       case 'INSERT':
         return Object.assign(base, {

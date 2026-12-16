@@ -237,7 +237,7 @@
             break;
           }
           case 'TEXT':
-            if (e.text) out.push({ t: 'text', layer, p: ap(m, e.p), h: e.h * scaleOf(m), text: e.text, rot: ((e.rot || 0) + Math.atan2(m[1], m[0]) * 180 / Math.PI + 360) % 360, ins: insRef });
+            if (e.text) { const ia = Math.atan2(m[1], m[0]) * 180 / Math.PI; out.push({ t: 'text', layer, p: ap(m, e.p), h: e.h * scaleOf(m), text: e.text, rot: ((e.rot || 0) + ia + 360) % 360, dr: ((e.drot !== undefined ? e.drot : (e.rot || 0)) + ia + 360) % 360, al: e.al, ins: insRef }); }
             break;
           case 'DIM':
             if (!insRef) out.push({ t: 'dim', layer, a: ap(m, e.p13), b: ap(m, e.p14), p: ap(m, e.p11), dline: ap(m, e.p10), measure: e.measure, text: e.text, dtype: e.dtype, rot: e.rot });

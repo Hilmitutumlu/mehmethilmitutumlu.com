@@ -1,6 +1,7 @@
 /* Metraj Aracı – arka plan işçisi: ağır okuma ve hesap sayfayı dondurmadan burada yapılır. */
 /* global importScripts, MetrajEngine */
-importScripts('dxf.js', 'core.js', 'engine.js');
+const Q = self.location.search || '';
+importScripts('dxf.js' + Q, 'core.js' + Q, 'engine.js' + Q);
 
 let dwgLib = null;
 async function dwgConvert(bytes, progress) {

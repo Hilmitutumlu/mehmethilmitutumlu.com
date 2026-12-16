@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const C = window.MetrajCore;
+  // sürüm eki: tarayıcı eski dosyayı önbellekten vermesin
+  const VER = (() => { try { return new URL(document.currentScript.src).search; } catch (_) { return ''; } })();
   const $ = s => document.querySelector(s);
   const fmt = (v, d = 2) => C.fmt(v, d);
   const escH = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -61,7 +63,7 @@
       if (w !== undefined) return w;
       w = null;
       if (location.protocol === 'file:' || typeof Worker === 'undefined') return w;
-      try { w = new Worker('metraj-worker.js'); } catch (_) { w = null; return w; }
+      try { w = new Worker('metraj-worker.js' + VER); } catch (_) { w = null; return w; }
       w.onmessage = e => {
         const m = e.data || {}, p = pend.get(m.id);
         if (!p) return;
@@ -517,10 +519,27 @@
     svg.setAttribute('viewBox', `${cx - s * W / 2} ${cy - s * H / 2} ${s * W} ${s * H}`);
     const fs = s * 13;
     svg.querySelectorAll('.lbl').forEach(t => { t.style.fontSize = fs + 'px'; t.style.strokeWidth = fs * 0.25 + 'px'; t.querySelectorAll('tspan').forEach((x, i) => { if (i) x.setAttribute('dy', fs * 1.15); }); });
+    declutter(svg, fs);
     svg.querySelectorAll('.mlbl').forEach(t => { t.style.fontSize = fs * 0.9 + 'px'; t.style.strokeWidth = fs * 0.22 + 'px'; });
     svg.querySelectorAll('circle.pt').forEach(c => c.setAttribute('r', s * 4));
     svg.querySelectorAll('circle.hl').forEach(c => c.setAttribute('r', s * 7));
     scheduleDraw();
+  }
+  // Uzaktan bakınca üst üste binen oda adlarından küçük odanınkini gizle (büyük oda önce)
+  function declutter(svg, fs) {
+    const byKey = {};
+    ((S.res && S.res.rooms) || []).forEach(r => { byKey[r.key] = r; });
+    const L = [...svg.querySelectorAll('text.lbl')].map(t => {
+      const r = byKey[t.dataset.key] || {};
+      const w = Math.max(String(r.name || '').length, 9) * fs * 0.6, x = +t.getAttribute('x'), y = +t.getAttribute('y');
+      return { t, area: r.area || 0, x0: x - w / 2, x1: x + w / 2, y0: y - fs, y1: y + fs * 1.3 };
+    }).sort((a, b) => b.area - a.area);
+    const kept = [];
+    for (const l of L) {
+      const hit = kept.some(k => l.x0 < k.x1 && l.x1 > k.x0 && l.y0 < k.y1 && l.y1 > k.y0);
+      l.t.classList.toggle('gizli', hit);
+      if (!hit) kept.push(l);
+    }
   }
   // Büyük çizimlerde kaydırma/yakınlaştırma sırasında son çizilen görüntü kaydırılıp ölçeklenir,
   // hareket bitince tam çizim yapılır; böylece milyonlarca çizgide de sayfa akıcı kalır.
@@ -581,6 +600,48 @@
       }
       ctx.strokeStyle = style[cls][0]; ctx.lineWidth = style[cls][1] * dpr; ctx.stroke();
     }
+    drawTexts(ctx, a, bx, by, cw, ch, dpr, showAll);
+  }
+  // Çizimdeki yazılar ve ölçü rakamları (TEXT, MTEXT, ATTRIB, ölçü yazısı)
+  const TXT_COL = { wall: '#1d2733', geo: '#3f4a55', dim: '#5b6b7b' };
+  function drawTexts(ctx, a, bx, by, cw, ch, dpr, showAll) {
+    const T = S.extras && S.extras.texts;
+    if (!T || !T.length || !$('#yazilar').checked) return;
+    const D = S.draw, minPx = 3.2 * dpr, maxPx = 400 * dpr;
+    let drawn = 0;
+    ctx.save();
+    for (const t of T) {
+      const hp = t.h * a;
+      if (!(hp >= 0.7 * dpr) || hp > maxPx || !t.s) continue;
+      const cls = layerCls(t.l);
+      if (!showAll && cls !== 'wall') continue;
+      const sx = a * (t.x - D.ox) + bx, sy = by - a * (t.y - D.oy);
+      const lines = String(t.s).split('\n');
+      const wmax = Math.max(1, Math.max.apply(null, lines.map(l => l.length)));
+      const span = hp * wmax * 0.75 + hp * 1.6 * lines.length;
+      if (sx < -span || sx > cw + span || sy < -span || sy > ch + span) continue;
+      const al = t.a || [0, 0], fs = hp * 1.32, lh = hp * 1.6;
+      ctx.setTransform(1, 0, 0, 1, sx, sy);
+      if (t.r) ctx.rotate(-t.r * Math.PI / 180);
+      if (hp < minPx) {
+        // okunamayacak kadar küçük: yerini gri bir çizgiyle göster (yakınlaşınca yazı belirir)
+        const w = wmax * hp * 0.8, x0 = -w * (al[0] >= 0.75 ? 1 : al[0] >= 0.25 ? 0.5 : 0);
+        const yb = al[1] >= 0.75 ? hp : al[1] >= 0.25 ? hp / 2 : 0;
+        ctx.fillStyle = '#cfd6dd';
+        ctx.fillRect(x0, yb - hp * lines.length * 1.2, w, Math.max(0.5 * dpr, hp * 0.7 * lines.length));
+        if (++drawn > 20000) break;
+        continue;
+      }
+      ctx.font = `${fs.toFixed(1)}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
+      ctx.fillStyle = TXT_COL[cls] || TXT_COL.geo;
+      ctx.textAlign = al[0] >= 0.75 ? 'right' : al[0] >= 0.25 ? 'center' : 'left';
+      ctx.textBaseline = al[1] >= 0.75 ? 'top' : al[1] >= 0.25 ? 'middle' : 'alphabetic';
+      const n = lines.length;
+      let y0 = al[1] >= 0.75 ? 0 : al[1] >= 0.25 ? -(n - 1) * lh / 2 : -(n - 1) * lh;
+      for (let i = 0; i < n; i++) ctx.fillText(lines[i], 0, y0 + i * lh);
+      if (++drawn > 6000) break;
+    }
+    ctx.restore();
   }
   function updatePlanLabels() {
     if (!S.res) return;
@@ -597,6 +658,7 @@
   }
   $('#sigdir').addEventListener('click', () => { fit(); applyView(); });
   $('#tumCizim').addEventListener('change', () => { lastInteract = 0; scheduleDraw(); });
+  $('#yazilar').addEventListener('change', () => { lastInteract = 0; scheduleDraw(); });
   window.addEventListener('resize', () => applyView());
 
   // ekran ↔ dünya (metre, y yukarı)
