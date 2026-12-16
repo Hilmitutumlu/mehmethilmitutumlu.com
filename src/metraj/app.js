@@ -369,12 +369,13 @@
     if (!S.model) return;
     S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, supH: S.supH, onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
     { const po = id => { const k = (S.model.plans || []).findIndex(p => p.id === id); return k < 0 ? 999 : k; };
-      S.res.rooms.sort((a, b) => po(a.plan) - po(b.plan) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true })); }
+      S.res.rooms.sort((a, b) => po(a.plan) - po(b.plan) || (a.code ? 0 : 1) - (b.code ? 0 : 1) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true })); }
     renderRooms();
     renderKalip();
     renderDonati();
     renderDuvar();
     renderCephe();
+    renderDograma();
     renderTotals();
     renderCost();
     updatePlanLabels();
@@ -1366,6 +1367,27 @@
     $('#cepheNot').innerHTML = notes.map(n => `<p class="hint">${n}</p>`).join('');
   }
 
+  const dogTur = k => k === 'kapi' ? 'Kapı' : 'Pencere';
+  function dogKat(e) { return e.plans.map(([n, c]) => (n || 'plan dışı') + ': ' + c).join(' · '); }
+  function dogSum(list) { return list.reduce((a, e) => ({ adet: a.adet + e.adet, alan: a.alan + e.alan, boy: a.boy + e.boy }), { adet: 0, alan: 0, boy: 0 }); }
+  function renderDograma() {
+    const box = $('#dogramaKart');
+    const D = S.res && S.res.dograma;
+    if (!D) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const sk = dogSum(D.kapi), sp = dogSum(D.pencere);
+    $('#dogramaOzet').textContent = `· ${sk.adet} kapı, ${sp.adet} pencere`;
+    let h = '<thead><tr><th>Kod</th><th class="n">Genişlik (m)</th><th class="n">Yükseklik (m)</th><th class="n">Adet</th><th class="n">Toplam alan (m²)</th><th class="n">Toplam genişlik (mtül)</th><th>Katlara göre</th></tr></thead><tbody>';
+    ['pencere', 'kapi'].forEach(k => {
+      const L = D[k]; if (!L.length) return;
+      const t = dogSum(L);
+      h += `<tr class="sub"><td colspan="7">${k === 'kapi' ? 'Kapılar' : 'Pencereler'}</td></tr>`;
+      L.forEach(e => { h += `<tr class="${e.hDef ? 'doubt' : ''}"><td>${e.code ? escH(e.code) : '<i>etiketsiz</i>'}</td>${cell(e.w)}<td class="n">${fmt(e.h)}${e.hDef ? ' <small>(varsayılan)</small>' : ''}</td><td class="n">${e.adet}</td>${cell(e.alan)}${cell(e.boy)}<td class="note">${escH(dogKat(e))}${e.sill > 0 ? ' · parapet ' + fmt(e.sill) + ' m' : ''}</td></tr>`; });
+      h += `<tr class="total"><td>${dogTur(k)} toplamı</td><td></td><td></td><td class="n">${t.adet}</td>${cell(t.alan)}${cell(t.boy)}<td class="note">${k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu (yanlara taşma payı hariç)'}</td></tr>`;
+    });
+    $('#dogramaTablo').innerHTML = h + '</tbody>';
+  }
+
   // ---------------- toplam ----------------
   function renderTotals() {
     const res = S.res;
@@ -1417,6 +1439,12 @@
         h += `<tr><td>Dış cephe (sıva, boya ya da mantolama)</td>${cell(F.net)}${cell(F.perim)}<td class="note">pencere ve dış kapı düşülmüş · mtül = kat dış çevreleri toplamı</td></tr>`;
         if (F.netDoubt > 0.005) h += `<tr class="doubt"><td>Şüpheli cephe (bodrum)</td>${cell(F.netDoubt)}<td></td><td class="note"><span class="badge doubt">şüpheli</span> hesaba katılırsa toplam ${fmt(F.net + F.netDoubt)} m²</td></tr>`;
       } }
+    { const D = res.dograma;
+      if (D) {
+        h += '<tr class="sub"><td colspan="4">Doğrama (kapı ve pencere çizelgesi, ayrıntı 4f\'de)</td></tr>';
+        ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]);
+          h += `<tr><td>${dogTur(k)} doğraması (${t.adet} adet)</td>${cell(t.alan)}${cell(t.boy)}<td class="note">${k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu'} · ${escH(D[k].filter(e => e.code).slice(0, 10).map(e => e.code + ': ' + e.adet).join(', '))}</td></tr>`; });
+      } }
     { const D = donatiHesap();
       if (D && D.aktif && D.aktif.length) {
         h += '<tr class="sub"><td colspan="4">Donatı (çizimdeki etiketlerden, ayrıntı 4c\'de)</td></tr>';
@@ -1447,6 +1475,7 @@
     { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0); add('Donatı', 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
     if (res.walls) res.walls.totals.filter(t => !t.doubt).forEach(t => add('Duvar örgüsü', 'Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' ' + t.mat.toLocaleLowerCase('tr') : ''), [['m²', t.net], ['mtül', t.len]]));
     if (res.facade && res.facade.net > 0.005) add('Dış cephe', 'Dış cephe (sıva, boya ya da mantolama)', [['m²', res.facade.net], ['mtül', res.facade.perim]]);
+    if (res.dograma) ['pencere', 'kapi'].forEach(k => res.dograma[k].forEach(e => add('Doğrama', dogTur(k) + ' ' + (e.code || 'etiketsiz') + ' ' + fmt(e.w) + '×' + fmt(e.h), [['adet', e.adet], ['m²', e.alan], ['mtül', e.boy]])));
     manualGroups().forEach(g => add('Elle ölçüm', g.ad, [[g.birim, g.v]]));
     (S.blockRows || []).filter(o => S.blokMal[o.n]).forEach(o => add('Blok sayımı', o.n, [['adet', o.pts.length]]));
     return out;
@@ -1589,6 +1618,12 @@
         tot.push(['Dış cephe (sıva, boya ya da mantolama)', F.net, F.perim, '', '', 'pencere ve dış kapı düşülmüş · mtül = kat dış çevreleri toplamı']);
         if (F.netDoubt > 0.005) tot.push(['Şüpheli cephe (bodrum)', F.netDoubt, '', '', 'şüpheli', `hesaba katılırsa toplam ${fmt(F.net + F.netDoubt)} m²`]);
       } }
+    { const D = res.dograma;
+      if (D) {
+        if (tot[tot.length - 1].length) tot.push([]);
+        tot.push([{ v: 'Doğrama (ayrıntı Doğrama sayfasında)', s: 'b' }]);
+        ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]); tot.push([dogTur(k) + ' doğraması (' + t.adet + ' adet)', t.alan, t.boy, '', '', k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu']); });
+      } }
     const donati = [];
     { const D = donatiHesap();
       if (D && D.aktif && D.aktif.length) {
@@ -1678,13 +1713,27 @@
         cephe.push([{ v: 'Yaklaşık değerdir. Dış çevre oda sınırlarından bulundu: odalar ve aralarındaki duvarlar birleştirildi, dış duvar 25 cm kabul edildi, köşeler 5 cm hassasiyetle. Brüt = dış çevre × kat yüksekliği (kattan kata). Dış duvara yakın pencereler ve tek odaya açılan dış kapılar düşüldü.', s: 'w' }]);
         cephe.push([{ v: 'Parapet, saçak, balkon alnı, çatı katı duvarı ve pencere yanakları dahil değildir. Kesin metraj için görünüş çiziminden kontrol edin.', s: 'w' }]);
       } }
-    return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, elle, blok, mal };
+    const dograma = [];
+    { const D = res.dograma;
+      if (D) {
+        dograma.push([{ v: 'Tür', s: 'h' }, { v: 'Kod', s: 'h' }, { v: 'Genişlik (m)', s: 'h' }, { v: 'Yükseklik (m)', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Toplam alan (m²)', s: 'h' }, { v: 'Toplam genişlik (mtül)', s: 'h' }, { v: 'Yükseklik kaynağı', s: 'h' }, { v: 'Katlara göre', s: 'h' }]);
+        const r0 = dograma.length + 1;
+        ['pencere', 'kapi'].forEach(k => D[k].forEach(e => { const i = dograma.length + 1;
+          dograma.push([dogTur(k), e.code || 'etiketsiz', { v: e.w, s: 'n' }, { v: e.h, s: 'n' }, e.adet, { f: `C${i}*D${i}*E${i}`, v: e.alan, s: 'n' }, { f: `C${i}*E${i}`, v: e.boy, s: 'n' }, e.hDef ? 'varsayılan' : 'etiket', dogKat(e)]); }));
+        const rN = dograma.length; dograma.filterEnd = rN;
+        dograma.push([]);
+        ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]);
+          dograma.push([{ v: dogTur(k) + ' toplamı', s: 'b' }, '', '', '', { f: `SUMIF(A${r0}:A${rN},"${dogTur(k)}",E${r0}:E${rN})`, v: t.adet, s: 'bt' }, { f: `SUMIF(A${r0}:A${rN},"${dogTur(k)}",F${r0}:F${rN})`, v: t.alan, s: 'bt' }, { f: `SUMIF(A${r0}:A${rN},"${dogTur(k)}",G${r0}:G${rN})`, v: t.boy, s: 'bt' }, '', k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu (taşma payı hariç)']); });
+        dograma.push([]);
+        dograma.push([{ v: 'Ölçüler çizimdeki etiketlerden (genişlik/yükseklik cm). Etiketi olmayan kapının genişliği çizimden, yüksekliği varsayılan ' + fmt(D.doorH) + ' m; pencerede ' + fmt(D.winH) + ' m. İki odaya açılan kapı bir kez sayıldı.', s: 'w' }]);
+      } }
+    return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, elle, blok, mal } = exportRows();
+    const { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
@@ -1692,6 +1741,7 @@
       ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: Math.max(0, kalip.findIndex((r, i) => i > 0 && !r.length)) || undefined, titles: 1, landscape: true, fit: true }] : []),
       ...(duvar.length ? [{ name: 'Duvar', cols: [22, 12, 12, 12, 12, 16, 16, 12, 10, 40], rows: duvar, freeze: 1, filter: 1, filterEnd: duvar.filterEnd, titles: 1, fit: true }] : []),
       ...(cephe.length ? [{ name: 'Dış cephe', cols: [22, 14, 14, 10, 12, 14, 14, 12, 10, 50], rows: cephe, freeze: 1, filter: 1, filterEnd: cephe.filterEnd, titles: 1, fit: true }] : []),
+      ...(dograma.length ? [{ name: 'Doğrama', cols: [10, 12, 12, 12, 8, 14, 16, 14, 60], rows: dograma, freeze: 1, filter: 1, filterEnd: dograma.filterEnd, titles: 1, fit: true }] : []),
       ...(donati.length ? [{ name: 'Donatı', cols: [40, 10, 16, 10, 16, 50], rows: donati, freeze: 1, filter: 1, filterEnd: donati.filterEnd, titles: 1, fit: true }] : []),
       ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle, freeze: 1, titles: 1, fit: true }] : []),
       ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, titles: 1, fit: true }] : []),

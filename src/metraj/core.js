@@ -1869,6 +1869,26 @@
     };
     res.rooms.filter(r => !r.off).forEach(r => r.rows.forEach(row => addT(row)));
     res.outside.rows.forEach(row => addT(row, true));
+    // kapı ve pencere çizelgesi (doğrama): tip ve ölçüye göre, kat kat
+    const roomPlan = new Map(res.rooms.filter(r => !r.off).map(r => [r.key, r.planName || '']));
+    const pNames = (model.plans || []).map(p => p.name), pOrd = n => { const i = pNames.indexOf(n); return i < 0 ? 999 : i; };
+    const dogramaOf = (t, kind) => {
+      if (!t || !t.set) return [];
+      const g = new Map();
+      t.set.forEach(o => {
+        const hh = o.h || (kind === 'kapi' ? doorH : winH);
+        const k = (o.code || '') + '|' + o.w.toFixed(2) + '|' + hh.toFixed(2) + '|' + (o.h ? '' : 'v');
+        let e = g.get(k);
+        if (!e) { e = { code: o.code || '', w: o.w, h: hh, hDef: !o.h, sill: o.sill, adet: 0, plans: new Map() }; g.set(k, e); }
+        e.adet++;
+        const pn = (o.rooms || []).map(x => roomPlan.get(x)).find(x => x !== undefined) || '';
+        e.plans.set(pn, (e.plans.get(pn) || 0) + 1);
+      });
+      return [...g.values()].map(e => Object.assign(e, { alan: e.w * e.h * e.adet, boy: e.w * e.adet, plans: [...e.plans.entries()].sort((x, y) => pOrd(x[0]) - pOrd(y[0])) }))
+        .sort((a, b) => (a.code ? 0 : 1) - (b.code ? 0 : 1) || a.code.localeCompare(b.code, 'tr', { numeric: true }) || b.w - a.w);
+    };
+    res.dograma = { kapi: dogramaOf(tot.get('Kapı|'), 'kapi'), pencere: dogramaOf(tot.get('Pencere|'), 'pencere'), doorH, winH };
+    if (!res.dograma.kapi.length && !res.dograma.pencere.length) res.dograma = null;
     for (const t of tot.values()) {
       if (!t.set) continue;
       const by = new Map();
