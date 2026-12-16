@@ -204,3 +204,5 @@ td.note small { color: #6b7280; }
   table.qty td:first-child, table.qty th:first-child { min-width: 110px; }
   table.qty th { white-space: nowrap; }
 }
+.qty input.finAd { width: 100%; min-width: 9em; padding: 4px 6px; font: inherit; border: 1px solid #c9ced6; border-radius: 4px; }
+.qty td.nw { white-space: nowrap; }

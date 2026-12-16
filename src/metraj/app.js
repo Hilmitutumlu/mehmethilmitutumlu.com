@@ -241,7 +241,7 @@
       S.roles = Object.assign({}, info.roles);
       S.unit = info.unitInfo.unit;
       if (req.pdf) { S.unit = 'm'; Object.assign(S.roles, req.pdf.roller || {}); }
-      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
+      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.finAd = {}; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
       // bu dosya için daha önce yapılan düzeltmeler
       try { applySaved(JSON.parse(localStorage.getItem(S.fileKey) || 'null')); } catch (_) { /* yok say */ }
       S.doorH = parseNum(localStorage.getItem(LS + 'doorH')) || 2.1;
@@ -314,6 +314,7 @@
     S.manual = Array.isArray(saved.manual) ? saved.manual : [];
     S.blokMal = saved.blokMal || {};
     S.donatiOff = saved.donatiOff || {};
+    S.finAd = saved.finAd || {};
     if (saved.sade !== undefined) S.sadeSaved = saved.sade;
     if (saved.H > 0) S.savedH = saved.H;
   }
@@ -372,7 +373,7 @@
     try { localStorage.setItem(S.fileKey, JSON.stringify(workState())); } catch (_) { /* dolu */ }
   }
   function workState() {
-    return { roles: S.roles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, H: S.H };
+    return { roles: S.roles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, H: S.H };
   }
   $('#katH').addEventListener('change', e => {
     const v = parseNum(e.target.value);
@@ -444,6 +445,7 @@
     renderDuvar();
     renderCephe();
     renderDograma();
+    renderMahal();
     renderTotals();
     renderCost();
     updatePlanLabels();
@@ -1233,6 +1235,7 @@
     all.forEach(row => { if (row.group === 'katman') row.__orig = origOf.get(row.roomKey + '|' + row.layer) || (row.roomKey + '|' + row.layer); });
   }
 
+  const finYazi = f => { if (!f) return ''; const p = MAHAL_TUR.filter(([k]) => f[k]).map(([k, tur]) => tur.toLocaleLowerCase('tr') + ' ' + f[k] + (finAdi(k, f[k]) ? ' (' + finAdi(k, f[k]) + ')' : '')); return p.length ? ' · ' + escH(p.join(', ')) : ''; };
   function renderRooms() {
     const res = S.res;
     attachOrig(res);
@@ -1271,7 +1274,7 @@
           <label class="sm">Ek düşüm (m²)<input type="text" inputmode="decimal" data-f="extra" value="${ov.extraDeduct ? fmtIn(ov.extraDeduct) : ''}" placeholder="0"></label>
           <label class="check inline"><input type="checkbox" data-f="wet"${r.wet ? ' checked' : ''}> Islak hacim (duvar seramik)</label>
           <label class="check inline"><input type="checkbox" data-f="on"${r.off ? '' : ' checked'}> Hesaba kat</label>
-          <span class="facts">${escH(r.planName ? r.planName + ' · ' : '')}${escH(doors)} · ${escH(wins)} · kat yük. ${fmt(r.H)} m (${escH(r.Hsrc || '')}) · ${escH(r.src)}${r.drawnArea ? ` · çizimde yazan ${fmt(r.drawnArea)} m²` : ''}</span>
+          <span class="facts">${escH(r.planName ? r.planName + ' · ' : '')}${escH(doors)} · ${escH(wins)} · kat yük. ${fmt(r.H)} m (${escH(r.Hsrc || '')}) · ${escH(r.src)}${r.drawnArea ? ` · çizimde yazan ${fmt(r.drawnArea)} m²` : ''}${finYazi(r.fin)}</span>
         </div>
         ${r.doubts.length ? `<ul class="doubts">${r.doubts.map(d => `<li>${escH(d)}</li>`).join('')}</ul>` : ''}
         <div class="roombody"><div class="sketch">${roomSketch(r)}</div>
@@ -1456,6 +1459,41 @@
     $('#dogramaTablo').innerHTML = h + '</tbody>';
   }
 
+  // ---------------- mahal listesi ----------------
+  const MAHAL_TUR = [['doseme', 'Döşeme', 'm²'], ['duvar', 'Duvar', 'm²'], ['tavan', 'Tavan', 'm²'], ['supurgelik', 'Süpürgelik', 'mtül']];
+  const finKey = (k, tip) => k + '|' + tip;
+  const finAdi = (k, tip) => { const a = S.finAd && S.finAd[finKey(k, tip)]; return a && a.trim() ? a.trim() : ''; };
+  const mahalKalem = (k, tur, tip) => { const a = finAdi(k, tip); return tur + ' ' + tip + (a ? ' (' + a + ')' : ''); };
+  function renderMahal() {
+    const box = $('#mahalKart');
+    const M = S.res && S.res.mahal;
+    if (!M) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const nTip = MAHAL_TUR.reduce((s, [k]) => s + M[k].length, 0);
+    $('#mahalOzet').textContent = `· ${nTip} tip`;
+    let h = '<thead><tr><th>Tür</th><th>Tip</th><th>Açıklama (siz yazın)</th><th class="n">Oda</th><th class="n">Miktar</th><th>Birim</th><th>Odalar</th></tr></thead><tbody>';
+    MAHAL_TUR.forEach(([k, tur, birim]) => {
+      const L = M[k]; if (!L.length) return;
+      h += `<tr class="sub"><td colspan="7">${tur}</td></tr>`;
+      L.forEach(e => {
+        const v = birim === 'mtül' ? e.mtul : e.m2;
+        const od = e.odalar.slice(0, 8).join(', ') + (e.odalar.length > 8 ? ` … (+${e.odalar.length - 8})` : '');
+        h += `<tr><td>${tur}</td><td class="nw">${escH(e.tip)}</td><td><input type="text" class="finAd" data-k="${escH(finKey(k, e.tip))}" value="${escH(finAdi(k, e.tip))}" placeholder="tip adı" aria-label="${escH(tur + ' ' + e.tip)} açıklaması"></td><td class="n">${e.adet}</td>${cell(v)}<td>${birim}</td><td class="note">${escH(od)}</td></tr>`;
+      });
+      const t = L.reduce((s, e) => s + (birim === 'mtül' ? e.mtul : e.m2), 0);
+      h += `<tr class="total"><td>${tur} toplamı</td><td></td><td></td><td class="n">${L.reduce((s, e) => s + e.adet, 0)}</td>${cell(t)}<td>${birim}</td><td class="note">${M[k + 'Eksik'] ? M[k + 'Eksik'] + ' odada ' + tur.toLocaleLowerCase('tr') + ' tipi yazılı değil' : ''}</td></tr>`;
+    });
+    $('#mahalTablo').innerHTML = h + '</tbody>';
+    const eks = (S.res.rooms || []).filter(r => !r.off && !(r.fin && Object.keys(r.fin).length)).map(r => r.name);
+    $('#mahalNot').innerHTML = eks.length ? `<p class="hint">Kaplama tipi yazılı olmayan odalar: ${escH(eks.slice(0, 12).join(', '))}${eks.length > 12 ? ' …' : ''}. Bu odalar mahal listesine girmez, diğer metrajlarda vardır.</p>` : '';
+  }
+  $('#mahalTablo').addEventListener('change', e => {
+    const t = e.target; if (!t.classList || !t.classList.contains('finAd')) return;
+    S.finAd = S.finAd || {}; S.finAd[t.dataset.k] = t.value;
+    save();
+    renderRooms(); renderTotals(); renderCost();
+  });
+
   // ---------------- toplam ----------------
   function renderTotals() {
     const res = S.res;
@@ -1513,6 +1551,11 @@
         ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]);
           h += `<tr><td>${dogTur(k)} doğraması (${t.adet} adet)</td>${cell(t.alan)}${cell(t.boy)}<td class="note">${k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu'} · ${escH(D[k].filter(e => e.code).slice(0, 10).map(e => e.code + ': ' + e.adet).join(', '))}</td></tr>`; });
       } }
+    { const M = res.mahal;
+      if (M) {
+        h += '<tr class="sub"><td colspan="4">Mahal listesi (kaplama tiplerine göre, ayrıntı 4g\'de)</td></tr>';
+        MAHAL_TUR.forEach(([k, tur, birim]) => M[k].forEach(e => { h += `<tr><td>${escH(mahalKalem(k, tur, e.tip))}</td>${birim === 'm²' ? cell(e.m2) : '<td></td>'}${birim === 'mtül' ? cell(e.mtul) : '<td></td>'}<td class="note">${e.adet} oda</td></tr>`; }));
+      } }
     { const D = donatiHesap();
       if (D && D.aktif && D.aktif.length) {
         h += '<tr class="sub"><td colspan="4">Donatı (çizimdeki etiketlerden, ayrıntı 4c\'de)</td></tr>';
@@ -1536,7 +1579,7 @@
   function costItems() {
     const res = S.res, out = [];
     if (!res) return out;
-    const add = (src, kalem, ops) => { const o = ops.filter(x => x[1] !== undefined && Number.isFinite(x[1]) && Math.abs(x[1]) > 1e-9); if (o.length) out.push({ key: src + '|' + kalem, src, kalem, ops: o }); };
+    const add = (src, kalem, ops, key) => { const o = ops.filter(x => x[1] !== undefined && Number.isFinite(x[1]) && Math.abs(x[1]) > 1e-9); if (o.length) out.push({ key: src + '|' + (key || kalem), src, kalem, ops: o }); };
     res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem) && !(res.dograma && /^(Kapı|Pencere)$/.test(t.kalem))).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3], ['adet', t.adet]]));
     res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
     if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
@@ -1544,6 +1587,7 @@
     if (res.walls) res.walls.totals.filter(t => !t.doubt).forEach(t => add('Duvar örgüsü', 'Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' ' + t.mat.toLocaleLowerCase('tr') : ''), [['m²', t.net], ['mtül', t.len]]));
     if (res.facade && res.facade.net > 0.005) add('Dış cephe', 'Dış cephe (sıva, boya ya da mantolama)', [['m²', res.facade.net], ['mtül', res.facade.perim]]);
     if (res.dograma) ['pencere', 'kapi'].forEach(k => res.dograma[k].forEach(e => add('Doğrama', dogTur(k) + ' ' + (e.code || 'etiketsiz') + ' ' + fmt(e.w) + '×' + fmt(e.h), [['adet', e.adet], ['m²', e.alan], ['mtül', e.boy]])));
+    if (res.mahal) MAHAL_TUR.forEach(([k, tur, birim]) => res.mahal[k].forEach(e => add('Mahal listesi', mahalKalem(k, tur, e.tip), [[birim, birim === 'mtül' ? e.mtul : e.m2]], tur + ' ' + e.tip)));
     manualGroups().forEach(g => add('Elle ölçüm', g.ad, [[g.birim, g.v]]));
     (S.blockRows || []).filter(o => S.blokMal[o.n]).forEach(o => add('Blok sayımı', o.n, [['adet', o.pts.length]]));
     return out;
@@ -1692,6 +1736,12 @@
         tot.push([{ v: 'Doğrama (ayrıntı Doğrama sayfasında)', s: 'b' }]);
         ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]); tot.push([dogTur(k) + ' doğraması (' + t.adet + ' adet)', t.alan, t.boy, '', '', k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu']); });
       } }
+    { const M = res.mahal;
+      if (M) {
+        if (tot[tot.length - 1].length) tot.push([]);
+        tot.push([{ v: 'Mahal listesi (kaplama tiplerine göre, ayrıntı Mahal listesi sayfasında)', s: 'b' }]);
+        MAHAL_TUR.forEach(([k, tur, birim]) => M[k].forEach(e => tot.push([mahalKalem(k, tur, e.tip), birim === 'm²' ? e.m2 : '', birim === 'mtül' ? e.mtul : '', '', '', e.adet + ' oda'])));
+      } }
     const donati = [];
     { const D = donatiHesap();
       if (D && D.aktif && D.aktif.length) {
@@ -1795,6 +1845,23 @@
         dograma.push([]);
         dograma.push([{ v: 'Ölçüler çizimdeki etiketlerden (genişlik/yükseklik cm). Etiketi olmayan kapının genişliği çizimden, yüksekliği varsayılan ' + fmt(D.doorH) + ' m; pencerede ' + fmt(D.winH) + ' m. İki odaya açılan kapı bir kez sayıldı.', s: 'w' }]);
       } }
+    const mahal = [];
+    { const M = res.mahal;
+      if (M) {
+        const inc = res.rooms.filter(r => !r.off);
+        mahal.push([{ v: 'Kat', s: 'h' }, { v: 'Oda', s: 'h' }, { v: 'Döşeme tipi', s: 'h' }, { v: 'Zemin (m²)', s: 'h' }, { v: 'Duvar tipi', s: 'h' }, { v: 'Duvar net (m²)', s: 'h' }, { v: 'Tavan tipi', s: 'h' }, { v: 'Tavan (m²)', s: 'h' }, { v: 'Süpürgelik tipi', s: 'h' }, { v: 'Süpürgelik (mtül)', s: 'h' }]);
+        const r0 = mahal.length + 1;
+        inc.forEach(r => { const f = r.fin || {}; const sr = r.rows.find(x => x.kalem === 'Süpürgelik');
+          mahal.push([r.planName || '', r.name, f.doseme || '', { v: r.area, s: 'n' }, f.duvar || '', { v: r.wallN || 0, s: 'n' }, f.tavan || '', { v: r.area, s: 'n' }, f.supurgelik || '', { v: sr ? sr.mtul || 0 : 0, s: 'n' }]); });
+        const rN = mahal.length; mahal.filterEnd = rN;
+        mahal.push([]);
+        mahal.push([{ v: 'Tür', s: 'h' }, { v: 'Tip', s: 'h' }, { v: 'Açıklama', s: 'h' }, { v: 'Oda sayısı', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }]);
+        const kol = { doseme: ['C', 'D'], duvar: ['E', 'F'], tavan: ['G', 'H'], supurgelik: ['I', 'J'] };
+        MAHAL_TUR.forEach(([k, tur, birim]) => M[k].forEach(e => { const i = mahal.length + 1, [tc, vc] = kol[k];
+          mahal.push([tur, e.tip, finAdi(k, e.tip), { f: `COUNTIF(${tc}${r0}:${tc}${rN},B${i})`, v: e.adet }, { f: `SUMIF(${tc}${r0}:${tc}${rN},B${i},${vc}${r0}:${vc}${rN})`, v: birim === 'mtül' ? e.mtul : e.m2, s: 'bt' }, birim]); }));
+        mahal.push([]);
+        mahal.push([{ v: 'Tipler odaların içindeki "Döş / Duv / Tav / Süp" yazılarından okundu. Döşeme ve tavan oda alanı, duvar net duvar alanı (kapı ve pencere düşülmüş), süpürgelik oda çevresi (kapılar düşülmüş). Açıklama sütunu araçta yazdığınız addır; tipin karşılığı çizimde yoksa elle doldurun. Tipi boş odalar toplama girmez.', s: 'w' }]);
+      } }
     // metraj cetveli: imalat imalat, altında yerleri; ara toplam formüllü (Durum boş olanlar toplanır)
     const cetvel = [[{ v: 'Sıra', s: 'h' }, { v: 'İmalatın cinsi / yeri', s: 'h' }, { v: 'Benzer (adet)', s: 'h' }, { v: 'En (m)', s: 'h' }, { v: 'Boy / yük. (m)', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Açıklama', s: 'h' }]];
     { let sira = 0;
@@ -1827,6 +1894,9 @@
       const D = res.dograma;
       if (D) ['pencere', 'kapi'].forEach(k => { if (D[k].length) grup(dogTur(k) + ' doğraması', 'm²', D[k].map(e => ({ yer: (e.code || 'etiketsiz') + ' · ' + dogKat(e), c: e.adet, en: e.w, boy: e.h, v: e.alan, doubt: false, not: e.hDef ? 'yükseklik varsayılan' : '' }))); });
       if (D && D.pencere.length && !res.totals.some(t => t.group === 'oda' && /^Denizlik/.test(t.kalem))) grup('Denizlik (pencere genişlikleri)', 'mtül', D.pencere.map(e => ({ yer: (e.code || 'etiketsiz') + ' · ' + dogKat(e), v: e.boy, not: e.adet + ' × ' + fmt(e.w) + ' m' })), 'yanlara taşma payı hariç');
+      const Mh = res.mahal;
+      if (Mh) MAHAL_TUR.forEach(([k, tur, birim]) => Mh[k].forEach(e => grup(mahalKalem(k, tur, e.tip), birim,
+        inc.filter(r => r.fin && r.fin[k] === e.tip).map(r => { const sr = r.rows.find(x => x.kalem === 'Süpürgelik'); return { yer: yer(r), v: k === 'duvar' ? (r.wallN || 0) : k === 'supurgelik' ? (sr ? sr.mtul || 0 : 0) : r.area }; }), 'mahal listesinden (kaplama tipi)')));
       const K = res.kalip;
       if (K && K.rows && K.rows.length) {
         const tips = [...new Set(K.rows.map(r => r.tip))];
@@ -1838,13 +1908,13 @@
       if (Dn && Dn.aktif && Dn.aktif.length) grup('Betonarme demiri', 'kg', Dn.aktif.map(r => ({ yer: 'Ø' + r.d, v: r.kg, not: `${r.adet} adet, ${fmt(r.boy)} m` })), 'çizimdeki donatı etiketlerinden');
       if (sira) cetvel.push([{ v: 'Her imalatın altında yerleri ve ara toplamı vardır. Ara toplam formülü yalnız Durum sütunu boş satırları toplar; şüpheli satırlar ayrıca görünür. Doğramada Miktar = Benzer × En × Boy. Ayrıntılar ilgili sayfalarda.', s: 'w' }]);
     }
-    return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, cetvel, elle, blok, mal };
+    return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, mahal, cetvel, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, cetvel, elle, blok, mal } = exportRows();
+    const { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, mahal, cetvel, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
@@ -1854,6 +1924,7 @@
       ...(duvar.length ? [{ name: 'Duvar', cols: [22, 12, 12, 12, 12, 16, 16, 12, 10, 40], rows: duvar, freeze: 1, filter: 1, filterEnd: duvar.filterEnd, titles: 1, fit: true }] : []),
       ...(cephe.length ? [{ name: 'Dış cephe', cols: [22, 14, 14, 10, 12, 14, 14, 12, 10, 50], rows: cephe, freeze: 1, filter: 1, filterEnd: cephe.filterEnd, titles: 1, fit: true }] : []),
       ...(dograma.length ? [{ name: 'Doğrama', cols: [10, 12, 12, 12, 8, 14, 16, 14, 60], rows: dograma, freeze: 1, filter: 1, filterEnd: dograma.filterEnd, titles: 1, fit: true }] : []),
+      ...(mahal.length ? [{ name: 'Mahal listesi', cols: [16, 30, 12, 12, 12, 14, 12, 12, 14, 14], rows: mahal, freeze: 1, filter: 1, filterEnd: mahal.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       ...(donati.length ? [{ name: 'Donatı', cols: [40, 10, 16, 10, 16, 50], rows: donati, freeze: 1, filter: 1, filterEnd: donati.filterEnd, titles: 1, fit: true }] : []),
       ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle, freeze: 1, titles: 1, fit: true }] : []),
       ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, titles: 1, fit: true }] : []),

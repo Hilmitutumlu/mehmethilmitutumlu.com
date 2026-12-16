@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612161737">
+<link rel="stylesheet" href="style.css?v=202612161747">
 </head>
 <body>
 <header class="top">
@@ -188,6 +188,13 @@
       <div class="tablewrap"><table class="qty" id="dogramaTablo"></table></div>
     </section>
 
+    <section class="card hidden" id="mahalKart">
+      <h2><span class="step">4g</span> Mahal listesi (kaplama tipleri) <small id="mahalOzet"></small></h2>
+      <p class="hint">Odaların içindeki "Döş / Duv / Tav / Süp" yazılarından her odanın kaplama tipi okunur ve aynı tipler toplanır. Döşeme ve tavan oda alanından, duvar net duvar alanından (kapı ve pencere düşülmüş), süpürgelik oda çevresinden gelir. Tiplerin ne olduğunu (ör. Tip1 = granit seramik) açıklama kutusuna yazabilirsiniz; Excel'e ve maliyete bu ad gider.</p>
+      <div class="tablewrap"><table class="qty" id="mahalTablo"></table></div>
+      <div id="mahalNot"></div>
+    </section>
+
     <section class="card" id="toplamKart">
       <h2><span class="step">5</span> Genel toplam</h2>
       <div class="tablewrap"><table class="qty" id="toplamTablo"></table></div>
@@ -228,10 +235,10 @@
   <p id="turMetin"></p>
   <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
 </div>
-<script src="dxf.js?v=202612161737"></script>
-<script src="core.js?v=202612161737"></script>
-<script src="engine.js?v=202612161737"></script>
-<script src="xlsx.js?v=202612161737"></script>
-<script src="app.js?v=202612161737"></script>
+<script src="dxf.js?v=202612161747"></script>
+<script src="core.js?v=202612161747"></script>
+<script src="engine.js?v=202612161747"></script>
+<script src="xlsx.js?v=202612161747"></script>
+<script src="app.js?v=202612161747"></script>
 </body>
 </html>

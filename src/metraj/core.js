@@ -554,6 +554,38 @@
     return p.r >= 0.45 && p.r <= 1.5 && deg >= 70 && deg <= 110;
   }
 
+  // Oda içindeki kaplama yazıları: "Döş : Tip 1", "DUV: 2 kat ipek mat boya", "Tav : Tip 3" (mahal bilgisi)
+  const FIN_RX = /^(DOSEME|DOS|ZEMIN|ZEM|DUVAR|DUV|TAVAN|TAV|SUPURGELIK|SUP)\s*[:.]\s*(.*)$/;
+  const FIN_KEY = { DOSEME: 'doseme', DOS: 'doseme', ZEMIN: 'doseme', ZEM: 'doseme', DUVAR: 'duvar', DUV: 'duvar', TAVAN: 'tavan', TAV: 'tavan', SUPURGELIK: 'supurgelik', SUP: 'supurgelik' };
+  function readFinish(r, texts) {
+    const fin = {};
+    for (const t of r.texts) {
+      const lines = String(t.text || '').split('\n');
+      lines.forEach((ln, li) => {
+        const m = norm(ln).trim().match(FIN_RX);
+        if (!m) return;
+        const key = FIN_KEY[m[1]];
+        if (fin[key]) return;
+        let val = ln.slice(ln.search(/[:.]/) + 1).trim();
+        if (!val && lines.length === 1) {
+          // değer yanındaki ayrı yazıda: aynı satırda, sağda en yakın yazı
+          const h = Math.max(t.h || 0.1, 0.05);
+          let best = null, bd = 1e9;
+          for (const u of texts) {
+            if (u === t || !u.text) continue;
+            const dy = Math.abs(u.p.y - t.p.y), dx = u.p.x - t.p.x;
+            if (dy > h * 0.8 || dx <= 0 || dx > 4) continue;
+            if (FIN_RX.test(norm(u.text).trim())) continue;
+            if (dx < bd) { bd = dx; best = u; }
+          }
+          if (best) val = String(best.text).split('\n')[0].trim();
+        }
+        if (val) fin[key] = val.replace(/\s+/g, ' ');
+      });
+    }
+    return Object.keys(fin).length ? fin : null;
+  }
+
   /**
    * Model: şekiller, odalar, açıklıklar.
    * opts: { unit, roles:{layer:role}, mode:'auto'|'poly'|'face' }
@@ -744,6 +776,7 @@
       if (r.code && r.autoName) r.autoName = r.code + ' ' + r.autoName;
       else if (r.code) r.autoName = r.code;
       r.named = !!best;
+      r.fin = readFinish(r, texts);
       const strong = cands.filter(c => nameScore(c.t.text) >= 4);
       r.multiName = strong.length > 1 && new Set(strong.map(c => norm(c.t.text.split('\n')[0]))).size > 1 ? strong.map(c => c.t.text.split('\n')[0]) : null;
       r.drawnArea = null;
@@ -1738,6 +1771,31 @@
     return { plans: out, totals, net: totals.filter(t => !t.doubt).reduce((a, t) => a + t.net, 0), netDoubt: totals.filter(t => t.doubt).reduce((a, t) => a + t.net, 0), outLen, noH, tSlab };
   }
 
+  // mahal listesi: kaplama tipine göre toplam (döşeme ve tavan = taban alanı, duvar = net sıva alanı, süpürgelik = mtül)
+  function computeMahal(rooms) {
+    const inc = rooms.filter(r => !r.off);
+    if (!inc.some(r => r.fin && Object.keys(r.fin).length)) return null;
+    const out = {};
+    for (const k of ['doseme', 'duvar', 'tavan', 'supurgelik']) {
+      const m = new Map();
+      let eksik = 0;
+      for (const r of inc) {
+        const tip = r.fin && r.fin[k];
+        if (!tip) { if (k !== 'supurgelik') eksik++; continue; }
+        const e = m.get(tip) || { tip, adet: 0, m2: 0, mtul: 0, odalar: [] };
+        e.adet++;
+        e.odalar.push(r.name);
+        if (k === 'duvar') e.m2 += r.wallN || 0;
+        else if (k === 'supurgelik') { const sr = r.rows.find(x => x.kalem === 'Süpürgelik'); e.mtul += sr ? sr.mtul || 0 : 0; }
+        else e.m2 += r.area;
+        m.set(tip, e);
+      }
+      out[k] = [...m.values()].sort((a, b) => String(a.tip).localeCompare(String(b.tip), 'tr', { numeric: true }));
+      out[k + 'Eksik'] = eksik;
+    }
+    return out;
+  }
+
   function compute(model, settings, roles) {
     const H = settings.H;
     const doorH = settings.doorH || 2.1, winH = settings.winH || 1.5;
@@ -1810,7 +1868,7 @@
       if (r.drawnArea && Math.abs(r.drawnArea - r.area) / r.area > 0.03) doubts.push(`Çizimde ${fmt(r.drawnArea)} m² yazıyor, hesaplanan ${fmt(r.area)} m² (fark %${fmt(Math.abs(r.drawnArea - r.area) / r.area * 100, 1)}).`);
       if (r.openGap) doubts.push(`Oda sınırı çizgisi açık; uçları arasındaki ${fmt(r.openGap * 100, 0)} cm kapatılarak hesaplandı.`);
       if (r.area > 400) doubts.push('Çok büyük bir alan; kat sınırı ya da bina dış hattı olabilir. Oda değilse "hesaba katma" kutusunu kaldırın.');
-      const out = { key: r.key, name: ov.name || r.autoName, autoName: r.autoName, code: r.code, h, H: Hk, Hsrc: ov.h > 0 ? 'elle girilen duvar yüksekliği' : ph.src, plan: pl ? pl.id : null, planName: pl ? pl.name : '', wet, area: r.area, perim: r.perim, pts: r.pts, rows, doubts, off: !!ov.off, src: r.src, drawnArea: r.drawnArea, doors, wins };
+      const out = { key: r.key, fin: Object.assign({}, r.fin || {}, ov.fin || {}), wallN, name: ov.name || r.autoName, autoName: r.autoName, code: r.code, h, H: Hk, Hsrc: ov.h > 0 ? 'elle girilen duvar yüksekliği' : ph.src, plan: pl ? pl.id : null, planName: pl ? pl.name : '', wet, area: r.area, perim: r.perim, pts: r.pts, rows, doubts, off: !!ov.off, src: r.src, drawnArea: r.drawnArea, doors, wins };
       res.rooms.push(out);
       byKey[r.key] = out;
     }
@@ -1858,6 +1916,7 @@
       const target = row.roomKey && byKey[row.roomKey] ? byKey[row.roomKey] : res.outside;
       target.rows.push(row);
     }
+    res.mahal = computeMahal(res.rooms);
     res.walls = computeWalls(model, settings, planH, tSlab, doorH, winH);
     res.facade = computeFacade(model, settings, planH, doorH, winH);
     const ORDER = ['Zemin', 'Tavan', 'Oda çevresi', 'Duvar alanı, brüt', 'Boşluk düşümü', 'Boşluk yanakları', 'Duvar sıvası', 'Duvar boyası', 'Duvar seramiği', 'Süpürgelik', 'Denizlik', 'Kapı', 'Pencere', 'Hacim'];
