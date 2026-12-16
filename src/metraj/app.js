@@ -307,9 +307,13 @@
 
   function applySaved(saved) {
     if (!saved) return;
-    Object.keys(saved.roles || {}).forEach(l => { if (l in S.roles) S.roles[l] = saved.roles[l]; });
+    // Eski kayıtlar bütün katman rollerini tutuyordu; o zamanki otomatik tahminler yeni sürümün daha iyi
+    // tahminlerini eziyordu. Artık yalnız kullanıcının elle değiştirdiği roller saklanıyor (rolesV 2).
+    if (saved.rolesV === 2) {
+      Object.keys(saved.roles || {}).forEach(l => { if (l in S.roles) S.roles[l] = saved.roles[l]; });
+      if (saved.mode) S.mode = saved.mode;
+    } else if (saved.roles) S.legacyRoles = true;
     if (saved.unit) S.unit = saved.unit;
-    if (saved.mode) S.mode = saved.mode;
     S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {};
     S.manual = Array.isArray(saved.manual) ? saved.manual : [];
     S.blokMal = saved.blokMal || {};
@@ -373,7 +377,8 @@
     try { localStorage.setItem(S.fileKey, JSON.stringify(workState())); } catch (_) { /* dolu */ }
   }
   function workState() {
-    return { roles: S.roles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, H: S.H };
+    const userRoles = {}; Object.keys(S.roles || {}).forEach(l => { if (!S.prep || !S.prep.roles || S.roles[l] !== S.prep.roles[l]) userRoles[l] = S.roles[l]; });
+    return { rolesV: 2, roles: userRoles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, H: S.H };
   }
   $('#katH').addEventListener('change', e => {
     const v = parseNum(e.target.value);
