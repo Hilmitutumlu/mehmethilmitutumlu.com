@@ -80,7 +80,7 @@
   }
 
   /** Bulge'lu köşe listesini nokta dizisine aç (yaylar parçalanır). */
-  function bulgeToPoints(verts, closed) {
+  function bulgeToPoints(verts, closed, stepDeg = 3) {
     const out = [];
     const n = verts.length;
     if (!n) return out;
@@ -99,7 +99,7 @@
           // merkez: kirişin ortasından, kirişe dik yönde
           const cx = mx - dy / c * h, cy = my + dx / c * h;
           const a0 = Math.atan2(a.y - cy, a.x - cx), a1 = Math.atan2(b.y - cy, b.x - cx);
-          const pts = arcPoints(cx, cy, r, a0, a1, bulge > 0);
+          const pts = arcPoints(cx, cy, r, a0, a1, bulge > 0, stepDeg);
           for (let k = 1; k < pts.length; k++) out.push(pts[k]);
           continue;
         }

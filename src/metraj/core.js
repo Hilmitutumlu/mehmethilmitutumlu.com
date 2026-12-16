@@ -218,7 +218,10 @@
             break;
           case 'POLY': {
             if (e.verts.length < 2) break;
-            const pts0 = DXF.bulgeToPoints(e.verts, e.closed);
+            // blok içindeki yaylar (tefriş, doğrama profili, döşeme deseni, bitki) metrajı etkilemez: daha seyrek nokta, daha az bellek
+            let vv = e.verts;
+            if (insRef && e.src === 'ELLIPSE' && vv.length > 24) vv = vv.filter((_, i) => i % 3 === 0);
+            const pts0 = DXF.bulgeToPoints(vv, e.closed, insRef ? 10 : 3);
             const pts = pts0.map(p => ap(mm, p));
             const s = scaleOf(mm);
             const uniform = Math.abs(Math.hypot(mm[0], mm[1]) - Math.hypot(mm[2], mm[3])) < 1e-9 * Math.max(1, s);
@@ -229,7 +232,7 @@
           case 'ARC': case 'CIRCLE': {
             const full = e.type === 'CIRCLE';
             const a0 = full ? 0 : e.a0, a1 = full ? Math.PI * 2 : e.a1;
-            let pts = DXF.arcPoints(e.c.x, e.c.y, e.r, a0, a1, true, full ? 4 : 3).map(p => ap(mm, p));
+            let pts = DXF.arcPoints(e.c.x, e.c.y, e.r, a0, a1, true, insRef ? (full ? 12 : 10) : (full ? 4 : 3)).map(p => ap(mm, p));
             if (full) pts.pop();
             let sweep = a1 - a0; while (sweep <= 0) sweep += Math.PI * 2;
             const s = scaleOf(mm);
@@ -243,7 +246,7 @@
             if (!insRef) out.push({ t: 'dim', layer, a: ap(m, e.p13), b: ap(m, e.p14), p: ap(m, e.p11), dline: ap(m, e.p10), measure: e.measure, text: e.text, dtype: e.dtype, rot: e.rot });
             break;
           case 'HATCH': {
-            const loops = e.loops.map(L => DXF.bulgeToPoints(L.verts, true).map(p => ap(mm, p))).filter(l => l.length >= 3);
+            const loops = e.loops.map(L => DXF.bulgeToPoints(L.verts, true, insRef ? 10 : 3).map(p => ap(mm, p))).filter(l => l.length >= 3);
             if (loops.length) out.push({ t: 'hatch', layer, loops, pattern: e.pattern, ins: insRef });
             break;
           }
@@ -283,25 +286,29 @@
     return { prims: out, inserts };
   }
 
+  /** Ölçek (çizim birimi → m). Bellek için kopya yerine yerinde: fl.k o anki ölçektir,
+   *  yeni birimle yeniden kurulursa yalnız oran uygulanır. Nokta nesneleri değiştirilmez, yenisi konur. */
   function scalePrims(fl, k) {
-    const sp = p => ({ x: p.x * k, y: p.y * k });
-    const prims = fl.prims.map(p => {
-      const q = Object.assign({}, p);
-      if (p.a) q.a = sp(p.a);
-      if (p.b) q.b = sp(p.b);
-      if (p.p) q.p = sp(p.p);
-      if (p.c) q.c = sp(p.c);
-      if (p.pts) q.pts = p.pts.map(sp);
-      if (p.loops) q.loops = p.loops.map(l => l.map(sp));
-      if (p.r !== undefined) q.r = p.r * k;
-      if (p.len !== undefined) q.len = p.len * k;
-      if (p.h !== undefined) q.h = p.h * k;
-      if (p.dline) q.dline = sp(p.dline);
-      if (p.measure !== undefined && p.measure !== null) q.measure = p.measure * k;
-      return q;
-    });
-    const inserts = fl.inserts.map(r => Object.assign({}, r, { p: sp(r.p) }));
-    return { prims, inserts };
+    const f = k / (fl.k || 1);
+    if (Math.abs(f - 1) > 1e-12) {
+      const sp = p => ({ x: p.x * f, y: p.y * f });
+      for (const p of fl.prims) {
+        if (p.a) p.a = sp(p.a);
+        if (p.b) p.b = sp(p.b);
+        if (p.p) p.p = sp(p.p);
+        if (p.c) p.c = sp(p.c);
+        if (p.pts) p.pts = p.pts.map(sp);
+        if (p.loops) p.loops = p.loops.map(l => l.map(sp));
+        if (p.r !== undefined) p.r = p.r * f;
+        if (p.len !== undefined) p.len = p.len * f;
+        if (p.h !== undefined) p.h = p.h * f;
+        if (p.dline) p.dline = sp(p.dline);
+        if (p.measure !== undefined && p.measure !== null) p.measure = p.measure * f;
+      }
+      for (const r of fl.inserts) r.p = sp(r.p);
+      fl.k = k;
+    }
+    return { prims: fl.prims, inserts: fl.inserts };
   }
 
   // ---------------- katman rolleri ----------------

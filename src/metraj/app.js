@@ -114,16 +114,37 @@
   // meşgul göstergesi
   const busyEl = $('#mesgul');
   const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', build: 'Odalar ve kalemler çıkarılıyor' };
-  function busy(on, p) {
-    if (!busyEl) return;
-    busyEl.classList.toggle('hidden', !on);
-    if (!on || !p) return;
+  // kalan süre: aşama başladığından beri geçen süre ve yüzdeye göre; yüzde yoksa geçen süre
+  const BZ = { stage: null, t0: 0, last: null, timer: null, size: 0, all0: 0, pc: null };
+  const sure = sn => sn < 60 ? `${Math.max(1, Math.round(sn))} sn` : `${Math.floor(sn / 60)} dk ${String(Math.round(sn % 60)).padStart(2, '0')} sn`;
+  function busyText(p) {
     let t = STAGE_TXT[p.stage] || 'Hesaplanıyor', pct = null;
     if (p.pct !== undefined) pct = p.pct;
     if (p.stage === 'build' && p.of) pct = Math.round(p.step / p.of * 100);
-    busyEl.querySelector('span').textContent = t + (pct !== null ? ` · %${pct}` : '') + '…';
+    const now = performance.now(), el = (now - BZ.t0) / 1000, all = (now - BZ.all0) / 1000;
+    const parts = [];
+    if (pct !== null) parts.push(`%${pct}`);
+    if (p.stage === 'read' && BZ.size > 5e6 && pct !== null) parts.push(`${(BZ.size * pct / 100 / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} / ${(BZ.size / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} MB`);
+    if ((p.stage === 'read' || p.stage === 'parse') && pct !== null && pct >= 3 && pct < 100 && el > 1.5) parts.push(`kalan yaklaşık ${sure(el * (100 - pct) / pct)}`);
+    else if (all > 3) parts.push(`${sure(all)} geçti`);
+    return { t: t + (parts.length ? ' · ' + parts.join(' · ') : '') + '…', pct };
+  }
+  function busy(on, p) {
+    if (!busyEl) return;
+    busyEl.classList.toggle('hidden', !on);
+    if (!on) { clearInterval(BZ.timer); BZ.timer = null; BZ.stage = null; BZ.all0 = 0; return; }
+    if (!p) return;
+    const now = performance.now();
+    if (!BZ.all0) BZ.all0 = now;
+    const pc = p.pct !== undefined ? p.pct : (p.of ? p.step / p.of * 100 : null);
+    if (p.stage !== BZ.stage || (pc !== null && BZ.pc !== null && pc < BZ.pc - 5)) { BZ.stage = p.stage; BZ.t0 = now; }
+    BZ.pc = pc;
+    BZ.last = p;
+    const { t, pct } = busyText(p);
+    busyEl.querySelector('span').textContent = t;
     busyEl.querySelector('i').style.width = (pct !== null ? pct : 30) + '%';
     busyEl.classList.toggle('belirsiz', pct === null);
+    if (!BZ.timer) BZ.timer = setInterval(() => { if (BZ.last && !busyEl.classList.contains('hidden')) busyEl.querySelector('span').textContent = busyText(BZ.last).t; }, 1000);
   }
   if (busyEl) busyEl.querySelector('button').addEventListener('click', () => { ENG.cancel(); busy(false); msg('İşlem iptal edildi.', 'err'); });
 
@@ -147,6 +168,7 @@
   async function openInput(req) {
     const name = req.name, size = req.size;
     msg('');
+    busy(false); BZ.size = size || 0;
     busy(true, { stage: 'read', pct: 0 });
     try {
       let r;
