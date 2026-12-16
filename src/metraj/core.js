@@ -1777,11 +1777,19 @@
     const inc = rooms.filter(r => !r.off);
     if (!inc.some(r => r.fin && Object.keys(r.fin).length)) return null;
     const out = {};
+    // süpürgelik tipi yazılmamışsa süpürgelik odanın döşeme tipiyle gruplanır (genelde aynı malzeme)
+    const supDos = !inc.some(r => r.fin && r.fin.supurgelik);
+    out.supurgelikKaynak = supDos ? 'doseme' : '';
     for (const k of ['doseme', 'duvar', 'tavan', 'supurgelik']) {
       const m = new Map();
       let eksik = 0;
       for (const r of inc) {
-        const tip = r.fin && r.fin[k];
+        let tip = r.fin && r.fin[k];
+        if (k === 'supurgelik') {
+          const sr = r.rows.find(x => x.kalem === 'Süpürgelik');
+          if (!sr || !(sr.mtul > 0)) continue;
+          if (!tip && supDos) tip = r.fin && r.fin.doseme;
+        }
         if (!tip) { if (k !== 'supurgelik') eksik++; continue; }
         const e = m.get(tip) || { tip, adet: 0, m2: 0, mtul: 0, odalar: [] };
         e.adet++;

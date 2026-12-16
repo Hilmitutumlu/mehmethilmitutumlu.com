@@ -1462,8 +1462,8 @@
   // ---------------- mahal listesi ----------------
   const MAHAL_TUR = [['doseme', 'Döşeme', 'm²'], ['duvar', 'Duvar', 'm²'], ['tavan', 'Tavan', 'm²'], ['supurgelik', 'Süpürgelik', 'mtül']];
   const finKey = (k, tip) => k + '|' + tip;
-  const finAdi = (k, tip) => { const a = S.finAd && S.finAd[finKey(k, tip)]; return a && a.trim() ? a.trim() : ''; };
-  const mahalKalem = (k, tur, tip) => { const a = finAdi(k, tip); return tur + ' ' + tip + (a ? ' (' + a + ')' : ''); };
+  const finAdi = (k, tip) => { let a = S.finAd && S.finAd[finKey(k, tip)]; if (!(a && a.trim()) && k === 'supurgelik' && S.res && S.res.mahal && S.res.mahal.supurgelikKaynak === 'doseme') a = S.finAd && S.finAd[finKey('doseme', tip)]; return a && a.trim() ? a.trim() : ''; };
+  const mahalKalem = (k, tur, tip) => { const a = finAdi(k, tip); const dos = k === 'supurgelik' && S.res && S.res.mahal && S.res.mahal.supurgelikKaynak === 'doseme'; return tur + ' ' + (dos ? 'döşeme ' : '') + tip + (a ? ' (' + a + ')' : ''); };
   function renderMahal() {
     const box = $('#mahalKart');
     const M = S.res && S.res.mahal;
@@ -1474,7 +1474,7 @@
     let h = '<thead><tr><th>Tür</th><th>Tip</th><th>Açıklama (siz yazın)</th><th class="n">Oda</th><th class="n">Miktar</th><th>Birim</th><th>Odalar</th></tr></thead><tbody>';
     MAHAL_TUR.forEach(([k, tur, birim]) => {
       const L = M[k]; if (!L.length) return;
-      h += `<tr class="sub"><td colspan="7">${tur}</td></tr>`;
+      h += `<tr class="sub"><td colspan="7">${tur}${k === 'supurgelik' && M.supurgelikKaynak === 'doseme' ? ' <small>(çizimde süpürgelik tipi yok; odanın döşeme tipine göre gruplandı, ıslak hacimler hariç)</small>' : ''}</td></tr>`;
       L.forEach(e => {
         const v = birim === 'mtül' ? e.mtul : e.m2;
         const od = e.odalar.slice(0, 8).join(', ') + (e.odalar.length > 8 ? ` … (+${e.odalar.length - 8})` : '');
@@ -1849,10 +1849,10 @@
     { const M = res.mahal;
       if (M) {
         const inc = res.rooms.filter(r => !r.off);
-        mahal.push([{ v: 'Kat', s: 'h' }, { v: 'Oda', s: 'h' }, { v: 'Döşeme tipi', s: 'h' }, { v: 'Zemin (m²)', s: 'h' }, { v: 'Duvar tipi', s: 'h' }, { v: 'Duvar net (m²)', s: 'h' }, { v: 'Tavan tipi', s: 'h' }, { v: 'Tavan (m²)', s: 'h' }, { v: 'Süpürgelik tipi', s: 'h' }, { v: 'Süpürgelik (mtül)', s: 'h' }]);
+        mahal.push([{ v: 'Kat', s: 'h' }, { v: 'Oda', s: 'h' }, { v: 'Döşeme tipi', s: 'h' }, { v: 'Zemin (m²)', s: 'h' }, { v: 'Duvar tipi', s: 'h' }, { v: 'Duvar net (m²)', s: 'h' }, { v: 'Tavan tipi', s: 'h' }, { v: 'Tavan (m²)', s: 'h' }, { v: M.supurgelikKaynak === 'doseme' ? 'Süpürgelik tipi (döşemeye göre)' : 'Süpürgelik tipi', s: 'h' }, { v: 'Süpürgelik (mtül)', s: 'h' }]);
         const r0 = mahal.length + 1;
         inc.forEach(r => { const f = r.fin || {}; const sr = r.rows.find(x => x.kalem === 'Süpürgelik');
-          mahal.push([r.planName || '', r.name, f.doseme || '', { v: r.area, s: 'n' }, f.duvar || '', { v: r.wallN || 0, s: 'n' }, f.tavan || '', { v: r.area, s: 'n' }, f.supurgelik || '', { v: sr ? sr.mtul || 0 : 0, s: 'n' }]); });
+          mahal.push([r.planName || '', r.name, f.doseme || '', { v: r.area, s: 'n' }, f.duvar || '', { v: r.wallN || 0, s: 'n' }, f.tavan || '', { v: r.area, s: 'n' }, f.supurgelik || (M.supurgelikKaynak === 'doseme' && sr && sr.mtul > 0 ? f.doseme || '' : ''), { v: sr ? sr.mtul || 0 : 0, s: 'n' }]); });
         const rN = mahal.length; mahal.filterEnd = rN;
         mahal.push([]);
         mahal.push([{ v: 'Tür', s: 'h' }, { v: 'Tip', s: 'h' }, { v: 'Açıklama', s: 'h' }, { v: 'Oda sayısı', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }]);
@@ -1896,7 +1896,7 @@
       if (D && D.pencere.length && !res.totals.some(t => t.group === 'oda' && /^Denizlik/.test(t.kalem))) grup('Denizlik (pencere genişlikleri)', 'mtül', D.pencere.map(e => ({ yer: (e.code || 'etiketsiz') + ' · ' + dogKat(e), v: e.boy, not: e.adet + ' × ' + fmt(e.w) + ' m' })), 'yanlara taşma payı hariç');
       const Mh = res.mahal;
       if (Mh) MAHAL_TUR.forEach(([k, tur, birim]) => Mh[k].forEach(e => grup(mahalKalem(k, tur, e.tip), birim,
-        inc.filter(r => r.fin && r.fin[k] === e.tip).map(r => { const sr = r.rows.find(x => x.kalem === 'Süpürgelik'); return { yer: yer(r), v: k === 'duvar' ? (r.wallN || 0) : k === 'supurgelik' ? (sr ? sr.mtul || 0 : 0) : r.area }; }), 'mahal listesinden (kaplama tipi)')));
+        inc.filter(r => r.fin && (r.fin[k] || (k === 'supurgelik' && Mh.supurgelikKaynak === 'doseme' ? r.fin.doseme : '')) === e.tip).map(r => { const sr = r.rows.find(x => x.kalem === 'Süpürgelik'); return { yer: yer(r), v: k === 'duvar' ? (r.wallN || 0) : k === 'supurgelik' ? (sr ? sr.mtul || 0 : 0) : r.area }; }), 'mahal listesinden (kaplama tipi)')));
       const K = res.kalip;
       if (K && K.rows && K.rows.length) {
         const tips = [...new Set(K.rows.map(r => r.tip))];
