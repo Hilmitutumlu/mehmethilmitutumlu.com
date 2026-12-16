@@ -21,7 +21,6 @@
 </head>
 <body class="{{ bodyClass or '' }}">
   <a class="atla" href="#icerik">İçeriğe geç</a>
-  <div class="kil" aria-hidden="true"><i class="kil-y"></i><i class="kil-x"></i></div>
   <header class="ust">
     <div class="kap ust-ic">
       <a class="isim" href="/">{{ site.ad }}</a>
@@ -73,8 +72,6 @@
       </div>
     </div>
   </footer>
-  <script src="/assets/js/izgara.js?v={{ surum }}"></script>
-  <script src="/assets/js/kil.js?v={{ surum }}"></script>
   {% if scripts %}{% for s in scripts %}<script src="{{ s }}?v={{ surum }}"></script>
   {% endfor %}{% endif %}
 </body>

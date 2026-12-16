@@ -1,10 +1,9 @@
-/* İnce çizgi imleç: pafta ızgarasında imleci izleyen, ızgara çizgilerine oturan artı işareti.
-   Araç sayfalarında (hesap, 3B, AYKOME) ve dokunmatik ekranlarda kapalıdır. */
+/* İnce çizgi imleç: ana sayfa ızgarasında imleci izleyen, ızgara çizgilerine oturan artı işareti.
+   Dokunmatik ekranlarda ve "hareketi azalt" tercihinde kapalıdır. */
 (function () {
   "use strict";
   var kil = document.querySelector(".kil");
   if (!kil) return;
-  if (document.querySelector(".hesap, .uc3b, .ayk")) { kil.remove(); return; }
   if (window.matchMedia && (window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.matchMedia("(hover: none)").matches)) { kil.remove(); return; }
   var y = kil.querySelector(".kil-y"), x = kil.querySelector(".kil-x");
   var cx = -1, cy = -1, bekliyor = false;

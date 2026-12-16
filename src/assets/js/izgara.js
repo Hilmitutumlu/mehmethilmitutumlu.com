@@ -1,4 +1,4 @@
-/* Pafta ızgarası: ızgara aralığı yazının satır aralığından (--s) gelir; yatay çizgiler
+/* Ana sayfa pafta ızgarası: ızgara aralığı yazının satır aralığından (--s) gelir; yatay çizgiler
    her satırın tabanına (harflerin tam altına) oturur.
    1) Satır aralığını (u) ve gövde yazısının satır içindeki taban konumunu ölçer, ızgarayı ona göre kaydırır.
    2) Yüksekliği serbest bloklari (görsel, tablo, sahne) bir sonraki satıra tamamlar.
@@ -8,7 +8,8 @@
   "use strict";
   var kok = document.documentElement;
 
-  var KAPSAM = ".ust-ic, main .hero-alt, main .sayfa, main .bolum, main .yazi, main .hesap-bas, main .ayk-bas, main .kilavuz";
+  // Yalnız ana sayfada yüklenir (src/index.njk).
+  var KAPSAM = ".ust-ic, main .hero-alt, main .bolum";
   var METIN = "h1, h2, h3, h4, p, li, dt, dd, figcaption, blockquote, .tablo-kap, .eylemler, .isim, .ust nav > ul > li > a";
   var HARIC = "table, form, svg, dialog, .alt-menu, .hesap-izgara, .u-ana, .ayk-izgara, .girdi, .sonuc";
   var YUVARLA = ".metin figure > img, .metin figure > svg, .metin > img, .metin .tablo-kap, .hero-ad > svg";

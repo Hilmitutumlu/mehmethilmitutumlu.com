@@ -50,8 +50,8 @@ Altyapı, zemin stabilizasyonu ve AYKOME üzerine haftalık yazıların kurallar
 - `src/yapi-maliyet/index.html`: Yapı Maliyet Rehberi (tek dosya; oda/kat çizimi, metrajdan maliyet, ruhsat süreci, belge örnekleri, PDF rapor). PDF kütüphaneleri `src/assets/vendor/pdf/`. Birim fiyatlar dosyadaki `FIYAT` nesnesindedir (Ekim 2026).
 - `src/3b-tasarim.njk`: Ölçüyle 3B aracı ve kullanım kılavuzu (`src/assets/js/olcuyle3b.js`, three.js `src/assets/vendor/three/`)
 - `src/assets/js/`: hesap kodları (`kubbe-geo.js`, `kubbe.js`, `ferrocement.js`)
-- `src/assets/css/site.css`: görünüm. Pafta ızgarasının adımı `--s` (gövde yazısının satır aralığı); tüm satır yükseklikleri ve boşluklar bunun katıdır.
-- `src/assets/js/izgara.js`: ızgara çizgilerini satır tabanlarına oturtur (her sayfada çalışır); `kil.js`: ızgaraya oturan ince çizgi imleç (araç sayfalarında kapalı)
+- `src/assets/css/site.css`: görünüm. Pafta ızgarası yalnız ana sayfada (`body.ana`); adımı `--s` (gövde yazısının satır aralığı), ana sayfadaki satır yükseklikleri ve boşluklar bunun katıdır.
+- `src/assets/js/izgara.js`: ana sayfada ızgara çizgilerini satır tabanlarına oturtur; `kil.js`: ızgaraya oturan ince çizgi imleç (yalnız ana sayfa)
 - `src/_includes/sahne.svg`: ana sayfadaki hareketli şantiye sahnesi (isim harfleri, kepçe, kamyon, bariyer, yer altı hatları). Elle düzenlemeyin; `cizim/sahne.py` ile üretilir: `python3 cizim/sahne.py <Newsreader değişken TTF> src/_includes/sahne.svg` (yazı tipi: `@fontsource-variable/newsreader`, woff2'den TTF'ye çevrilmiş)
 
 ## Bilgisayarda çalıştırmak
