@@ -40,9 +40,9 @@
     s = s.replace(/\\M\+[0-9A-Fa-f]([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
     s = s.replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%[uUoOkK]/g, '').replace(/%%%/g, '%');
     if (isMtext) {
-      s = s.replace(/\\[Pp]/g, '\n').replace(/\\~/g, ' ')
+      s = s.replace(/\\p[^;\\]*;/g, '').replace(/\\P/g, '\n').replace(/\\~/g, ' ')
         .replace(/\\S([^;]*?)[\^#\/]([^;]*?);/g, '$1/$2')
-        .replace(/\\[fFhHcCtTqQwWaApP][^;\\]*;/g, '')
+        .replace(/\\[fFhHcCtTqQwWaA][^;\\]*;/g, '')
         .replace(/\\[LlOoKkXx]/g, '')
         .replace(/\\([\\{}])/g, '\u0000$1')
         .replace(/[{}]/g, '')
@@ -226,6 +226,14 @@
         }
         const flag = parseInt(first(g, 71, '0'), 10) || 0;
         return Object.assign(base, { type: 'POLY', src: 'MLINE', verts, closed: !!(flag & 2) });
+      }
+      case 'DIMENSION': {
+        // ölçü: tanım noktaları, ölçülen değer (42) ve yazı (1); geometri *D bloğunda (çizilmez)
+        return Object.assign(base, {
+          type: 'DIM', block: first(g, 2, '').trim(), dtype: (parseInt(first(g, 70, '0'), 10) || 0) & 7,
+          p10: { x: f(10), y: f(20) }, p11: { x: f(11), y: f(21) }, p13: { x: f(13), y: f(23) }, p14: { x: f(14), y: f(24) },
+          measure: first(g, 42) !== undefined ? f(42) : null, text: cleanText(first(g, 1, ''), true), rot: f(50)
+        });
       }
       default:
         return null;

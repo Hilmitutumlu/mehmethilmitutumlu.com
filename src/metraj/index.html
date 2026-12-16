@@ -23,7 +23,7 @@
       <strong>DWG ya da DXF dosyasını buraya bırakın veya seçmek için tıklayın</strong>
       <span>Dosya bilgisayarınızdan hiçbir yere gönderilmez, tarayıcıda okunur.</span>
     </label>
-    <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button></p>
+    <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-kalip-plani.dxf">kalıp planı örneği</button></p>
     <p class="msg" id="dosyaMsg" role="status"></p>
     <details class="help">
       <summary>Hangi dosyalar okunur, çizim nasıl hazırlanmalı?</summary>
@@ -43,8 +43,14 @@
     <section class="card" id="ayarKart">
       <h2><span class="step">2</span> Ayarlar <small id="dosyaAdi"></small></h2>
       <div class="grid4">
-        <label>Kat yüksekliği (m)
+        <label>Kat yüksekliği (m) <small>projede bulunamazsa</small>
           <input type="text" id="katH" autocomplete="off" inputmode="decimal">
+        </label>
+        <label>Döşeme kalınlığı (m)
+          <input type="text" id="dosemeT" autocomplete="off" value="0,15" inputmode="decimal">
+        </label>
+        <label>Boşluk yanağı (cm)
+          <input type="text" id="yanak" autocomplete="off" value="10" inputmode="decimal">
         </label>
         <label>Çizim birimi
           <select id="birim">
@@ -69,8 +75,11 @@
           </select>
         </label>
       </div>
+      <label class="check"><input type="checkbox" id="sade" checked> Sade görünüm: odalarda yalnız oda pozları (zemin, tavan, sıva, boya, seramik, süpürgelik, denizlik). Katman tablosunda m² ya da mtül seçtiğiniz katmanlar yine eklenir.</label>
       <p class="hint" id="birimNot"></p>
+      <div id="katlar"></div>
       <ul class="warn" id="uyarilar"></ul>
+      <div id="kontrol"></div>
       <details class="settings" id="katmanKutu">
         <summary>Katmanlar ve rolleri <small id="katmanSay"></small></summary>
         <p class="hint">Oda sınırı: odaların kapalı sınır çizgileri. Duvar: oda sınırı yoksa odaları bulmak için kullanılır. Metraj kalemi: içindeki şekiller oda oda ölçülür (otomatikte kapalı = m², açık = mtül, emin olunamayan = ikisi).</p>
@@ -93,6 +102,12 @@
       <div id="odalar"></div>
     </section>
 
+    <section class="card hidden" id="kalipKart">
+      <h2><span class="step">4b</span> Kalıp planı: beton ve kalıp <small id="kalipOzet"></small></h2>
+      <p class="hint">Kalıp planındaki etiketlerden okunur: kolon <b>S101 30/60</b>, kiriş <b>K101 25/50</b>, döşeme <b>D101 h=15</b> (ölçüler cm). Kolon yüksekliği = kat yüksekliği − döşeme kalınlığı; kolon kalıbı 2(b+h)·yükseklik. Kiriş betonu ve kalıbı döşeme içinde kalan kısım düşülerek: beton b·(h−t)·boy, kalıp (b+2(h−t))·boy. Döşeme kalıbı net alt alan, betonu alan × kalınlık.</p>
+      <div class="tablewrap"><table class="qty" id="kalipTablo"></table></div>
+    </section>
+
     <section class="card" id="toplamKart">
       <h2><span class="step">5</span> Genel toplam</h2>
       <div class="tablewrap"><table class="qty" id="toplamTablo"></table></div>
@@ -108,7 +123,7 @@
 <dialog id="yukseklikSor" class="ask">
   <form method="dialog" id="yukseklikForm">
     <h3>Kat yüksekliği kaç metre?</h3>
-    <p class="hint">Duvar alanları (çevre × yükseklik) ve hacim bununla hesaplanır. Döşeme üstünden tavan altına net yüksekliği yazın. Farklı yükseklikteki odaları sonra tek tek değiştirebilirsiniz.</p>
+    <p class="hint" id="soruNot">Çizimde kat kotları bulunamadı. Döşeme üstünden bir üst döşemenin üstüne kat yüksekliğini yazın; duvar yüksekliği bundan döşeme kalınlığı düşülerek bulunur. Farklı yükseklikteki kat ya da odaları sonra tek tek değiştirebilirsiniz.</p>
     <input type="text" id="soruH" autocomplete="off" inputmode="decimal" placeholder="ör. 2,80" required>
     <p class="msg err" id="soruMsg"></p>
     <div class="actions"><button type="submit" class="btn primary" id="soruTamam">Hesapla</button></div>
