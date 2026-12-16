@@ -1368,7 +1368,7 @@
     const katT = res.totals.filter(t => t.group !== 'oda');
     if (odaT.length) {
       h += '<tr class="sub"><td colspan="4">Oda kalemleri toplamı</td></tr>';
-      odaT.forEach(t => { h += `<tr class="${t.strong ? 'strong' : ''}"><td>${escH(t.kalem)}</td>${cell(t.m2)}${cell(t.mtul)}<td class="note">${t.m3 !== undefined ? fmt(t.m3) + ' m³' : ''}${t.adet !== undefined ? t.adet + ' adet' : ''}</td></tr>`; });
+      odaT.forEach(t => { h += `<tr class="${t.strong ? 'strong' : ''}"><td>${escH(t.kalem)}</td>${cell(t.m2)}${cell(t.mtul)}<td class="note">${t.m3 !== undefined ? fmt(t.m3) + ' m³' : ''}${t.adet !== undefined ? t.adet + ' adet' + (t.why ? ' · ' + escH(t.why) : '') : ''}</td></tr>`; });
       // kat kat özet
       if ((S.model.plans || []).length > 1) {
         h += '<tr class="sub"><td colspan="4">Kat kat özet</td></tr>';
@@ -1416,7 +1416,7 @@
     const res = S.res, out = [];
     if (!res) return out;
     const add = (src, kalem, ops) => { const o = ops.filter(x => x[1] !== undefined && Number.isFinite(x[1]) && Math.abs(x[1]) > 1e-9); if (o.length) out.push({ key: src + '|' + kalem, src, kalem, ops: o }); };
-    res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem)).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3]]));
+    res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem)).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3], ['adet', t.adet]]));
     res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
     if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
     { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0); add('Donatı', 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
@@ -1516,7 +1516,7 @@
     const odaT = res.totals.filter(t => t.group === 'oda');
     if (odaT.length) {
       tot.push([{ v: 'Oda kalemleri toplamı', s: 'b' }]);
-      odaT.forEach(t => tot.push([t.kalem, num(t.m2), num(t.mtul), num(t.m3), '', t.adet !== undefined ? t.adet + ' adet' : '']));
+      odaT.forEach(t => tot.push([t.kalem, num(t.m2), num(t.mtul), num(t.m3), '', t.adet !== undefined ? t.adet + ' adet' + (t.why ? ' · ' + t.why : '') : '']));
       tot.push([]);
     }
     if (res.kalip && res.kalip.totals && res.kalip.totals.length) {

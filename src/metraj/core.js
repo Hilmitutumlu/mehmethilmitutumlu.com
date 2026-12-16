@@ -1665,8 +1665,8 @@
         rows.push({ kalem: 'Süpürgelik', mtul: sL, m2: supH ? sL * supH : undefined, group: 'oda', not: nt });
       }
       if (wins.length) rows.push({ kalem: 'Denizlik', mtul: wins.reduce((s2, w) => s2 + w.w, 0), group: 'oda' });
-      if (doors.length) rows.push({ kalem: 'Kapı', adet: doors.length, group: 'oda', not: lst(doors) });
-      if (wins.length) rows.push({ kalem: 'Pencere', adet: wins.length, group: 'oda', not: lst(wins) });
+      if (doors.length) rows.push({ kalem: 'Kapı', adet: doors.length, objs: doors, group: 'oda', not: lst(doors) });
+      if (wins.length) rows.push({ kalem: 'Pencere', adet: wins.length, objs: wins, group: 'oda', not: lst(wins) });
       rows.push({ kalem: 'Hacim (bilgi)', m3: r.area * h, group: 'oda' });
       if (!(Hk > 0) && !(ov.h > 0)) doubts.push('Kat yüksekliği bilinmiyor; duvar kalemleri hesaplanamadı.');
       const noLbl = model.doors.some(d => d.h) ? doors.filter(d => !d.h).length : 0;
@@ -1744,12 +1744,25 @@
       if (row.m2 !== undefined) t.m2 = (t.m2 || 0) + row.m2;
       if (row.mtul !== undefined) t.mtul = (t.mtul || 0) + row.mtul;
       if (row.m3 !== undefined) t.m3 = (t.m3 || 0) + row.m3;
-      if (row.adet !== undefined && row.group === 'oda') t.adet = (t.adet || 0) + row.adet;
+      if (row.adet !== undefined && row.group === 'oda') {
+        if (row.objs) { // iki odaya açılan kapı her iki odada görünür; toplamda bir kez sayılır
+          t.set = t.set || new Set(); row.objs.forEach(o => t.set.add(o)); t.adet = t.set.size;
+          t.sum = (t.sum || 0) + row.adet;
+        } else t.adet = (t.adet || 0) + row.adet;
+      }
       t.rooms++;
       if (fromOutside) t.outside = true;
     };
     res.rooms.filter(r => !r.off).forEach(r => r.rows.forEach(row => addT(row)));
     res.outside.rows.forEach(row => addT(row, true));
+    for (const t of tot.values()) {
+      if (!t.set) continue;
+      const by = new Map();
+      t.set.forEach(o => { const k = o.code || (fmt(o.w) + ' m'); by.set(k, (by.get(k) || 0) + 1); });
+      const parts = [...by.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'tr', { numeric: true })).map(([k, c]) => `${k}: ${c}`);
+      t.why = (t.sum > t.adet ? `iki odaya açılanlar bir kez sayıldı (oda oda toplam ${t.sum}) · ` : '') + parts.slice(0, 14).join(', ') + (parts.length > 14 ? ' …' : '');
+      delete t.set;
+    }
     res.totals = sortRows(Array.from(tot.values()));
     res.roomCount = res.rooms.filter(r => !r.off).length;
     if (model.kalip && model.kalip.n) {
