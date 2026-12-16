@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612161601">
+<link rel="stylesheet" href="style.css?v=202612161609">
 </head>
 <body>
 <header class="top">
@@ -142,6 +142,13 @@
       <details><summary>Katman katman kaynak ve sayılamayan etiketler</summary><div id="donatiKaynak"></div></details>
     </section>
 
+    <section class="card hidden" id="duvarKart">
+      <h2><span class="step">4d</span> Duvar örgüsü <small id="duvarOzet"></small></h2>
+      <p class="hint">Duvar katmanındaki (kolon, perde, beton katmanları hariç) paralel çizgi çiftlerinden okunur: çizgiler arası mesafe kalınlık, çakışan boy uzunluktur. Yükseklik = kat yüksekliği − döşeme kalınlığı. Kapı ve pencere yerinde duvar çizgisi kesikse boşluğun üstündeki (pencerede altındaki de) duvar eklenir; çizgi boşluktan geçiyorsa boşluk düşülür. Sıva ve boya oda oda hesaplanır (bölüm 4).</p>
+      <div class="tablewrap"><table class="qty" id="duvarTablo"></table></div>
+      <div id="duvarNot"></div>
+    </section>
+
     <section class="card" id="toplamKart">
       <h2><span class="step">5</span> Genel toplam</h2>
       <div class="tablewrap"><table class="qty" id="toplamTablo"></table></div>
@@ -176,10 +183,10 @@
   <p>Hesaplar yaklaşıktır ve çizimin doğruluğuna bağlıdır; ihale ve hakediş öncesi kontrol edin. DWG okuma <a href="https://github.com/mlightcad/libredwg-web">libredwg-web</a> (LibreDWG, GPL-3.0) ile yapılır.</p>
 </footer>
 
-<script src="dxf.js?v=202612161601"></script>
-<script src="core.js?v=202612161601"></script>
-<script src="engine.js?v=202612161601"></script>
-<script src="xlsx.js?v=202612161601"></script>
-<script src="app.js?v=202612161601"></script>
+<script src="dxf.js?v=202612161609"></script>
+<script src="core.js?v=202612161609"></script>
+<script src="engine.js?v=202612161609"></script>
+<script src="xlsx.js?v=202612161609"></script>
+<script src="app.js?v=202612161609"></script>
 </body>
 </html>

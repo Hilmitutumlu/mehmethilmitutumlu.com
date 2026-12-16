@@ -347,6 +347,7 @@
     renderRooms();
     renderKalip();
     renderDonati();
+    renderDuvar();
     renderTotals();
     renderCost();
     updatePlanLabels();
@@ -1256,6 +1257,44 @@
     $('#donatiKaynak').querySelectorAll('[data-dl]').forEach(c => c.addEventListener('change', e => { const l = e.target.dataset.dl; S.donatiOff = S.donatiOff || {}; if (e.target.checked) delete S.donatiOff[l]; else S.donatiOff[l] = true; save(); renderDonati(); renderTotals(); renderCost(); }));
   }
 
+
+  // ---------------- duvar örgüsü ----------------
+  const cmT = t => (t * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' cm';
+  function renderDuvar() {
+    const box = $('#duvarKart');
+    const W = S.res && S.res.walls;
+    if (!W || !W.totals.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    $('#duvarOzet').textContent = `· ${fmt(W.net)} m²`;
+    let h = '<thead><tr><th>Kat / kalınlık</th><th class="n">Uzunluk (m)</th><th class="n">Brüt (m²)</th><th class="n">Boşluk üstü, parapet (+m²)</th><th class="n">Boşluk düşümü (−m²)</th><th class="n">Net örgü (m²)</th><th>Katman</th></tr></thead><tbody>';
+    W.plans.filter(P => !P.out).forEach(P => {
+      h += `<tr class="sub"><td colspan="7">${escH(P.name)} · duvar yüksekliği ${P.h > 0 ? fmt(P.h) + ' m' : '<b>bilinmiyor</b>'}${P.h > 0 ? ` (kat ${fmt(P.H)} m − döşeme ${fmt(W.tSlab)} m)` : ''}</td></tr>`;
+      const ok = P.rows.filter(r => !r.doubt), sp = P.rows.filter(r => r.doubt);
+      ok.forEach(r => { h += `<tr><td>${cmT(r.t)}${r.mat ? ' · ' + escH(r.mat) : ''}</td>${cell(r.len)}${cell(r.gross)}<td class="n">${r.add ? fmt(r.add) + ` <small>(${r.nAdd})</small>` : ''}</td><td class="n">${r.sub ? fmt(r.sub) + ` <small>(${r.nSub})</small>` : ''}</td>${cell(r.net)}<td class="note">${escH(r.layers.join(', '))}</td></tr>`; });
+      if (sp.length) {
+        const L = sp.reduce((a, r) => a + r.len, 0), N = sp.reduce((a, r) => a + r.net, 0);
+        h += `<tr class="doubt"><td><span class="badge doubt">şüpheli</span> diğer ${sp.length} kalınlık</td>${cell(L)}<td></td><td></td><td></td>${cell(N)}<td class="note">${escH(sp.slice(0, 8).map(r => cmT(r.t) + ': ' + fmt(r.len) + ' m').join(' · '))}${sp.length > 8 ? ' ve diğerleri' : ''}. Kolon, kasa ya da tarama kenarı olabilir.</td></tr>`;
+      }
+    });
+    h += '<tr class="sub"><td colspan="7">Kalınlığa göre toplam</td></tr>';
+    W.totals.filter(t => !t.doubt).forEach(t => { h += `<tr class="strong"><td>Duvar örgüsü ${cmT(t.t)}${t.mat ? ' · ' + escH(t.mat) : ''}</td>${cell(t.len)}${cell(t.gross)}<td></td><td></td>${cell(t.net)}<td></td></tr>`; });
+    h += `<tr class="total"><td>Toplam (şüpheliler hariç)</td><td></td><td></td><td></td><td></td>${cell(W.net)}<td></td></tr>`;
+    if (W.netDoubt > 0.005) h += `<tr class="doubt"><td>Şüpheliler dahil toplam</td><td></td><td></td><td></td><td></td>${cell(W.net + W.netDoubt)}<td class="note">iki türlü hesap: şüpheli parçalar duvarsa bu sayı geçerli</td></tr>`;
+    h += '</tbody>';
+    $('#duvarTablo').innerHTML = h;
+    const notes = [];
+    if (W.outLen > 0.05) notes.push(`Kat planı kutularının dışında kalan ${fmt(W.outLen)} m duvar çizgisi (kesit, görünüş, detay ya da lejant) hesaba katılmadı.`);
+    if (W.noH) notes.push('Bir katın yüksekliği bilinmiyor; o katın alanları 0 çıktı. Yukarıdan kat yüksekliğini girin.');
+    // kaba kontrol: oda çevrelerinin yarısı
+    const rooms = (S.res.rooms || []).filter(r => !r.off);
+    if (rooms.length) {
+      const per = {}; rooms.forEach(r => { per[r.plan] = (per[r.plan] || 0) + r.perim; });
+      const kk = W.plans.filter(P => !P.out && per[P.id]).map(P => `${escH(P.name)}: çift çizgiden ${fmt(P.rows.filter(r => !r.doubt).reduce((a, r) => a + r.len, 0))} m, oda çevrelerinin yarısı ${fmt(per[P.id] / 2)} m`);
+      if (kk.length) notes.push('Kaba kontrol: ' + kk.join(' · ') + '. Oda çevresine kolon ve beton perde yüzleri de girer, dış duvar ise yarım sayılır; iki sayı arasında büyük fark varsa o katta beton perde ya da tek çizgiyle çizilmiş duvar vardır.');
+    }
+    $('#duvarNot').innerHTML = notes.map(n => `<p class="hint">${n}</p>`).join('');
+  }
+
   // ---------------- toplam ----------------
   function renderTotals() {
     const res = S.res;
@@ -1295,6 +1334,12 @@
         h += `<tr class="${t.doubt ? 'doubt' : ''}"><td>${escH(t.kalem)}</td>${cell(t.m2)}${cell(t.mtul)}<td class="note">${t.doubt ? '<span class="badge doubt">şüpheli</span> iki birimde de hesaplandı; birini seçin' : ''}${t.outside ? (t.doubt ? ' · ' : '') + 'oda dışı kalem içerir' : ''}</td></tr>`;
       });
     }
+    { const W = res.walls;
+      if (W && W.totals.some(t => !t.doubt)) {
+        h += '<tr class="sub"><td colspan="4">Duvar örgüsü (çift çizgiden, boşluklar düzeltilmiş, ayrıntı 4d\'de)</td></tr>';
+        W.totals.filter(t => !t.doubt).forEach(t => { h += `<tr><td>Duvar örgüsü ${cmT(t.t)}${t.mat ? ' · ' + escH(t.mat) : ''}</td>${cell(t.net)}${cell(t.len)}<td class="note">mtül = duvar ekseni uzunluğu</td></tr>`; });
+        if (W.netDoubt > 0.005) h += `<tr class="doubt"><td>Şüpheli duvar parçaları</td>${cell(W.netDoubt)}<td></td><td class="note"><span class="badge doubt">şüpheli</span> hesaba katılırsa toplam ${fmt(W.net + W.netDoubt)} m²</td></tr>`;
+      } }
     { const D = donatiHesap();
       if (D && D.aktif && D.aktif.length) {
         h += '<tr class="sub"><td colspan="4">Donatı (çizimdeki etiketlerden, ayrıntı 4c\'de)</td></tr>';
@@ -1323,6 +1368,7 @@
     res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
     if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
     { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0); add('Donatı', 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
+    if (res.walls) res.walls.totals.filter(t => !t.doubt).forEach(t => add('Duvar örgüsü', 'Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' ' + t.mat.toLocaleLowerCase('tr') : ''), [['m²', t.net], ['mtül', t.len]]));
     manualGroups().forEach(g => add('Elle ölçüm', g.ad, [[g.birim, g.v]]));
     (S.blockRows || []).filter(o => S.blokMal[o.n]).forEach(o => add('Blok sayımı', o.n, [['adet', o.pts.length]]));
     return out;
@@ -1451,6 +1497,13 @@
       res.kalip.totals.forEach(t => kalip.push([{ v: t.tip + ' toplam', s: 'b' }, '', '', '', t.adet, '', num(t.beton), num(t.kalip), t.eksik ? `${t.eksik} eleman eksik` : '']));
       kalip.push([]); kalip.push(['Kurallar: kolon/perde beton = kesit × H, kalıp = çevre × (H − döşeme); kiriş beton = b × h × net boy, kalıp = (b + 2(h − döşeme)) × net boy; döşeme kalıp = net alan, beton = alan × kalınlık; temel beton = alan × yükseklik, kalıp = çevre × yükseklik.']);
     }
+    { const W = res.walls;
+      if (W && W.totals.some(t => !t.doubt)) {
+        if (tot[tot.length - 1].length) tot.push([]);
+        tot.push([{ v: 'Duvar örgüsü (çift çizgiden, ayrıntı Duvar sayfasında)', s: 'b' }]);
+        W.totals.filter(t => !t.doubt).forEach(t => tot.push(['Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' · ' + t.mat : ''), t.net, t.len, '', '', 'mtül = duvar ekseni uzunluğu']));
+        if (W.netDoubt > 0.005) tot.push(['Şüpheli duvar parçaları', W.netDoubt, '', '', 'şüpheli', `hesaba katılırsa toplam ${fmt(W.net + W.netDoubt)} m²`]);
+      } }
     const donati = [];
     { const D = donatiHesap();
       if (D && D.aktif && D.aktif.length) {
@@ -1505,18 +1558,40 @@
       mal.push([]); mal.push(['', { v: 'Yeşil hücreler (birim fiyat, kâr oranı) doldurulabilir; tutar, toplam ve pursantaj kendiliğinden hesaplanır. Poz no ve birim fiyatları siz yazarsınız, araç uydurmaz.', s: 'w' }]);
       mal.filterEnd = rN;
     }
-    return { odaRows, tot, info, kontrol, kalip, donati, elle, blok, mal };
+    const duvar = [];
+    { const W = res.walls;
+      if (W && W.totals.length) {
+        duvar.push([{ v: 'Kat', s: 'h' }, { v: 'Kalınlık (cm)', s: 'h' }, { v: 'Uzunluk (m)', s: 'h' }, { v: 'Yükseklik (m)', s: 'h' }, { v: 'Brüt (m²)', s: 'h' }, { v: 'Boşluk üstü/parapet (+m²)', s: 'h' }, { v: 'Boşluk düşümü (−m²)', s: 'h' }, { v: 'Net (m²)', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Katman', s: 'h' }]);
+        const r0 = duvar.length + 1;
+        W.plans.filter(P => !P.out).forEach(P => P.rows.forEach(r => {
+          const i = duvar.length + 1;
+          duvar.push([P.name, { v: r.t * 100, s: 'n' }, { v: r.len, s: 'n' }, { v: P.h, s: 'n' }, { f: `C${i}*D${i}`, v: r.gross, s: 'n' }, { v: r.add, s: 'n' }, { v: r.sub, s: 'n' }, { f: `MAX(0,E${i}+F${i}-G${i})`, v: r.net, s: 'n' }, r.doubt ? 'şüpheli' : '', r.layers.join(', ')]);
+        }));
+        const rN = duvar.length;
+        duvar.filterEnd = rN;
+        duvar.push([{ v: 'Toplam (şüpheliler hariç)', s: 'b' }, '', { f: `SUMIF(I${r0}:I${rN},"",C${r0}:C${rN})`, v: W.totals.filter(t => !t.doubt).reduce((a, t) => a + t.len, 0), s: 'bt' }, '', '', '', '', { f: `SUMIF(I${r0}:I${rN},"",H${r0}:H${rN})`, v: W.net, s: 'bt' }]);
+        if (W.netDoubt > 0.005) duvar.push([{ v: 'Şüpheliler dahil', s: 'b' }, '', { f: `SUM(C${r0}:C${rN})`, v: W.totals.reduce((a, t) => a + t.len, 0), s: 'bt' }, '', '', '', '', { f: `SUM(H${r0}:H${rN})`, v: W.net + W.netDoubt, s: 'bt' }]);
+        duvar.push([]);
+        duvar.push([{ v: 'Kalınlığa göre', s: 'h' }, { v: 'Kalınlık (cm)', s: 'h' }, { v: 'Uzunluk (m)', s: 'h' }, '', { v: 'Brüt (m²)', s: 'h' }, '', '', { v: 'Net (m²)', s: 'h' }]);
+        W.totals.filter(t => !t.doubt).forEach(t => duvar.push(['Duvar örgüsü' + (t.mat ? ' · ' + t.mat : ''), { v: t.t * 100, s: 'n' }, { v: t.len, s: 'n' }, '', { v: t.gross, s: 'n' }, '', '', { v: t.net, s: 'n' }]));
+        duvar.push([]);
+        duvar.push([{ v: 'Duvar katmanındaki (kolon, perde, beton katmanları hariç) paralel çizgi çiftlerinden: aradaki mesafe kalınlık, çakışan boy uzunluk. Köşelerde eksen uzunluğuna tamamlandı. Yükseklik = kat yüksekliği − döşeme kalınlığı (' + fmt(W.tSlab) + ' m); kiriş altına örülen duvarda kiriş yüksekliği kadar düşük alın.', s: 'w' }]);
+        duvar.push([{ v: 'Kapı/pencere yerinde duvar çizgisi kesikse boşluğun üstü (pencerede altı da) eklendi, çizgi boşluktan geçiyorsa boşluk düşüldü. Parantezdeki sayılar açıklık adedi.', s: 'w' }]);
+        if (W.outLen > 0.05) duvar.push([{ v: `Kat planı kutularının dışında kalan ${fmt(W.outLen)} m duvar çizgisi (kesit, görünüş, detay, lejant) hesaba katılmadı.`, s: 'w' }]);
+      } }
+    return { odaRows, tot, info, kontrol, kalip, donati, duvar, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip, donati, elle, blok, mal } = exportRows();
+    const { odaRows, tot, info, kontrol, kalip, donati, duvar, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
       { name: 'Proje kontrolü', cols: [120], rows: kontrol.map(r => r.map(c => typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true },
       ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: Math.max(0, kalip.findIndex((r, i) => i > 0 && !r.length)) || undefined, titles: 1, landscape: true, fit: true }] : []),
+      ...(duvar.length ? [{ name: 'Duvar', cols: [22, 12, 12, 12, 12, 16, 16, 12, 10, 40], rows: duvar, freeze: 1, filter: 1, filterEnd: duvar.filterEnd, titles: 1, fit: true }] : []),
       ...(donati.length ? [{ name: 'Donatı', cols: [40, 10, 16, 10, 16, 50], rows: donati, freeze: 1, filter: 1, filterEnd: donati.filterEnd, titles: 1, fit: true }] : []),
       ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle, freeze: 1, titles: 1, fit: true }] : []),
       ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, titles: 1, fit: true }] : []),
