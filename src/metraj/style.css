@@ -198,3 +198,9 @@ td.note small { color: #6b7280; }
 .tur-alt { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .tur-hedef { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--radius); transition: outline-color .2s; }
 @media print { .tur, .nasil { display: none !important; } }
+/* dar ekranda tablo sağa kayar; not sütunu daralıp satırı uzatmasın, ilk sütun dar kalsın */
+@media (max-width: 640px) {
+  table.qty td.note { min-width: 240px; }
+  table.qty td:first-child, table.qty th:first-child { min-width: 110px; }
+  table.qty th { white-space: nowrap; }
+}
