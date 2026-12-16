@@ -31,6 +31,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Tarih | Yazı | Konu |
 |---|---|---|
+| 2026-12-16 | Geri dolgu zemini nasıl etkiler? Tranşede dayanım ve oturmanın mekaniği | Literatür derlemesi: sıkışma ve kalıcı deformasyon, derinlik, kabarma nemi ve çökme, kemerlenme, etki bölgesi (Hilmi'nin talimatıyla onaya gönderilmeden yayımlandı) |
 | 2026-12-16 | Akışkan dolgu (CLSM): tranşede ne zaman mantıklı? | Tanım ve dayanım aralıkları, ne zaman mantıklı, kazılabilirlik, boru yüzdürme, çökme, don, korozyon, D6103/D6024 saha deneyleri, Konya'da AYKOME (Hilmi onayıyla) |
 | 2026-12-15 | Killi zeminde kireç stabilizasyonu: ne zaman işe yarar, sahada nasıl yapılır? | Uygunluk, Eades–Grim, sülfat, saha adımları, kireçli tabakada kazı (Hilmi onayıyla) |
 | 2026-12-13 | Çimentolu kırmataşta çimentonun bir kısmını atık puzolanla değiştirmek | Yüksek lisans tezinden: puzolan ikamesi, dayanım, geçirimlilik, donma-çözülme (Hilmi onayıyla) |
