@@ -477,13 +477,24 @@
     const svg = svgEl('svg', { xmlns: 'http://www.w3.org/2000/svg' });
     const roomsG = svgEl('g', { id: 'odaKatmani' });
     m.rooms.forEach(r => {
-      const pg = svgEl('polygon', { class: 'room', points: r.pts.map(P).join(' '), fill: S.colorOf[r.key], stroke: S.colorOf[r.key], 'data-key': r.key });
+      const pg = svgEl('polygon', { class: 'room' + (S.sel === r.key ? ' sel' : ''), points: r.pts.map(P).join(' '), fill: S.colorOf[r.key], stroke: S.colorOf[r.key], 'data-key': r.key });
       roomsG.appendChild(pg);
     });
     svg.appendChild(roomsG);
     const lblG = svgEl('g', { id: 'etiketler' });
-    m.rooms.forEach(r => lblG.appendChild(svgEl('text', { class: 'lbl', x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key })));
+    m.rooms.forEach(r => lblG.appendChild(svgEl('text', { class: 'lbl' + (S.sel === r.key ? ' secili' : ''), x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key })));
     svg.appendChild(lblG);
+    // uzaktan bakınca gizlenen oda adı, odanın üstüne gelince görünsün
+    const odaLbl = (e, on) => {
+      const pg = e.target.closest && e.target.closest('polygon.room');
+      if (!pg) return;
+      const t = lblG.querySelector(`text.lbl[data-key="${CSS.escape(pg.dataset.key)}"]`);
+      if (!t) return;
+      t.classList.toggle('acik', on);
+      if (on) lblG.appendChild(t); // öbür yazıların üstünde dursun
+    };
+    roomsG.addEventListener('pointerover', e => odaLbl(e, true));
+    roomsG.addEventListener('pointerout', e => odaLbl(e, false));
     svg.appendChild(svgEl('g', { id: 'vurgu' }));
     svg.appendChild(svgEl('g', { id: 'olcumler' }));
     svg.appendChild(svgEl('g', { id: 'cizgiTaslak' }));
@@ -1053,6 +1064,7 @@
   function select(key, scroll) {
     S.sel = key;
     planEl.querySelectorAll('polygon.room').forEach(p => p.classList.toggle('sel', p.dataset.key === key));
+    planEl.querySelectorAll('text.lbl').forEach(t => t.classList.toggle('secili', t.dataset.key === key));
     document.querySelectorAll('.roomcard').forEach(c => c.classList.toggle('sel', c.dataset.key === key));
     if (scroll) { const c = document.querySelector(`.roomcard[data-key="${CSS.escape(key)}"]`); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   }
