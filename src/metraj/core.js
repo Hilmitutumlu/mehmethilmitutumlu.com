@@ -660,6 +660,22 @@
             if (p.closed || p.t === 'circle') pushSeg(p.pts[n - 1], p.pts[0]);
           }
         }
+        // pencere katmanı yoksa (ör. katmansız PDF): iki ucu da duvar çizgisi uçlarına oturan çizgiler
+        // pencere/eşik çizgisidir, boşluğu kapatmak için alınır (mobilya ve tarama çizgileri duvar ucuna oturmaz)
+        if (segs.length && !Object.values(roles).some(r => r === 'window')) {
+          const G = 0.05, cellKey = (x, y) => Math.floor(x / G) + ',' + Math.floor(y / G);
+          const ends = new Map();
+          for (const sg of segs) for (const q of [sg.a, sg.b]) { const kk = cellKey(q.x, q.y); if (!ends.has(kk)) ends.set(kk, []); ends.get(kk).push(q); }
+          const near = q => { const cx = Math.floor(q.x / G), cy = Math.floor(q.y / G); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = ends.get((cx + i) + ',' + (cy + j)); if (l) for (const e of l) if (Math.hypot(e.x - q.x, e.y - q.y) <= 0.03) return true; } return false; };
+          const ek = [];
+          const dene = (a, b2) => { const L = Math.hypot(b2.x - a.x, b2.y - a.y); if (L >= 0.3 && L <= 4 && near(a) && near(b2)) ek.push([a, b2]); };
+          for (const p of prims) {
+            if (roleOf(p.layer) !== 'auto' || p.t === 'text' || p.t === 'dim' || p.t === 'hatch' || p.t === 'circle' || p.t === 'arc') continue;
+            if (p.t === 'seg') dene(p.a, p.b);
+            else if (p.pts) { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) dene(p.pts[i], p.pts[i + 1]); if (p.closed) dene(p.pts[n - 1], p.pts[0]); }
+          }
+          for (const [a, b2] of ek) pushSeg(a, b2);
+        }
         // kapı boşluklarını kapat: menteşeden iki uca kiriş
         for (const d of doors) if (d.c) { pushSeg(d.c, d.s); pushSeg(d.c, d.e); }
         if (!segs.length && !rooms.length) warnings.push('Oda sınırı katmanı ya da duvar çizgisi bulunamadı. Aşağıdaki katman tablosundan odaları içeren katmanı "Oda sınırı" ya da "Duvar" yapın.');
