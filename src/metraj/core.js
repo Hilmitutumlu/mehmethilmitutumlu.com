@@ -1550,6 +1550,119 @@
 
 
   /** Duvar örgüsü: kat planı ve kalınlık başına uzunluk, brüt alan, boşluk düzeltmesi, net alan. */
+  // Dış cephe çevresi: oda poligonlarını ızgaraya dök, kapat (dilate+fill+erode), dış sınırı izle.
+  function facadeOutline(polys, opt = {}) {
+    const c = opt.cell || 0.05, R = opt.R || 0.6, d = opt.d == null ? 0.25 : opt.d;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const P of polys) for (const p of P) { if (p.x < x0) x0 = p.x; if (p.y < y0) y0 = p.y; if (p.x > x1) x1 = p.x; if (p.y > y1) y1 = p.y; }
+    if (!(x1 > x0)) return null;
+    const pad = R + 2 * c + 0.2; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    const nx = Math.ceil((x1 - x0) / c), ny = Math.ceil((y1 - y0) / c);
+    if (nx * ny > 2.5e7) return null; // çok büyük
+    const N = nx * ny, g = new Uint8Array(N);
+    // tarama satırı dolgusu
+    for (const P of polys) {
+      const n = P.length; if (n < 3) continue;
+      let py0 = Infinity, py1 = -Infinity; for (const p of P) { if (p.y < py0) py0 = p.y; if (p.y > py1) py1 = p.y; }
+      const j0 = Math.max(0, Math.floor((py0 - y0) / c)), j1 = Math.min(ny - 1, Math.ceil((py1 - y0) / c));
+      const xs = [];
+      for (let j = j0; j <= j1; j++) {
+        const y = y0 + (j + 0.5) * c; xs.length = 0;
+        for (let i = 0, k = n - 1; i < n; k = i++) {
+          const a = P[k], b = P[i];
+          if ((a.y > y) !== (b.y > y)) xs.push(a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
+        }
+        xs.sort((u, v) => u - v);
+        for (let q = 0; q + 1 < xs.length; q += 2) {
+          const i0 = Math.max(0, Math.round((xs[q] - x0) / c)), i1 = Math.min(nx - 1, Math.round((xs[q + 1] - x0) / c) - 1);
+          for (let i = i0; i <= i1; i++) g[j * nx + i] = 1;
+        }
+      }
+    }
+    // chamfer uzaklık (hücre cinsinden, 3-4 ağırlık / 3)
+    const dist = (src, val) => {
+      const D = new Float32Array(N); const INF = 1e9;
+      for (let i = 0; i < N; i++) D[i] = src[i] === val ? 0 : INF;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; let v = D[k]; if (!v) continue;
+        if (i > 0) v = Math.min(v, D[k - 1] + 1); if (j > 0) { v = Math.min(v, D[k - nx] + 1); if (i > 0) v = Math.min(v, D[k - nx - 1] + 1); if (i < nx - 1) v = Math.min(v, D[k - nx + 1] + 1); } D[k] = v; }
+      for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; let v = D[k]; if (!v) continue;
+        if (i < nx - 1) v = Math.min(v, D[k + 1] + 1); if (j < ny - 1) { v = Math.min(v, D[k + nx] + 1); if (i < nx - 1) v = Math.min(v, D[k + nx + 1] + 1); if (i > 0) v = Math.min(v, D[k + nx - 1] + 1); } D[k] = v; }
+      return D;
+    };
+    let D = dist(g, 1);
+    const m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = D[i] * c <= R ? 1 : 0;
+    // delikleri doldur: kenardan dışarıya taşma
+    const out = new Uint8Array(N), st = [];
+    for (let i = 0; i < nx; i++) { st.push(i, (ny - 1) * nx + i); } for (let j = 0; j < ny; j++) st.push(j * nx, j * nx + nx - 1);
+    while (st.length) { const k = st.pop(); if (out[k] || m[k]) continue; out[k] = 1; const i = k % nx, j = (k - i) / nx;
+      if (i > 0) st.push(k - 1); if (i < nx - 1) st.push(k + 1); if (j > 0) st.push(k - nx); if (j < ny - 1) st.push(k + nx); }
+    D = dist(out, 1); // dışarıya uzaklık
+    const f = new Uint8Array(N); for (let i = 0; i < N; i++) f[i] = !out[i] && D[i] * c > (R - d) ? 1 : 0;
+    // sınır uzunluğu: bileşen bileşen Moore izleme + Douglas-Peucker
+    const seen = new Uint8Array(N); let perim = 0, area = 0; const loops = [];
+    const isF = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && f[j * nx + i] === 1;
+    const DIR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i; if (!f[k] || seen[k] || isF(i - 1, j)) continue;
+      // bu bileşeni işaretle (taşma)
+      const comp = [k]; seen[k] = 1; let cnt = 0;
+      while (comp.length) { const q = comp.pop(); cnt++; const a = q % nx, b = (q - a) / nx;
+        for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const A = a + u, B = b + v; if (isF(A, B) && !seen[B * nx + A]) { seen[B * nx + A] = 1; comp.push(B * nx + A); } } }
+      if (cnt * c * c < 1) continue; // 1 m² altı kırıntı
+      // Moore izleme (dış sınır, başlangıç soldaki boş komşu)
+      const pts = []; let ci = i, cj = j, bdir = 4; const si = i, sj = j; let guard = 0;
+      do {
+        pts.push({ x: x0 + (ci + 0.5) * c, y: y0 + (cj + 0.5) * c });
+        let found = false;
+        for (let t = 0; t < 8; t++) { const dd = (bdir + 1 + t) % 8; const A = ci + DIR[dd][0], B = cj + DIR[dd][1];
+          if (isF(A, B)) { bdir = (dd + 4) % 8; ci = A; cj = B; found = true; break; } }
+        if (!found) break;
+        // geri dönüş yönünü bir önceki boş komşuya ayarla
+        bdir = (bdir + 6) % 8 === bdir ? bdir : bdir;
+      } while ((ci !== si || cj !== sj) && ++guard < 4 * N);
+      const simp = dp(pts, 1.5 * c);
+      let L = 0, A2 = 0; for (let q = 0; q < simp.length; q++) { const a = simp[q], b = simp[(q + 1) % simp.length]; L += Math.hypot(b.x - a.x, b.y - a.y); A2 += a.x * b.y - b.x * a.y; }
+      perim += L; area += Math.abs(A2) / 2; loops.push(simp);
+    }
+    return { perim, area, loops };
+  }
+  function dp(pts, tol) {
+    if (pts.length < 4) return pts;
+    // kapalı halka: en uzak iki noktadan böl
+    let far = 0, fd = -1; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[0].x, pts[i].y - pts[0].y); if (d > fd) { fd = d; far = i; } }
+    const rec = (a, b, out) => { let md = -1, mi = -1; const A = pts[a], B = pts[b % pts.length]; const L = Math.hypot(B.x - A.x, B.y - A.y) || 1e-9;
+      for (let i = a + 1; i < b; i++) { const P = pts[i % pts.length]; const d = Math.abs((B.x - A.x) * (A.y - P.y) - (A.x - P.x) * (B.y - A.y)) / L; if (d > md) { md = d; mi = i; } }
+      if (md > tol) { rec(a, mi, out); rec(mi, b, out); } else out.push(A); };
+    const out = []; rec(0, far, out); rec(far, pts.length, out); return out;
+  }
+
+  // Dış cephe (yaklaşık): her planda odaların dış sınırı × kat yüksekliği − pencereler − dış kapılar
+  function computeFacade(model, settings, planH, doorH, winH) {
+    const rooms = model.rooms || [];
+    if (!rooms.length || model.mode === 'kalip') return null;
+    const plans = (model.plans || []).length ? model.plans : [null];
+    const D_EXT = 0.25, out = [];
+    const segDist = (p, L) => { let m = Infinity; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy; let t = l2 ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2 : 0; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t)); } return m; };
+    for (const pl of plans) {
+      const rs = rooms.filter(r => !pl || r.plan === pl.id);
+      if (!rs.length) continue;
+      const o = facadeOutline(rs.map(r => r.pts), { d: D_EXT });
+      if (!o || !(o.perim > 0)) continue;
+      const ph = planH(pl), H = ph.H > 0 ? ph.H : 0;
+      const keys = new Set(rs.map(r => r.key));
+      const near = q => o.loops.some(L => segDist(q, L) < D_EXT + 0.45);
+      const wins = (model.windows || []).filter(w => w.rooms && w.rooms.some(k => keys.has(k)) && near(w.mid));
+      const doors = (model.doors || []).filter(d => d.rooms && d.rooms.length === 1 && keys.has(d.rooms[0]) && near(d.mid));
+      const winA = wins.reduce((a, w) => a + w.w * Math.min(w.h || winH, H || 99), 0);
+      const doorA = doors.reduce((a, d) => a + d.w * Math.min(d.h || doorH, H || 99), 0);
+      const gross = o.perim * H, net = Math.max(0, gross - winA - doorA);
+      const below = pl && Number.isFinite(pl.kot) && pl.kot < -0.5;
+      out.push({ id: pl ? pl.id : '', name: pl ? pl.name : 'Çizim', H, Hsrc: ph.src, perim: o.perim, area: o.area, gross, winA, nWin: wins.length, doorA, nDoor: doors.length, net, doubt: below, why: below ? `döşeme kotu ${fmtK(pl.kot)}: dış duvarın toprak altında kalan kısmı cephe değil, su yalıtımı metrajıdır` : '' });
+    }
+    if (!out.length) return null;
+    return { plans: out, d: D_EXT, net: out.filter(p => !p.doubt).reduce((a, p) => a + p.net, 0), perim: out.filter(p => !p.doubt).reduce((a, p) => a + p.perim, 0), netDoubt: out.filter(p => p.doubt).reduce((a, p) => a + p.net, 0), noH: out.some(p => !(p.H > 0)) };
+  }
+
   function computeWalls(model, settings, planH, tSlab, doorH, winH) {
     const W = model.walls || [];
     if (!W.length) return null;
@@ -1727,6 +1840,7 @@
       target.rows.push(row);
     }
     res.walls = computeWalls(model, settings, planH, tSlab, doorH, winH);
+    res.facade = computeFacade(model, settings, planH, doorH, winH);
     const ORDER = ['Zemin', 'Tavan', 'Oda çevresi', 'Duvar alanı, brüt', 'Boşluk düşümü', 'Boşluk yanakları', 'Duvar sıvası', 'Duvar boyası', 'Duvar seramiği', 'Süpürgelik', 'Denizlik', 'Kapı', 'Pencere', 'Hacim'];
     const ord = k => { const i = ORDER.findIndex(o => String(k).startsWith(o)); return i < 0 ? 99 : i; };
     const sortRows = rows => rows.sort((a, b) => (a.group === b.group ? 0 : a.group === 'oda' ? -1 : 1) || (a.group === 'oda' ? ord(a.kalem) - ord(b.kalem) : 0) || String(a.kalem).localeCompare(String(b.kalem), 'tr'));
@@ -1856,7 +1970,7 @@
     return { doc, fl, stats, layerNames, roles, unitInfo: unit };
   }
 
-  const api = { wallPieces, openingOnWall, wallMaterial, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit };
+  const api = { wallPieces, openingOnWall, wallMaterial, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
