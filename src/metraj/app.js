@@ -446,6 +446,7 @@
     renderDonati();
     renderDuvar();
     renderCephe();
+    renderKapanis();
     renderDograma();
     renderMahal();
     renderTotals();
@@ -478,12 +479,13 @@
     const ch = S.model.checks;
     if (!ch || !(S.model.plans || []).length) { box.innerHTML = ''; return; }
     const li = (arr, cls) => arr.map(t => `<li class="${cls}">${escH(typeof t === 'string' ? t : t.text)}</li>`).join('');
-    const bad = ch.axisIssues.length + ch.codeIssues.length + ch.areaIssues.length + ch.dimIssues.length;
+    const rdi = ch.roomDimIssues || []; const bad = ch.axisIssues.length + ch.codeIssues.length + ch.areaIssues.length + ch.dimIssues.length + rdi.length;
     box.innerHTML = `<div class="kontrol"><h3>Proje kontrolü ${bad ? `· ${bad} nokta kontrol edilmeli` : '· sorun bulunmadı'}</h3>
       <ul>${li(ch.summary, 'good')}${(S.model.plans || []).map(pl => `<li class="good">${escH(pl.name)}: ${pl.rooms.length} oda${pl.kot !== null ? ', döşeme kotu ' + fmtKot(pl.kot) : ''}${pl.H ? ', kat yüksekliği ' + fmt(pl.H) + ' m' : ''}</li>`).join('')}</ul>
       ${ch.axisIssues.length ? `<strong>Akslar</strong><ul>${li(ch.axisIssues, 'bad')}</ul>` : ''}
       ${ch.codeIssues.length ? `<strong>Mahal numaraları</strong><ul>${li(ch.codeIssues, 'bad')}</ul>` : ''}
       ${ch.areaIssues.length ? `<strong>Yazılı alan ile hesaplanan alan farklı (%3 üstü)</strong><ul>${li(ch.areaIssues, 'bad')}</ul>` : ''}
+      ${rdi.length ? `<strong>Ölçü çizgisi ile oda kenarı farklı</strong><ul>${li(rdi.slice(0, 30), 'bad')}${rdi.length > 30 ? `<li>… ve ${rdi.length - 30} oda daha</li>` : ''}</ul>` : ''}
       ${ch.dimIssues.length ? `<strong>Elle değiştirilmiş ölçü yazıları</strong><ul>${li(ch.dimIssues.slice(0, 30), 'bad')}${ch.dimIssues.length > 30 ? `<li>… ve ${ch.dimIssues.length - 30} ölçü daha</li>` : ''}</ul>` : ''}
     </div>`;
   }
@@ -1278,6 +1280,7 @@
           <label class="check inline"><input type="checkbox" data-f="on"${r.off ? '' : ' checked'}> Hesaba kat</label>
           <span class="facts">${escH(r.planName ? r.planName + ' · ' : '')}${escH(doors)} · ${escH(wins)} · kat yük. ${fmt(r.H)} m (${escH(r.Hsrc || '')}) · ${escH(r.src)}${r.drawnArea ? ` · çizimde yazan ${fmt(r.drawnArea)} m²` : ''}${finYazi(r.fin)}</span>
         </div>
+        ${r.notes && r.notes.length ? `<ul class="fixes">${r.notes.map(d => `<li>Düzeltme: ${escH(d)}</li>`).join('')}</ul>` : ''}
         ${r.doubts.length ? `<ul class="doubts">${r.doubts.map(d => `<li>${escH(d)}</li>`).join('')}</ul>` : ''}
         <div class="roombody"><div class="sketch">${roomSketch(r)}</div>
         <div class="tablewrap"><table class="qty"><thead><tr><th>Kalem</th><th class="n">m²</th><th class="n">mtül</th><th>Not</th></tr></thead><tbody>
@@ -1421,6 +1424,31 @@
     $('#duvarNot').innerHTML = notes.map(n => `<p class="hint">${n}</p>`).join('');
   }
 
+  function renderKapanis() {
+    const box = $('#kapanisKart');
+    const K = S.model && S.model.closure;
+    if (!K || !K.plans.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const worst = Math.max(...K.plans.map(P => P.pct));
+    $('#kapanisOzet').textContent = worst < 0.1 ? `· tutuyor, en büyük fark %${fmt(worst, 2)}` : `· fark var: %${fmt(worst, 2)}`;
+    const c = (P, k) => P.cat[k] || 0;
+    let h = '<thead><tr><th>Kat</th><th class="n">Dıştan dışa (m²)</th><th class="n">Duvar (−)</th><th class="n">Kapı eşiği (−)</th><th class="n">Pencere boşluğu (−)</th><th class="n">Şaft (−)</th><th class="n">Kolon (−)</th><th class="n">Kalan (m²)</th><th class="n">Odalar toplamı (m²)</th><th class="n">Fark</th></tr></thead><tbody>';
+    K.plans.forEach(P => {
+      h += `<tr class="${P.pct >= 0.1 ? 'doubt' : ''}"><td>${escH(P.name)}</td>${cell(P.gross)}${cell(c(P, 'duvar'))}${cell(c(P, 'kapı eşiği'))}${cell(c(P, 'pencere boşluğu'))}${cell(c(P, 'şaft / hava boşluğu'))}${cell(c(P, 'kolon'))}${cell(P.gross - P.nonRoom)}${cell(P.rooms)}<td class="n">${fmt(P.diff)} <small>(%${fmt(P.pct, 2)})</small></td></tr>`;
+    });
+    $('#kapanisTablo').innerHTML = h + '</tbody>';
+    $('#kapanisNot').innerHTML = kapanisNotlar(K).map(n => `<p class="hint">${escH(n)}</p>`).join('');
+  }
+  function kapanisNotlar(K) {
+    const out = [];
+    K.plans.forEach(P => {
+      if (P.outside > 0.05) out.push(`${P.name}: odaların ${fmt(P.outside)} m²'si dış duvar çizgisinin dışında (balkon, teras gibi); dıştan dışa alana eklendi.`);
+      P.undef.filter(u => u.a >= 0.02).forEach(u => out.push(`${P.name}: hiçbir odaya girmeyen ${fmt(u.a)} m² alan var${u.near ? ' (' + u.near + ' yanında)' : ''}. Adsız bir mahal ya da açık kalmış bir oda sınırı olabilir.`));
+      P.overl.filter(u => u.a >= 0.02).forEach(u => out.push(`${P.name}: ${u.rooms.length ? u.rooms.join(' ile ') : 'iki oda'} ${fmt(u.a)} m² üst üste biniyor.`));
+      if (P.labN >= 2 && P.labSum > 0) { const d = (P.labSum - P.labCalc) / P.labSum * 100; if (Math.abs(d) >= 0.5) out.push(`${P.name}: çizimdeki ${P.labN} alan yazısının toplamı ${fmt(P.labSum)} m², aynı odaların hesaplanan toplamı ${fmt(P.labCalc)} m² (fark %${fmt(d, 1)}). Hesap dıştan dışa kontrolle tutuyorsa fark yazılardadır (aynı alanın iki odaya yazılması, sıva payı gibi).`); }
+    });
+    return out;
+  }
   function renderCephe() {
     const box = $('#cepheKart');
     const F = S.res && S.res.facade;
@@ -1705,7 +1733,7 @@
       ch.summary.forEach(t => kontrol.push([t]));
       (S.model.plans || []).forEach(pl => kontrol.push([`${pl.name}: ${pl.rooms.length} oda, döşeme kotu ${fmtKot(pl.kot)}, kat yüksekliği ${pl.H ? fmt(pl.H) + ' m (' + pl.Hsrc + ')' : 'bulunamadı'}`]));
       const sec = (title, arr) => { if (arr.length) { kontrol.push([]); kontrol.push([{ v: title, s: 'b' }]); arr.forEach(t => kontrol.push([{ v: typeof t === 'string' ? t : t.text, s: 'dt' }])); } };
-      sec('Akslar', ch.axisIssues); sec('Mahal numaraları', ch.codeIssues); sec('Yazılı alan ile hesaplanan alan farklı', ch.areaIssues); sec('Elle değiştirilmiş ölçü yazıları', ch.dimIssues);
+      sec('Akslar', ch.axisIssues); sec('Mahal numaraları', ch.codeIssues); sec('Yazılı alan ile hesaplanan alan farklı', ch.areaIssues); sec('Elle değiştirilmiş ölçü yazıları', ch.dimIssues); sec('Ölçü çizgisi ile oda kenarı farklı', ch.roomDimIssues || []);
     }
     const kalip = [];
     if (res.kalip && res.kalip.rows.length) {
@@ -1830,6 +1858,17 @@
         cephe.push([{ v: 'Yaklaşık değerdir. Dış çevre oda sınırlarından bulundu: odalar ve aralarındaki duvarlar birleştirildi, dış duvar 25 cm kabul edildi, köşeler 5 cm hassasiyetle. Brüt = dış çevre × kat yüksekliği (kattan kata). Dış duvara yakın pencereler ve tek odaya açılan dış kapılar düşüldü.', s: 'w' }]);
         cephe.push([{ v: 'Parapet, saçak, balkon alnı, çatı katı duvarı ve pencere yanakları dahil değildir. Kesin metraj için görünüş çiziminden kontrol edin.', s: 'w' }]);
       } }
+    const kapanis = [];
+    { const K = S.model.closure;
+      if (K && K.plans.length) {
+        kapanis.push(['Kat', 'Dıştan dışa (m²)', 'Duvar (m²)', 'Kapı eşiği (m²)', 'Pencere boşluğu (m²)', 'Şaft (m²)', 'Kolon (m²)', 'Kalan (m²)', 'Odalar toplamı (m²)', 'Fark (m²)', 'Fark (%)'].map(v => ({ v, s: 'h' })));
+        const c = (P, k) => P.cat[k] || 0;
+        K.plans.forEach(P => { const i = kapanis.length + 1;
+          kapanis.push([P.name, { v: P.gross, s: 'n' }, { v: c(P, 'duvar'), s: 'n' }, { v: c(P, 'kapı eşiği'), s: 'n' }, { v: c(P, 'pencere boşluğu'), s: 'n' }, { v: c(P, 'şaft / hava boşluğu'), s: 'n' }, { v: c(P, 'kolon'), s: 'n' }, { f: `B${i}-C${i}-D${i}-E${i}-F${i}-G${i}`, v: P.gross - P.nonRoom, s: 'n' }, { v: P.rooms, s: 'n' }, { f: `H${i}-I${i}`, v: P.diff, s: 'n' }, { f: `IF(B${i}=0,0,ABS(J${i})/B${i}*100)`, v: P.pct, s: 'n' }]); });
+        kapanis.push([]);
+        kapanis.push([{ v: 'Dıştan dışa alan: duvar çizgilerinin oluşturduğu bütün yüzeylerin toplamı (dış duvar çizgisinin dışına taşan balkon, teras gibi odalar eklenir). Duvar, kapı eşiği, pencere boşluğu, şaft ve kolon alanları ayrı ayrı hesaplandı. Kalan alan oda toplamına eşit olmalı; fark %0,1 üstündeyse aşağıdaki notlara bakın.', s: 'w' }]);
+        kapanisNotlar(K).forEach(n => kapanis.push([{ v: n, s: 'w' }]));
+      } }
     const dograma = [];
     { const D = res.dograma;
       if (D) {
@@ -1907,13 +1946,13 @@
       if (Dn && Dn.aktif && Dn.aktif.length) grup('Betonarme demiri', 'kg', Dn.aktif.map(r => ({ yer: 'Ø' + r.d, v: r.kg, not: `${r.adet} adet, ${fmt(r.boy)} m` })), 'çizimdeki donatı etiketlerinden');
       if (sira) cetvel.push([{ v: 'Her imalatın altında yerleri ve ara toplamı vardır. Ara toplam formülü yalnız Durum sütunu boş satırları toplar; ölçüsü çizimden çıkmayan "kontrol" satırları ayrıca görünür. Doğramada Miktar = Benzer × En × Boy. Ayrıntılar ilgili sayfalarda.', s: 'w' }]);
     }
-    return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, mahal, cetvel, elle, blok, mal };
+    return { odaRows, tot, info, kontrol, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, mahal, cetvel, elle, blok, mal } = exportRows();
+    const { odaRows, tot, info, kontrol, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
@@ -1921,6 +1960,7 @@
       { name: 'Proje kontrolü', cols: [120], rows: kontrol.map(r => r.map(c => typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true },
       ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: Math.max(0, kalip.findIndex((r, i) => i > 0 && !r.length)) || undefined, titles: 1, landscape: true, fit: true }] : []),
       ...(duvar.length ? [{ name: 'Duvar', cols: [22, 12, 12, 12, 12, 16, 16, 12, 10, 40], rows: duvar, freeze: 1, filter: 1, filterEnd: duvar.filterEnd, titles: 1, fit: true }] : []),
+      ...(kapanis.length ? [{ name: 'Kapanış kontrolü', cols: [22, 14, 12, 12, 14, 10, 10, 12, 14, 10, 9], rows: kapanis, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       ...(cephe.length ? [{ name: 'Dış cephe', cols: [22, 14, 14, 10, 12, 14, 14, 12, 10, 50], rows: cephe, freeze: 1, filter: 1, filterEnd: cephe.filterEnd, titles: 1, fit: true }] : []),
       ...(dograma.length ? [{ name: 'Doğrama', cols: [10, 12, 12, 12, 8, 14, 16, 14, 60], rows: dograma, freeze: 1, filter: 1, filterEnd: dograma.filterEnd, titles: 1, fit: true }] : []),
       ...(mahal.length ? [{ name: 'Mahal listesi', cols: [16, 30, 12, 12, 12, 14, 12, 12, 14, 14], rows: mahal, freeze: 1, filter: 1, filterEnd: mahal.filterEnd, titles: 1, landscape: true, fit: true }] : []),

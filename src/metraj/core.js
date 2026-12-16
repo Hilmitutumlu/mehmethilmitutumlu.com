@@ -67,10 +67,13 @@
   function nameScore(t) {
     const s = String(t || '').trim();
     if (!s) return 0;
+    if (/^\s*(MN|MENFEZ)\s*:/i.test(s)) return 0.2;
     if (s.includes('\n')) { const lp = labelParts(s); if (lp.name && lp.name !== s && (lp.code || lp.area !== null)) { const v = nameScore(lp.name); return v >= 1 ? v + (lp.code ? 0.5 : 0) + (lp.area !== null ? 0.5 : 0) : v; } }
     const letters = (s.match(/[A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû]/g) || []).length;
     if (letters < 2) return 0;
     const n = norm(s);
+    if (SHAFT_RX.test(n.split('\n')[0].trim())) return 0; // H.B., şaft: oda değil
+    if (/^MN\b|^MENFEZ|ASPIRAT|TAVANDAN|HAVL\.|^[KP]\s*:\s*\d|\bH\s*:\s*\d/.test(n) && !ROOM_WORDS.test(n.replace(/HAVL\..*/, ''))) return 0.2; // "MN:30/30 h:250", "TAVANDAN HAVL."
     if (/^(H|K|A|KOT|H\s*=|±|\+|-)\s*[=:]?\s*[\d.,±+-]+/.test(n) && letters <= 3) return 0;
     if (/^[\d.,\s×xX*/+-]+(M|CM|MM|M2|M²)?$/.test(n)) return 0;
     if (areaTextValue(s) !== null && letters <= 6) return 0;
@@ -346,6 +349,14 @@
     ignore: 'Yok say'
   };
 
+  // şaft / hava boşluğu yazıları: bu yüzeyler oda değildir, komşu odaya da katılmaz
+  const SHAFT_RX = /^(H\.\s*B\.?|HB|H\.B|SAFT|SHAFT|((KAZAN|DUMAN|SOBA|HAVALANDIRMA|ASPIRATOR|SICAK HAVA) )?BACA(SI)?|TESISAT SAFTI|TESISAT BOSLUGU|HAVA BOSLUGU|HAVALANDIRMA BOSLUGU|HAVALANDIRMA SAFTI|IKLIM SAFTI|ASANSOR BOSLUGU|BOSLUK|GALERI BOSLUGU)$/;
+  // eşya, vitrifiye, armatür: oda sınırı değildir, açıklık kanıtı değildir, metraj kalemi değildir
+  const FURN_RX = /TEFRIS|MOBILYA|ESYA|FURN|VITRIFIYE|ARMATUR|SIHHI|FIXTURE|PLUMB|SANITARY|KOLTUK|KANEPE|YATAK|BED\b|SOFA|SANDALYE|CHAIR|MASA\b|TABLE|LAVABO|KLOZET|PISUVAR|PISUAR|TOILET|\bWC\b|KUVET|BATH|DUS TEKNE|SHOWER|EVYE|SINK|OCAK|FIRIN|BUZDOLAB|BULASIK|CAMASIR MAK|DOLAP|GARDIROP|WARDROBE|TEZGAH|COUNTER|BITKI|AGAC|TREE|PLANT|ARABA|CAR\b|INSAN|PEOPLE|PERSON|\bHALI\b|RUG|PIYANO|TV\b/;
+  function isFurniture(p) {
+    if (p.ins) { const bn = norm(p.ins.name || ''); if (FURN_RX.test(bn) && !/KAPI|DOOR|PENCERE|WINDOW/.test(bn)) return true; }
+    return false;
+  }
   function defaultRole(name, stats) {
     const n = norm(name);
     const furn = /TEFRIS|MOBILYA|ESYA|FURN/.test(n); // ör. "ISLAK HACİM TEFRİŞ" oda sınırı değildir
@@ -356,6 +367,7 @@
     if (RX.door.test(n)) return 'door';
     if (RX.window.test(n)) return 'window';
     if (RX.wall.test(n)) return 'wall';
+    if (furn || (FURN_RX.test(n) && !RX.room.test(n) && !/MERDIVEN|STAIR/.test(n))) return 'ignore'; // eşya/vitrifiye katmanı
     if (/MERDIVEN|STAIR|BASAMAK/.test(n) && !/KORKULUK|RAILING|PARAPET/.test(n)) return 'stair';
     if (RX.ignore.test(n)) return 'ignore';
     if (stats.total === stats.text) return 'ignore';
@@ -439,7 +451,7 @@
     }
     return out;
   }
-  function splitFaceByLabels(f, ls, labelArea, prims, roleOf, inside) {
+  function splitFaceByLabels(f, ls, labelArea, prims, roleOf, inside, areaOf) {
     const bb = f.bb || bbox(f.pts);
     const la = new Map(ls.map(t => [t, labelArea(t)]));
     if (ls.some(t => !la.get(t))) return null;
@@ -447,34 +459,44 @@
     const inb = q => q.x >= bb.x0 - 0.05 && q.x <= bb.x1 + 0.05 && q.y >= bb.y0 - 0.05 && q.y <= bb.y1 + 0.05;
     for (const p of prims) {
       if (p.t === 'text' || p.t === 'dim' || p.t === 'hatch' || p.t === 'circle') continue;
-      const r = roleOf(p.layer); if (r === 'wall' || r === 'column' || r === 'room' || r === 'ignore_all') continue;
+      const r = roleOf(p.layer); if (r === 'wall' || r === 'column' || r === 'room' || r === 'ignore' || r === 'ignore_all' || isFurniture(p)) continue;
       const nl = norm(p.layer); if (/OLCU|AKS|DIM|GRID|YAZI|TEXT|TEFRIS|MOBILYA|ESYA|FURN|TARAMA|HATCH|KOT/.test(nl)) continue;
       const ss = p.t === 'seg' ? [[p.a, p.b]] : p.pts ? p.pts.slice(1).map((q, i) => [p.pts[i], q]) : [];
       for (const [a, b] of ss) { const L = Math.hypot(b.x - a.x, b.y - a.y); if (L >= 0.5 && inb(a) && inb(b)) aux.push([a, b, L]); }
       if (aux.length > 4000) break;
     }
+    // yüzeyin kendi kenarlarının uzantıları (oda genişliğinin değiştiği köşeden geçen sınır: hol-merdiven, salon-antre)
+    for (let i = 0, n = f.pts.length; i < n; i++) { const a = f.pts[i], b = f.pts[(i + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (L >= 0.1) aux.push([a, b, L]); }
+    // bölme çizgisi yüzeyin ana kenar yönlerinden birine paralel olmalı (merdiven kırık çizgisi gibi eğik çizgiler sonsuz uzatılıp odayı çapraz bölmesin)
+    const dirs = [];
+    for (let i = 0, n = f.pts.length; i < n; i++) { const a = f.pts[i], b = f.pts[(i + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (L >= 0.5) dirs.push(Math.atan2(b.y - a.y, b.x - a.x)); }
+    const okDir = (a, b) => { const t = Math.atan2(b.y - a.y, b.x - a.x); return dirs.some(d => { let x = Math.abs(t - d) % Math.PI; if (x > Math.PI / 2) x = Math.PI - x; return x < 0.026; }); };
     const sideErr = (pts, members) => {
       if (!members.length || pts.length < 3) return Infinity;
-      const A = Math.abs(polyArea(pts)), want = members.reduce((s, t) => s + la.get(t), 0);
+      const A = areaOf ? areaOf(pts) : Math.abs(polyArea(pts)), want = members.reduce((s, t) => s + la.get(t), 0);
       return Math.abs(A - want) / want;
     };
     let best = null;
     const seen = new Set();
     for (const [a, b, L] of aux) {
+      if (dirs.length && !okDir(a, b)) continue;
       const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, c = nx * a.x + ny * a.y;
       const key = Math.round(Math.atan2(ny, nx) * 200) + ':' + Math.round(c * 50); if (seen.has(key)) continue; seen.add(key);
       const A = clipHalf(f.pts, a, nx, ny), B = clipHalf(f.pts, a, -nx, -ny);
       const mA = ls.filter(t => (t.p.x - a.x) * nx + (t.p.y - a.y) * ny >= 0), mB = ls.filter(t => !mA.includes(t));
       if (!mA.length || !mB.length) continue;
-      const e = Math.max(sideErr(A, mA), sideErr(B, mB));
-      if (!best || e < best.e) best = { e, A, B, mA, mB };
+      const eA = sideErr(A, mA), eB = sideErr(B, mB), e = Math.max(eA, eB);
+      // bir parça çizimdeki alanı tam tutuyorsa (%0,5) bu güçlü kanıttır; öbür parçanın etiketi hatalı olabilir
+      const exact = (eA <= 0.01 ? 1 : 0) + (eB <= 0.01 ? 1 : 0);
+      if (e > (exact ? 0.15 : 0.10)) continue;
+      if (!best || exact > best.exact || (exact === best.exact && e < best.e)) best = { e, A, B, mA, mB, exact };
     }
-    if (!best || best.e > 0.10) return null;
+    if (!best || best.e > (best.exact ? 0.15 : 0.10)) return null;
     const mk = pts => { const ar = Math.abs(polyArea(pts)); return { pts: polyArea(pts) < 0 ? pts.slice().reverse() : pts, area: ar }; };
     const out = [];
     for (const [pts, m] of [[best.A, best.mA], [best.B, best.mB]]) {
       const g = mk(pts);
-      if (m.length >= 2) { const sub = splitFaceByLabels(g, m, labelArea, prims, roleOf, inside); if (sub) { out.push(...sub); continue; } }
+      if (m.length >= 2) { const sub = splitFaceByLabels(g, m, labelArea, prims, roleOf, inside, areaOf); if (sub) { out.push(...sub); continue; } }
       out.push({ f: g, ls: m });
     }
     return out;
@@ -503,7 +525,57 @@
       }
       return [t0 === null ? p : { x: p.x + ux * t0, y: p.y + uy * t0 }, t1 === null ? q : { x: p.x + ux * t1, y: p.y + uy * t1 }];
     };
-    for (const d of doors) if (d.c) { out.push(extend(d.c, d.s)); out.push(extend(d.c, d.e)); }
+    // Kapı boşluğunu duvar yüzlerinden kapat: kapalı kanat yönü (duvara paralel olan yarıçap) bulunur, iki yandaki duvar
+    // çizgilerinin en dış ve en iç yüz hizasından eşik boyunca iki çizgi çekilir; eşik kendi başına küçük bir yüzey olur, odaya karışmaz.
+    const near = (p, R) => { const ids = new Set(), x0 = Math.floor((p.x - R) / C), x1 = Math.floor((p.x + R) / C), y0 = Math.floor((p.y - R) / C), y1 = Math.floor((p.y + R) / C);
+      for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) for (const id of grid.get(a + ',' + b) || []) ids.add(id); return [...ids]; };
+    const faceClose = (c, q, other) => {
+      const dx0 = q.x - c.x, dy0 = q.y - c.y, r0 = Math.hypot(dx0, dy0); if (r0 < 0.3) return null;
+      // yay ucu çoğu zaman duvara tam paralel değildir (ör. 93° yay): yönü yakındaki duvar çizgisinin yönüne oturt
+      let ux = dx0 / r0, uy = dy0 / r0, bestC = Math.cos(10 * Math.PI / 180);
+      for (const id of near({ x: c.x + dx0 / 2, y: c.y + dy0 / 2 }, r0 / 2 + 0.8)) {
+        const s = wsegs[id], sx = s.b.x - s.a.x, sy = s.b.y - s.a.y, sl = Math.hypot(sx, sy); if (sl < 0.05) continue;
+        const cs = (sx * dx0 + sy * dy0) / (sl * r0); if (Math.abs(cs) > bestC) { bestC = Math.abs(cs); ux = sx / sl * Math.sign(cs); uy = sy / sl * Math.sign(cs); }
+      }
+      const r = dx0 * ux + dy0 * uy, vx = -uy, vy = ux;
+      // açık kanat hangi tarafta: duvar yüzleri bunun iki yanında aranır
+      const side = Math.sign((other.x - c.x) * vx + (other.y - c.y) * vy) || 1;
+      const L = [], Rr = [];
+      for (const id of near({ x: c.x + ux * r / 2, y: c.y + uy * r / 2 }, r / 2 + 0.8)) {
+        const s = wsegs[id], sx = s.b.x - s.a.x, sy = s.b.y - s.a.y, sl = Math.hypot(sx, sy); if (sl < 0.03) continue;
+        if (Math.abs(sx * vx + sy * vy) / sl > 0.04) continue; // paralel değil
+        const oa = (s.a.x - c.x) * vx + (s.a.y - c.y) * vy, ob = (s.b.x - c.x) * vx + (s.b.y - c.y) * vy;
+        const o = (oa + ob) / 2; if (Math.abs(o) > 0.45) continue;
+        const ta = (s.a.x - c.x) * ux + (s.a.y - c.y) * uy, tb = (s.b.x - c.x) * ux + (s.b.y - c.y) * uy;
+        const t0 = Math.min(ta, tb), t1 = Math.max(ta, tb);
+        if (t1 >= -0.3 && t1 <= 0.3 && t0 < t1 - 0.02) L.push({ o, t: t1, w: s.w });
+        else if (t0 >= r - 0.3 && t0 <= r + 0.3 && t1 > t0 + 0.02) Rr.push({ o, t: t0, w: s.w });
+      }
+      if (!L.length || !Rr.length) return null;
+      // kaba duvar çizgileri varsa eşik onların yüzünden ölçülür (sıva çizgisi değil)
+      if (L.some(x => x.w) && Rr.some(x => x.w)) { const Lw = L.filter(x => x.w), Rw = Rr.filter(x => x.w); L.length = 0; L.push(...Lw); Rr.length = 0; Rr.push(...Rw); }
+      // duvar yüzleri: iki yanda da bulunan hizalar (aynı duvarın devamı); yoksa menteşeye bitişik, aralıksız hiza grubu
+      const both = L.filter(x => Rr.some(y => Math.abs(y.o - x.o) < 0.03)).map(x => x.o);
+      let oMin, oMax;
+      if (both.length && Math.max(...both) - Math.min(...both) >= 0.05) { oMin = Math.min(...both); oMax = Math.max(...both); }
+      else {
+        const os = L.concat(Rr).map(x => x.o).sort((a, b) => a - b); let k = 0; for (let i = 1; i < os.length; i++) if (Math.abs(os[i]) < Math.abs(os[k])) k = i;
+        let i0 = k, i1 = k; while (i0 > 0 && os[i0] - os[i0 - 1] <= 0.25) i0--; while (i1 < os.length - 1 && os[i1 + 1] - os[i1] <= 0.25) i1++;
+        oMin = os[i0]; oMax = os[i1];
+      }
+      if (oMax - oMin < 0.05 || oMax - oMin > 0.7) return null;
+      const tL = Math.max(...L.map(x => x.t)), tR = Math.min(...Rr.map(x => x.t)); if (tR - tL < 0.4) return null;
+      const P = (t, o) => ({ x: c.x + ux * t + vx * o, y: c.y + uy * t + vy * o });
+      return { score: L.length + Rr.length, segs: [[P(tL, oMin), P(tR, oMin)], [P(tL, oMax), P(tR, oMax)], [P(tL, oMin), P(tL, oMax)], [P(tR, oMin), P(tR, oMax)]],
+        quad: [P(tL, oMin), P(tR, oMin), P(tR, oMax), P(tL, oMax)], w: tR - tL, depth: oMax - oMin };
+    };
+    out.thresholds = []; const __fail = [];
+    doors.forEach((d, di) => { if (!d.c) return;
+      const a = faceClose(d.c, d.s, d.e), b = faceClose(d.c, d.e, d.s);
+      const best = a && b ? (a.score >= b.score ? a : b) : (a || b);
+      if (best) { for (const sg of best.segs) { sg.door = di; out.push(sg); } out.thresholds.push({ door: d, di, quad: best.quad, w: best.w, depth: best.depth }); }
+      else { const x1 = extend(d.c, d.s), x2 = extend(d.c, d.e); x1.door = di; x2.door = di; out.push(x1, x2); __fail.push(d); }
+    });
     return out;
   }
 
@@ -740,6 +812,98 @@
     return { faces, vertexCount: verts.length, edgeCount: edges.size };
   }
 
+
+  /** Çokgen temizliği: çakışan köşeler, doğrusal ara köşeler ve geri dönen sivri uçlar (sıfır genişlikli çıkıntı) atılır. */
+  function cleanPoly(pts) {
+    let a = pts.slice(), ch = true, guard = 0;
+    while (ch && a.length > 3 && guard++ < 50) {
+      ch = false;
+      const out = [];
+      for (let i = 0; i < a.length; i++) {
+        const p = out.length ? out[out.length - 1] : a[(i - 1 + a.length) % a.length], q = a[i], r = a[(i + 1) % a.length];
+        if (Math.hypot(q.x - p.x, q.y - p.y) < 1e-4) { ch = true; continue; }
+        const ax = q.x - p.x, ay = q.y - p.y, bx = r.x - q.x, by = r.y - q.y, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+        if (la > 1e-9 && lb > 1e-9 && Math.abs(ax * by - ay * bx) / Math.max(la, lb) < 1e-4) { ch = true; continue; }
+        out.push(q);
+      }
+      a = out;
+    }
+    return a.length >= 3 ? a : pts;
+  }
+  /** A çokgeninden B'yi çıkar (iki çokgenin kenarlarından düzlemsel yüzeyler; A içinde B dışında kalanların birleşimi). En büyük parça döner. */
+  function polyDiff(A, B) {
+    const segs = [];
+    for (const P of [A, B]) for (let i = 0; i < P.length; i++) segs.push({ a: P[i], b: P[(i + 1) % P.length] });
+    const res = facesFromSegments(segs, { tol: 0.002, gap: 0.001, cell: 1 });
+    const keep = res.faces.filter(f => { const ip = interiorPoint(f.pts); return inPoly(ip, A) && !inPoly(ip, B); });
+    if (!keep.length) return null;
+    // ortak kenarlar birbirini götürür; kalan yönlü kenarlar dış sınırı verir
+    const key = (u, v) => u.x.toFixed(4) + ',' + u.y.toFixed(4) + '>' + v.x.toFixed(4) + ',' + v.y.toFixed(4);
+    const E = new Map();
+    for (const f of keep) { const P = f.pts; for (let i = 0; i < P.length; i++) { const u = P[i], v = P[(i + 1) % P.length], k = key(u, v), rk = key(v, u); if (E.has(rk)) E.delete(rk); else E.set(k, [u, v]); } }
+    const nxt = new Map(); for (const [, [u, v]] of E) { const k = u.x.toFixed(4) + ',' + u.y.toFixed(4); (nxt.get(k) || nxt.set(k, []).get(k)).push(v); }
+    const loops = [];
+    for (const [, [u0, v0]] of E) {
+      const k0 = u0.x.toFixed(4) + ',' + u0.y.toFixed(4);
+      const lst = nxt.get(k0); const ix = lst ? lst.indexOf(v0) : -1; if (ix < 0) continue; lst.splice(ix, 1);
+      const loop = [u0]; let v = v0, g = 0;
+      while (g++ < 10000) { const k = v.x.toFixed(4) + ',' + v.y.toFixed(4); if (k === k0) break; loop.push(v); const l = nxt.get(k); if (!l || !l.length) break; v = l.pop(); }
+      if (loop.length >= 3) loops.push(loop);
+    }
+    const best = loops.map(l => ({ l, a: polyArea(l) })).filter(o => o.a > 0.01).sort((x, y) => y.a - x.a)[0];
+    return best ? cleanPoly(best.l) : null;
+  }
+  // Oda kenarlarını kaba duvar çizgisine oturt: sıva çizgisinden bulunan kenar, dışında maxD içinde paralel bir duvar çizgisi
+  // varsa ona taşınır (mimari projedeki net alanlar ve ölçüler kaba duvardan verilir). Köşeler komşu kenar doğrularının kesişimi.
+  function snapPolygonToWalls(pts, query, maxD) {
+    const n = pts.length; if (n < 3) return null;
+    const A0 = polyArea(pts), sg = Math.sign(A0) || 1;
+    const lines = [];
+    let moved = 0;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
+      if (L < 1e-6) { lines.push(null); continue; }
+      const ux = dx / L, uy = dy / L, ox = sg > 0 ? uy : -uy, oy = sg > 0 ? -ux : ux;
+      let best = 0;
+      if (L >= 0.15) {
+        for (const s of query(Math.min(a.x, b.x) - maxD, Math.min(a.y, b.y) - maxD, Math.max(a.x, b.x) + maxD, Math.max(a.y, b.y) + maxD)) {
+          const sx = s.b.x - s.a.x, sy = s.b.y - s.a.y, sl = Math.hypot(sx, sy); if (sl < 0.05) continue;
+          if (Math.abs(sx * uy - sy * ux) / sl > 0.02) continue;
+          const oa = (s.a.x - a.x) * ox + (s.a.y - a.y) * oy, ob = (s.b.x - a.x) * ox + (s.b.y - a.y) * oy;
+          if (Math.abs(oa - ob) > 0.006) continue;
+          const o = (oa + ob) / 2; if (o < 0.004 || o > maxD) continue;
+          const ta = (s.a.x - a.x) * ux + (s.a.y - a.y) * uy, tb = (s.b.x - a.x) * ux + (s.b.y - a.y) * uy;
+          const ov = Math.min(L, Math.max(ta, tb)) - Math.max(0, Math.min(ta, tb));
+          if (ov < Math.min(0.5 * L, 0.5)) continue;
+          if (!best || o < best) best = o;
+        }
+      }
+      if (best) moved++;
+      lines.push({ px: a.x + ox * best, py: a.y + oy * best, ux, uy, o: best, ox, oy });
+    }
+    if (!moved) return null;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      let pi = i - 1; while (pi >= -n && !lines[(pi + n) % n]) pi--;
+      const l0 = lines[(pi + n) % n], l1 = lines[i], v = pts[i];
+      if (!l1) continue;
+      if (!l0) { out.push({ x: v.x + l1.ox * l1.o, y: v.y + l1.oy * l1.o }); continue; }
+      const den = l0.ux * l1.uy - l0.uy * l1.ux;
+      if (Math.abs(den) < 1e-4) {
+        const p0 = { x: v.x + l0.ox * l0.o, y: v.y + l0.oy * l0.o }, p1 = { x: v.x + l1.ox * l1.o, y: v.y + l1.oy * l1.o };
+        out.push(p0); if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > 0.002) out.push(p1);
+        continue;
+      }
+      const t = ((l1.px - l0.px) * l1.uy - (l1.py - l0.py) * l1.ux) / den;
+      const q = { x: l0.px + l0.ux * t, y: l0.py + l0.uy * t };
+      if (Math.hypot(q.x - v.x, q.y - v.y) > 0.12) return null;
+      out.push(q);
+    }
+    const A1 = polyArea(out);
+    if (Math.sign(A1) !== sg || Math.abs(A1) < Math.abs(A0) || Math.abs(A1) > Math.abs(A0) * 1.12) return null;
+    return cleanPoly(out);
+  }
+
   // ---------------- model kurma ----------------
   function isDoorArc(p) {
     if (p.t !== 'arc') return false;
@@ -791,6 +955,22 @@
     const roles = opts.roles;
     const roleOf = l => roles[l] || 'auto';
     const warnings = [];
+    let closureSrc = null;
+    let wallQ;
+    const getWallQuery = () => {
+      if (wallQ !== undefined) return wallQ;
+      const ws = [];
+      for (const p of prims) {
+        const r = roleOf(p.layer); if (r !== 'wall' && r !== 'column') continue; if (isFurniture(p)) continue;
+        if (p.t === 'seg') ws.push({ a: p.a, b: p.b });
+        else if (p.pts && p.t !== 'text' && p.t !== 'arc' && p.t !== 'circle') { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) ws.push({ a: p.pts[i], b: p.pts[i + 1] }); if (p.closed) ws.push({ a: p.pts[n - 1], b: p.pts[0] }); }
+      }
+      if (!ws.length) return (wallQ = null);
+      const G = 1, grid = new Map();
+      ws.forEach((s2, i) => { const x0 = Math.floor(Math.min(s2.a.x, s2.b.x) / G), x1 = Math.floor(Math.max(s2.a.x, s2.b.x) / G), y0 = Math.floor(Math.min(s2.a.y, s2.b.y) / G), y1 = Math.floor(Math.max(s2.a.y, s2.b.y) / G);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) return; for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) { const kk = a + ',' + b; let l = grid.get(kk); if (!l) grid.set(kk, l = []); l.push(i); } });
+      return (wallQ = (x0, y0, x1, y1) => { const ids = new Set(); for (let a = Math.floor(x0 / G); a <= Math.floor(x1 / G); a++) for (let b = Math.floor(y0 / G); b <= Math.floor(y1 / G); b++) for (const id of grid.get(a + ',' + b) || []) ids.add(id); return [...ids].map(id => ws[id]); });
+    };
 
     // --- metinler (oda adları) ---
     const texts = prims.filter(p => p.t === 'text' && roleOf(p.layer) !== 'ignore_all');
@@ -840,7 +1020,39 @@
       }
     }
     let mode = opts.mode || 'auto';
-    const nameTexts = texts.filter(t => nameScore(t.text) >= 1 && !/DEFPOINTS/.test(norm(t.layer)));
+    // görünüş başlıkları: "A-A KESİT", "ÖN GÖRÜNÜŞ", "ZEMİN KAT PLANI". Kesit ve görünüşe yazılmış oda etiketleri oda değildir.
+    const viewTitles = texts.filter(t => { const n = norm(t.text); return n.length <= 90 && (t.h || 0) >= 0.15 && !/^NOT\b|NOT\s*:|ESAS|ALINACAK/.test(n) && /PLAN|KESIT|GORUNUS|SECTION|ELEVATION|CEPHE|FACADE/.test(n); });
+    let viewBoxes = null;
+    const inSectionView = p => {
+      if (!viewBoxes) {
+        // görünüşler: duvar çizgilerinin 1,5 m aralıkla kümelenmesi (her plan, kesit, görünüş ayrı küme)
+        const bs = [];
+        for (const q of prims) {
+          const rl = roleOf(q.layer); if (rl === 'ignore' || /DEFPOINTS/.test(norm(q.layer))) continue;
+          const pts = q.pts || (q.a ? [q.a, q.b] : null); if (!pts || !pts.length) continue;
+          const b = bbox(pts); if (b.x1 - b.x0 > 25 || b.y1 - b.y0 > 25) continue; // pafta çerçevesi değil
+          bs.push(b); if (bs.length > 150000) break;
+        }
+        viewBoxes = bs.length ? clusterBoxes(bs, 1.0).filter(g => g.members.length >= 8) : [];
+      }
+      const vb = viewBoxes.find(b => p.x >= b.x0 - 0.5 && p.x <= b.x1 + 0.5 && p.y >= b.y0 - 0.5 && p.y <= b.y1 + 0.5);
+      if (!vb) return false;
+      let best = null, bd = Infinity;
+      for (const t of viewTitles) {
+        if (t.p.x < vb.x0 - 1 || t.p.x > vb.x1 + 1) continue;
+        let d;
+        if (t.p.y < vb.y0 && vb.y0 - t.p.y <= 8) d = vb.y0 - t.p.y;
+        else if (t.p.y > vb.y1 && t.p.y - vb.y1 <= 3) d = (t.p.y - vb.y1) * 2;
+        else continue;
+        if (d < bd) { bd = d; best = t; }
+      }
+      if (!best) return false;
+      const n = norm(best.text);
+      return /KESIT|GORUNUS|SECTION|ELEVATION|CEPHE|FACADE/.test(n) && !/PLAN/.test(n);
+    };
+    const nameTexts = texts.filter(t => nameScore(t.text) >= 1 && !/DEFPOINTS/.test(norm(t.layer)) && !(viewTitles.length && inSectionView(t.p)));
+    const sectionLabelN = texts.filter(t => nameScore(t.text) >= 4 && viewTitles.length && inSectionView(t.p)).length;
+    if (sectionLabelN) warnings.push(`Kesit ve görünüşlerdeki ${sectionLabelN} oda yazısı oda sayılmadı (aynı odalar planlardan hesaplanır).`);
     const isStrongLabel = t => nameScore(t.text) >= 4 || /MAH|ISIM|NAME|ETIKET|ROOM|(^|[^A-Z])ODA/.test(norm(t.layer));
 
     if (mode === 'poly' || mode === 'auto') {
@@ -879,18 +1091,20 @@
         const zones = clusterBoxes(labels.map(t => ({ x0: t.p.x, y0: t.p.y, x1: t.p.x, y1: t.p.y })), 15).map(b => ({ x0: b.x0 - 15, y0: b.y0 - 15, x1: b.x1 + 15, y1: b.y1 + 15 }));
         const inZ = (a, b2) => zones.some(z => Math.max(a.x, b2.x) >= z.x0 && Math.min(a.x, b2.x) <= z.x1 && Math.max(a.y, b2.y) >= z.y0 && Math.min(a.y, b2.y) <= z.y1);
         const segs = [];
-        const pushSeg = (a, b2) => { if (inZ(a, b2)) segs.push({ a, b: b2 }); };
+        const pushSeg = (a, b2, w) => { if (inZ(a, b2)) segs.push(w ? { a, b: b2, w: 1 } : { a, b: b2 }); };
         for (const p of prims) {
           const r = roleOf(p.layer);
           if (r !== 'wall' && r !== 'column' && r !== 'window' && r !== 'room' && !RX.plaster.test(norm(p.layer))) continue;
+          if (isFurniture(p)) continue; // duvar katmanına konmuş eşya bloğu
           if (r === 'window' && !/PENCERE|WINDOW|PNC|CAMEKAN|VITRIN/.test(norm(p.layer))) continue; // doğrama detay katmanları değil
-          if (p.t === 'seg') pushSeg(p.a, p.b);
-          else if (p.t === 'hatch') { if (r === 'wall' || r === 'column') p.loops.forEach(l => { if (l.length <= 64) for (let i = 0; i < l.length; i++) pushSeg(l[i], l[(i + 1) % l.length]); }); }
+          const W = r === 'wall' || r === 'column';
+          if (p.t === 'seg') pushSeg(p.a, p.b, W);
+          else if (p.t === 'hatch') { if (W) p.loops.forEach(l => { if (l.length <= 64) for (let i = 0; i < l.length; i++) pushSeg(l[i], l[(i + 1) % l.length], W); }); }
           else if (p.pts && p.t !== 'text') {
             if (p.t === 'arc' && isDoorArc(p)) continue;
             const n = p.pts.length;
-            for (let i = 0; i + 1 < n; i++) pushSeg(p.pts[i], p.pts[i + 1]);
-            if (p.closed || p.t === 'circle') pushSeg(p.pts[n - 1], p.pts[0]);
+            for (let i = 0; i + 1 < n; i++) pushSeg(p.pts[i], p.pts[i + 1], W);
+            if (p.closed || p.t === 'circle') pushSeg(p.pts[n - 1], p.pts[0], W);
           }
         }
         const nWallSeg = segs.length;
@@ -901,7 +1115,7 @@
           const addE = (a, b2) => { if (!inZ(a, b2)) return; const kk = Math.floor((a.x + b2.x) / 2) + ',' + Math.floor((a.y + b2.y) / 2); let l = evid.grid.get(kk); if (!l) evid.grid.set(kk, l = []); l.push({ a, b: b2 }); };
           for (const p of prims) {
             const r = roleOf(p.layer), nl = norm(p.layer);
-            if (r === 'wall' || r === 'column' || r === 'room' || r === 'stair' || r === 'ignore' || r === 'ignore_all' || RX.plaster.test(nl) || /IZDUSUM|KESIK|HIDDEN|GIZLI|DASH|AKS|OLCU|TEFRIS|MOBILYA|ESYA|FURN|BITKI|PEYZAJ|TARAMA|HATCH/.test(nl)) continue;
+            if (isFurniture(p) || r === 'wall' || r === 'column' || r === 'room' || r === 'stair' || r === 'ignore' || r === 'ignore_all' || RX.plaster.test(nl) || /IZDUSUM|KESIK|HIDDEN|GIZLI|DASH|AKS|OLCU|TEFRIS|MOBILYA|ESYA|FURN|BITKI|PEYZAJ|TARAMA|HATCH/.test(nl)) continue;
             if (p.t === 'seg') addE(p.a, p.b);
             else if (p.pts && (p.t === 'poly' || p.t === 'spline')) { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) addE(p.pts[i], p.pts[i + 1]); if (p.closed) addE(p.pts[n - 1], p.pts[0]); }
           }
@@ -927,7 +1141,7 @@
         }
         // kapı boşluklarını kapat: menteşeden iki uca kiriş, uçları duvar köşesine uzatılmış
         const doorSegs = doorClosures(doors, segs.slice(0, nWallSeg));
-        for (const [a, b2] of doorSegs) pushSeg(a, b2);
+        for (const sg of doorSegs) if (inZ(sg[0], sg[1])) segs.push({ a: sg[0], b: sg[1], door: sg.door });
         if (!segs.length && !rooms.length) warnings.push('Oda sınırı katmanı ya da duvar çizgisi bulunamadı. Aşağıdaki katman tablosundan odaları içeren katmanı "Oda sınırı" ya da "Duvar" yapın.');
         if (segs.length > 250000) {
           warnings.push('Duvar çizgileri çok kalabalık (' + segs.length + ' parça); oda sınırı çizilmemiş ' + labels.length + ' oda adı için alan çıkarılmadı. Bu odalar için kapalı alan çizgisi (ör. M2 katmanı) çizilirse onlar da hesaplanır.');
@@ -979,21 +1193,27 @@
             const gl = named.get(g), rest = gl.filter(t => !inside(f, t));
             if (rest.length) named.set(g, rest); else named.delete(g);
           }
+          let auxAllC = null;
+          const getAux = () => {
+            if (auxAllC) return auxAllC;
+            const out = [];
+            for (const p of prims) {
+              if (p.t === 'text' || p.t === 'dim' || p.t === 'hatch' || (p.t === 'arc' && isDoorArc(p))) continue;
+              const r = roleOf(p.layer); if (r === 'wall' || r === 'column' || r === 'room' || r === 'ignore' || r === 'ignore_all' || isFurniture(p)) continue;
+              const nl = norm(p.layer); if (/OLCU|AKS|DIM|GRID|YAZI|TEXT|TEFRIS|MOBILYA|ESYA|FURN|TARAMA|HATCH|KOT|BITKI|PEYZAJ/.test(nl)) continue;
+              const L0 = p.layer;
+              if (p.t === 'seg') { if (inZ(p.a, p.b)) out.push({ a: p.a, b: p.b, L: L0 }); }
+              else if (p.pts) { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) if (inZ(p.pts[i], p.pts[i + 1])) out.push({ a: p.pts[i], b: p.pts[i + 1], L: L0 }); if ((p.closed || p.t === 'circle') && inZ(p.pts[n - 1], p.pts[0])) out.push({ a: p.pts[n - 1], b: p.pts[0], L: L0 }); }
+            }
+            return (auxAllC = out);
+          };
           // 2. geçiş: duvar çizgileriyle kapanmayan (balkon, teras, merdiven boşluğu gibi) adlar için çevredeki yardımcı çizgileri
           // (parapet, döşeme kenarı, korkuluk, kesik çizgi) de katıp yerel olarak yeniden dene; alan yazısına %10 içinde uyan yüzey alınır.
           {
             const faced = t => [...named.values()].some(l => l.includes(t));
             const miss = labels.filter(t => !faced(t) && labelArea(t));
             if (miss.length) {
-              const auxAll = [];
-              for (const p of prims) {
-                if (p.t === 'text' || p.t === 'dim' || p.t === 'hatch' || (p.t === 'arc' && isDoorArc(p))) continue;
-                const r = roleOf(p.layer); if (r === 'wall' || r === 'column' || r === 'room' || r === 'ignore_all') continue;
-                const nl = norm(p.layer); if (/OLCU|AKS|DIM|GRID|YAZI|TEXT|TEFRIS|MOBILYA|ESYA|FURN|TARAMA|HATCH|KOT|BITKI|PEYZAJ/.test(nl)) continue;
-                const L0 = p.layer;
-                if (p.t === 'seg') { if (inZ(p.a, p.b)) auxAll.push({ a: p.a, b: p.b, L: L0 }); }
-                else if (p.pts) { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) if (inZ(p.pts[i], p.pts[i + 1])) auxAll.push({ a: p.pts[i], b: p.pts[i + 1], L: L0 }); if ((p.closed || p.t === 'circle') && inZ(p.pts[n - 1], p.pts[0])) auxAll.push({ a: p.pts[n - 1], b: p.pts[0], L: L0 }); }
-              }
+              const auxAll = getAux();
               const allS = segs.concat(bridgesE.map(e => ({ a: e.a, b: e.b })));
               const namedFaces = () => [...named.keys()];
               for (const t of miss) {
@@ -1027,13 +1247,123 @@
           for (const [f, ls] of [...named.entries()]) {
             const distinct = ls.filter((t, i) => ls.findIndex(o => norm(o.text) === norm(t.text)) === i);
             if (distinct.length < 2) continue;
-            const parts = splitFaceByLabels(f, distinct, labelArea, prims, roleOf, inside);
+            const wq0 = getWallQuery(); const parts = splitFaceByLabels(f, distinct, labelArea, prims, roleOf, inside, wq0 ? (pts => { const np = snapPolygonToWalls(pts, wq0, 0.05); return Math.abs(polyArea(np || pts)); }) : null);
             if (!parts) continue;
             named.delete(f);
             for (const pt of parts) named.set(pt.f, pt.ls);
           }
-          for (const f of named.keys()) rooms.push({ pts: f.pts, area: f.area, perim: polyLen(f.pts, true), src: 'duvar çizgilerinden', layer: '' });
+          // 3. geçiş: denetim. Yüzeyin içinde hava boşluğu/şaft yazısı varsa ya da kaba duvara oturtulmuş alanı etiketteki alandan
+          // %2'den fazla sapıyorsa yerel olarak yeniden dene: (a) ince bölme, şaft duvarı ve doğrama çizgileri katılarak,
+          // (b) kapıyla bağlı adsız bölümler (WC kabini, kiler) odaya katılarak. Etiket tek başına kabul edilmez: yeni yüzey
+          // başka oda adı ya da şaft yazısı içermemeli, başka odayla çakışmamalı; değişiklik odanın notuna yazılır.
+          {
+            const wq = getWallQuery();
+            const snapA = f => { if (!wq) return f.area; const np = snapPolygonToWalls(f.pts, wq, 0.05); return np ? Math.abs(polyArea(np)) : f.area; };
+            const shaftTs = texts.filter(t => SHAFT_RX.test(norm(String(t.text).split('\n')[0]).trim()));
+            const hasShaft = f => shaftTs.some(t => inside(f, t));
+            const allS = segs.concat(bridgesE.map(e => ({ a: e.a, b: e.b })));
+            const thr = doorSegs.thresholds || [];
+            const aux = getAux();
+            const winS = [];
+            for (const p of prims) { if (roleOf(p.layer) !== 'window' || isFurniture(p)) continue; const L0 = p.layer;
+              if (p.t === 'seg') { if (inZ(p.a, p.b)) winS.push({ a: p.a, b: p.b, L: L0 }); }
+              else if (p.pts && p.t !== 'text') { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) if (inZ(p.pts[i], p.pts[i + 1])) winS.push({ a: p.pts[i], b: p.pts[i + 1], L: L0 }); if (p.closed && inZ(p.pts[n - 1], p.pts[0])) winS.push({ a: p.pts[n - 1], b: p.pts[0], L: L0 }); } }
+            const T0r = Date.now();
+            const search = (f, t, others, multi) => {
+              const la = labelArea(t), sh = hasShaft(f), force = sh || multi;
+              const a0 = snapA(f), e0 = la ? Math.abs(a0 - la) / la : null;
+              if (!force && !(la && e0 > 0.02)) return null;
+              const b = bbox(f.pts), R = 1.2, box = { x0: b.x0 - R, x1: b.x1 + R, y0: b.y0 - R, y1: b.y1 + R };
+              const inBox = q => q.x >= box.x0 && q.x <= box.x1 && q.y >= box.y0 && q.y <= box.y1;
+              const base2 = allS.filter(q => inBox(q.a) || inBox(q.b));
+              if (base2.length > 30000) return null;
+              const ok = g => g.area >= 0.8 && inside(g, t) && !hasShaft(g) && !labels.some(o => o !== t && norm(o.text) !== norm(t.text) && inside(g, o)) &&
+                !others.some(o => inPoly(interiorPoint(g.pts), o.pts) || inPoly(interiorPoint(o.pts), g.pts));
+              let best = null, be = force ? Infinity : e0 - 0.005, how = '';
+              let bestEx = 0;
+              const tryRes = (res, h, exA) => { for (const g of res.faces) { if (!ok(g)) continue; const e = la ? Math.abs(snapA(g) - (exA || 0) - la) / la : 0; if (e < be && (!la || (force ? e <= 0.15 || sh : e <= 0.10))) { best = g; be = e; how = h; bestEx = exA || 0; } } };
+              const auxL = aux.filter(q => inBox(q.a) || inBox(q.b)), winL = winS.filter(q => inBox(q.a) || inBox(q.b));
+              const both = auxL.concat(winL), layersHere = [...new Set(both.map(q => q.L))];
+              const sets = [[winL, 'doğrama'], [auxL, 'yardımcı'], [both, 'yardımcı+doğrama']].concat(layersHere.length > 1 ? layersHere.map(Ln => [both.filter(q => q.L === Ln), Ln]) : []);
+              for (const [set, h] of sets) if (set.length && set.length < 20000) tryRes(facesFromSegments(base2.concat(set), { tol: 0.005, gap: 0.05, cell: 0.5 }), 'ince bölme/şaft çizgileri (' + h + ')');
+              if (la && (multi || a0 < la * 0.9)) {
+                const cand = [];
+                for (const th of thr) {
+                  const q = th.quad, cx = (q[0].x + q[2].x) / 2, cy = (q[0].y + q[2].y) / 2;
+                  if (cx < b.x0 - 0.5 || cx > b.x1 + 0.5 || cy < b.y0 - 0.5 || cy > b.y1 + 0.5) continue;
+                  const nx = q[3].x - q[0].x, ny = q[3].y - q[0].y, nl = Math.hypot(nx, ny) || 1, d = th.depth / 2 + 0.08;
+                  const p1 = { x: cx + nx / nl * d, y: cy + ny / nl * d }, p2 = { x: cx - nx / nl * d, y: cy - ny / nl * d };
+                  const i1 = inPoly(p1, f.pts), i2 = inPoly(p2, f.pts); if (i1 === i2) continue;
+                  const po = i1 ? p2 : p1; if (others.some(o => inPoly(po, o.pts))) continue;
+                  cand.push(th.di); if (cand.length >= 4) break;
+                }
+                const R2 = Math.sqrt(la) + 1.5, box2 = { x0: b.x0 - R2, x1: b.x1 + R2, y0: b.y0 - R2, y1: b.y1 + R2 };
+                const inB2 = q => q.x >= box2.x0 && q.x <= box2.x1 && q.y >= box2.y0 && q.y <= box2.y1;
+                const base3 = allS.filter(q => inB2(q.a) || inB2(q.b));
+                for (let m = 1; m < (1 << cand.length); m++) {
+                  const ex = new Set(cand.filter((_, k) => m & (1 << k)));
+                  const rr = facesFromSegments(base3.filter(q => q.door === undefined || !ex.has(q.door)), { tol: 0.005, gap: 0.05, cell: 0.5 });
+                  const exA = thr.filter(th => ex.has(th.di)).reduce((acc, th) => acc + Math.abs(polyArea(th.quad)), 0);
+                  tryRes(rr, 'kapıyla bağlı ' + ex.size + ' bölüm katıldı, aradaki kapı eşikleri (' + exA.toFixed(2) + ' m²) alana katılmadı', exA);
+                }
+              }
+              return best ? { g: best, how: how + (sh ? '; hava boşluğu/şaft ayrıldı' : ''), ex: bestEx } : null;
+            };
+            for (const [f, ls] of [...named.entries()]) {
+              if (Date.now() - T0r > 20000) break;
+              if (!named.has(f)) continue;
+              const distinct = ls.filter((t, i) => ls.findIndex(o => norm(o.text) === norm(t.text)) === i);
+              const others = [...named.keys()].filter(g => g !== f);
+              if (distinct.length === 1) {
+                const r = search(f, distinct[0], others, false);
+                if (r) { named.delete(f); r.g.refined = r.how; r.g.exArea = r.ex; named.set(r.g, ls); }
+              } else {
+                // bölünemeyen çok adlı yüzey (ör. banyo + duş): her ad için ayrı kapalı yüzey ara; hepsi bulunursa değiştir
+                const found = [];
+                for (const t of distinct) { const r = search(f, t, others.concat(found.map(x => x.g)), true); if (!r) break; found.push(r); }
+                if (found.length === distinct.length) { named.delete(f); found.forEach((r, k) => { r.g.refined = r.how; r.g.exArea = r.ex; named.set(r.g, ls.filter(t => norm(t.text) === norm(distinct[k].text))); }); }
+              }
+            }
+          }
+          closureSrc = { faces: variants[0].res.faces, thr: doorSegs.thresholds || [] };
+          const r0 = rooms.length;
+          for (const f of named.keys()) rooms.push({ pts: f.pts, area: f.area - (f.exArea || 0), perim: polyLen(f.pts, true), src: 'duvar çizgilerinden', layer: '', note: f.refined || '', exArea: f.exArea || 0, _la: labelArea(named.get(f)[0]), _ref: !!f.refined, _lbl: named.get(f)[0].text.split('\n')[0] });
+          // üst üste binen odalar: ortak alan, etiketteki alanla daha uyumlu sonucu veren odadan çıkarılır (alan yazısı yoksa yardımcı çizgilerle bulunan odadan)
+          { const wq0 = getWallQuery(), snapA = pts => Math.abs(polyArea(snapPolygonToWalls(pts, wq0, 0.05) || pts));
+            const nr = rooms.slice(r0);
+            nr.forEach(r => { r._bb = bbox(r.pts); });
+            for (let i = 0; i < nr.length; i++) for (let j = i + 1; j < nr.length; j++) {
+              const A = nr[i], B = nr[j];
+              if (A._bb.x1 < B._bb.x0 || B._bb.x1 < A._bb.x0 || A._bb.y1 < B._bb.y0 || B._bb.y1 < A._bb.y0) continue;
+              const ov = interArea(ccw(A.pts), ccw(B.pts)); if (!(ov > 0.05)) continue;
+              const opts = [];
+              for (const [X, Y] of [[A, B], [B, A]]) {
+                const d = polyDiff(ccw(X.pts), ccw(Y.pts)); if (!d) continue;
+                const ax = snapA(d) - (X.exArea || 0), ay = snapA(Y.pts) - (Y.exArea || 0);
+                const e = (X._la ? Math.abs(ax - X._la) / X._la : 0) + (Y._la ? Math.abs(ay - Y._la) / Y._la : 0);
+                opts.push({ X, Y, d, e: e + (X._la || Y._la ? 0 : (X._ref ? 0 : 1)) });
+              }
+              if (!opts.length) continue;
+              opts.sort((u, v) => u.e - v.e);
+              const o = opts[0];
+              o.X.pts = o.d; o.X.area = Math.abs(polyArea(o.d)) - (o.X.exArea || 0); o.X.perim = polyLen(o.d, true); o.X._bb = bbox(o.d);
+              o.X.note = (o.X.note ? o.X.note + '; ' : '') + o.Y._lbl + ' ile üst üste binen ' + fmt(ov) + ' m² bu odadan çıkarıldı';
+            }
+          }
           if (!rooms.length) warnings.push('Duvar çizgilerinden kapalı oda çıkarılamadı. Çizimde oda sınırlarını AutoCAD\'de BOUNDARY (SINIR) komutuyla kapalı çoklu çizgi yapıp ayrı bir katmana (ör. ODA) koymanız en sağlam yoldur.');
+        }
+      }
+    }
+    // kaba duvara oturtma (duvar çizgilerinden bulunan odalar)
+    {
+      const query = rooms.some(r => r.src === 'duvar çizgilerinden') ? getWallQuery() : null;
+      if (query) {
+        for (const r of rooms) {
+          if (r.src !== 'duvar çizgilerinden') continue;
+          const np = snapPolygonToWalls(r.pts, query, 0.05);
+          if (!np) continue;
+          const na = Math.abs(polyArea(np));
+          r.snapFrom = r.area; r.pts = polyArea(np) < 0 ? np.slice().reverse() : np; r.area = na - (r.exArea || 0); r.perim = polyLen(r.pts, true);
         }
       }
     }
@@ -1316,6 +1646,8 @@
     const allPts = [];
     prims.forEach(p => { if (p.pts) { allPts.push(p.pts[0], p.pts[p.pts.length - 1]); } else if (p.a) allPts.push(p.a, p.b); else if (p.p) allPts.push(p.p); else if (p.loops) allPts.push(p.loops[0][0]); });
 
+    // ölçü çizgisi ile oda kenarı uyuşmuyorsa (çoğunlukla kapı boşluğundaki kapatma çizgisi), kenarı ölçüye taşı
+    try { dimCorrect(prims, rooms, closureSrc ? closureSrc.thr : []); } catch (e) { dbg('ölçü düzeltme: ' + e.message); }
     const checks = projectChecks(texts, prims, rooms, plans);
     const kalip = structuralModel(prims.filter(p => p.t === 'text'), prims);
     if (kalip.n) dbg('kalıp elemanı ' + kalip.n);
@@ -1328,9 +1660,144 @@
       const r = openingOnWall(o, walls, o.src === 'etiket' ? 1.6 : 0.5);
       if (r) { o.wall = walls.indexOf(r.pc); o.wallCov = r.covered; }
     }
-    return { mode, rooms, plans, checks, kalip, items, doors, windows, walls, prims, inserts: fl.inserts, warnings, extent: allPts.length ? bbox(allPts) : { x0: 0, y0: 0, x1: 1, y1: 1 } };
+    let closure = null;
+    if (closureSrc && mode !== 'kalip' && rooms.length) { try { closure = closureCheck(closureSrc, rooms, plans, prims, roleOf); } catch (e) { dbg('kapanış: ' + e.message); } }
+    return { mode, rooms, plans, checks, kalip, items, doors, windows, walls, closure, prims, inserts: fl.inserts, warnings, extent: allPts.length ? bbox(allPts) : { x0: 0, y0: 0, x1: 1, y1: 1 } };
   }
 
+
+
+  // ---------------- kapanış denetimi: dıştan dışa alan = odalar + duvar + kapı eşiği + pencere + şaft + kolon ----------------
+  /** İki basit çokgenin kesişim alanı (Green teoremi: A'nın B içindeki kenar parçaları + B'nin A içindeki parçaları; ortak kenarlar bir kez). */
+  function interArea(A, B) {
+    const T = 2e-3;
+    let s = 0;
+    const run = (P, Q, takeOn) => {
+      const n = P.length, m = Q.length;
+      for (let i = 0; i < n; i++) {
+        const a = P[i], b = P[(i + 1) % n], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy; if (L2 < 1e-12) continue;
+        const L = Math.sqrt(L2), ts = [0, 1];
+        for (let j = 0; j < m; j++) {
+          const c = Q[j], d = Q[(j + 1) % m], ex = d.x - c.x, ey = d.y - c.y, den = dx * ey - dy * ex;
+          const crc = ((c.x - a.x) * dy - (c.y - a.y) * dx) / L, crd = ((d.x - a.x) * dy - (d.y - a.y) * dx) / L;
+          if (Math.abs(crc) < T && Math.abs(crd) < T) { for (const q of [c, d]) { const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / L2; if (t > 0 && t < 1) ts.push(t); } continue; }
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((c.x - a.x) * ey - (c.y - a.y) * ex) / den, u = ((c.x - a.x) * dy - (c.y - a.y) * dx) / den;
+          if (t > 0 && t < 1 && u >= -1e-9 && u <= 1 + 1e-9) ts.push(t);
+        }
+        ts.sort((p, q) => p - q);
+        for (let k = 0; k + 1 < ts.length; k++) {
+          const t0 = ts[k], t1 = ts[k + 1]; if (t1 - t0 < 1e-9) continue;
+          const p0x = a.x + dx * t0, p0y = a.y + dy * t0, p1x = a.x + dx * t1, p1y = a.y + dy * t1, mid = { x: (p0x + p1x) / 2, y: (p0y + p1y) / 2 };
+          let on = 0;
+          for (let j = 0; j < m; j++) { const c = Q[j], d = Q[(j + 1) % m]; if (distSeg(mid, c, d) < T) { on = ((d.x - c.x) * dx + (d.y - c.y) * dy) > 0 ? 1 : -1; break; } }
+          if (on ? (takeOn && on > 0) : inPoly(mid, Q)) s += p0x * p1y - p1x * p0y;
+        }
+      }
+    };
+    run(A, B, true); run(B, A, false);
+    return s / 2;
+  }
+  const ccw = pts => { const c = cleanPoly(pts); return polyArea(c) < 0 ? c.slice().reverse() : c; };
+
+  /**
+   * Her kat planında: duvar çizgilerinin oluşturduğu yüzeylerin toplamı (dıştan dışa alan) ile
+   * odalar + duvar + kapı eşiği + pencere boşluğu + şaft + kolon toplamını karşılaştırır.
+   * Fark: hiçbir sınıfa girmeyen yüzeyler (adsız boşluk) + üst üste binen oda alanları + duvar dışına taşan oda alanları.
+   */
+  function closureCheck(src, rooms, plans, prims, roleOf) {
+    const t0 = Date.now();
+    const faces = src.faces.filter(f => f.area >= 1e-5 && f.area <= 3000);
+    if (!faces.length) return null;
+    faces.forEach(f => { f.bb = f.bb || bbox(f.pts); f.ip = f.ip || interiorPoint(f.pts); });
+    // yüzeyleri ortak köşelerden bileşenlere ayır
+    const par = faces.map((f, i) => i), vid = new Map();
+    const find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    faces.forEach((f, i) => { for (const v of f.pts) { const j = vid.get(v); if (j === undefined) vid.set(v, i); else { const a = find(j), b = find(i); if (a !== b) par[a] = b; } } });
+    faces.forEach((f, i) => { f.comp = find(i); });
+    // ızgara
+    const G = 2, grid = new Map(), gk = (x, y) => Math.floor(x / G) + ',' + Math.floor(y / G);
+    faces.forEach(f => { for (let x = Math.floor(f.bb.x0 / G); x <= Math.floor(f.bb.x1 / G); x++) for (let y = Math.floor(f.bb.y0 / G); y <= Math.floor(f.bb.y1 / G); y++) { const k = x + ',' + y; (grid.get(k) || grid.set(k, []).get(k)).push(f); } });
+    const faceAt = (p, notComp, minA) => { let best = null; for (const g of grid.get(gk(p.x, p.y)) || []) { if (g.comp === notComp || (minA && g.area <= minA)) continue; if (p.x < g.bb.x0 || p.x > g.bb.x1 || p.y < g.bb.y0 || p.y > g.bb.y1) continue; if (inPoly(p, g.pts) && (!best || g.area < best.area)) best = g; } return best; };
+    // bileşen bir başka bileşenin yüzeyinin içinde mi (ada: kolon, şaft, adsız kutu)?
+    const comps = new Map(); faces.forEach(f => { (comps.get(f.comp) || comps.set(f.comp, []).get(f.comp)).push(f); });
+    const compParent = new Map();
+    for (const [c, fs] of comps) { const rep = fs.reduce((a, b) => b.area > a.area ? b : a); const cA = fs.reduce((s2, f) => s2 + f.area, 0); const pf = faceAt(rep.ip, c, cA); if (pf) compParent.set(c, pf); }
+    const islandsOf = new Map();
+    for (const [c, pf] of compParent) { const a = comps.get(c).reduce((s, f) => s + f.area, 0); (islandsOf.get(pf) || islandsOf.set(pf, []).get(pf)).push({ c, a }); }
+    // sınıf ipuçları
+    const shaftTs = prims.filter(p => p.t === 'text' && SHAFT_RX.test(norm(String(p.text || '').split('\n')[0]))).map(p => p.p);
+    const winSegs = [], colPolys = [];
+    for (const p of prims) {
+      const r = roleOf(p.layer);
+      if (r === 'window' && p.t !== 'text') { if (p.t === 'seg') winSegs.push([p.a, p.b]); else if (p.pts) for (let i = 0; i + 1 < p.pts.length; i++) winSegs.push([p.pts[i], p.pts[i + 1]]); }
+      else if (r === 'column') { if (p.t === 'hatch') p.loops.forEach(l => colPolys.push(l)); else if (p.pts && p.closed && p.pts.length >= 3) colPolys.push(p.pts); }
+    }
+    const thr = (src.thr || []).map(th => ({ q: ccw(th.quad), c: { x: (th.quad[0].x + th.quad[2].x) / 2, y: (th.quad[0].y + th.quad[2].y) / 2 } }));
+    const kindOf = f => {
+      const per = polyLen(f.pts, true), t = per ? 2 * f.area / per : 0;
+      if (thr.some(th => inPoly(f.ip, th.q) || inPoly(th.c, f.pts))) return 'kapı eşiği';
+      if (shaftTs.some(p => p.x >= f.bb.x0 && p.x <= f.bb.x1 && p.y >= f.bb.y0 && p.y <= f.bb.y1 && inPoly(p, f.pts))) return 'şaft / hava boşluğu';
+      if (colPolys.some(L => inPoly(f.ip, L))) return 'kolon';
+      if (t <= 0.45 && winSegs.some(([a, b]) => distSeg(f.ip, a, b) <= Math.max(0.12, t))) return 'pencere boşluğu';
+      if (t <= 0.75) return 'duvar';
+      return 'adsız alan';
+    };
+    const out = [];
+    for (const pl of plans.length ? plans : [null]) {
+      if (Date.now() - t0 > 15000) break;
+      const rs = rooms.filter(r => (!pl || r.plan === pl.id) && r.pts && r.pts.length >= 3);
+      if (rs.length < 2) continue;
+      const rp = rs.map(r => ({ r, pts: ccw(r.pts), bb: bbox(r.pts), poly: Math.abs(polyArea(r.pts)), ex: r.exArea || 0 }));
+      // bu plana ait bileşenler: bir odanın iç noktasını taşıyan yüzeylerin bileşenleri (+ onların içindeki adalar)
+      const hit = new Set();
+      for (const x of rp) { const f = faceAt(interiorPoint(x.pts), null); if (f) hit.add(f.comp); }
+      // odası olan bileşen, yine odası olan bir bileşenin içindeyse ada; değilse (çevresinde istinat duvarı, parsel gibi odasız bir çizgi varsa) kat planının dış sınırıdır
+      const keep = new Set([...hit].filter(c => !compParent.has(c) || !hit.has(compParent.get(c).comp)));
+      if (!keep.size) continue;
+      const topFaces = faces.filter(f => keep.has(f.comp));
+      const islandFaces = [];
+      for (const [c, pf] of compParent) if (keep.has(pf.comp) && !keep.has(c)) islandFaces.push(...comps.get(c));
+      const cov = f => { let s = 0, hits = 0; for (const x of rp) { if (x.bb.x1 < f.bb.x0 || x.bb.x0 > f.bb.x1 || x.bb.y1 < f.bb.y0 || x.bb.y0 > f.bb.y1) continue; const a = interArea(ccw(f.pts), x.pts); if (a > 1e-6) { s += a; hits++; } } return { s, hits }; };
+      const cat = {}, undef = [], overl = [];
+      let Aout = 0, covered = 0, overlap = 0;
+      const addF = (f, net, isl) => {
+        const c = cov(f); let cs = c.s;
+        if (isl) cs -= isl.reduce((s, g) => s + g.cov, 0);
+        f.cov = c.s;
+        const inRoom = Math.min(Math.max(cs, 0), net);
+        covered += inRoom;
+        if (cs > net + 1e-4) { overlap += cs - net; overl.push({ ip: f.ip, a: cs - net }); }
+        const rem = net - inRoom;
+        if (rem > 1e-5) { let k = kindOf(f); if (k === 'adsız alan' && inRoom > 1e-3 && rem <= 0.6 && rem <= 0.2 * net) k = 'kapı eşiği'; /* odanın dışında bırakılmış kapı girintisi (asansör kapısı gibi) */ cat[k] = (cat[k] || 0) + rem; if (k === 'adsız alan' && rem >= 0.05) undef.push({ ip: f.ip, a: rem, pts: f.pts }); }
+      };
+      for (const f of islandFaces) addF(f, f.area, null);
+      for (const f of topFaces) {
+        const isl = (islandsOf.get(f) || []).filter(g => !keep.has(g.c));
+        const islA = isl.reduce((s, g) => s + g.a, 0);
+        const iFaces = isl.length ? [].concat(...isl.map(g => comps.get(g.c))) : null;
+        Aout += f.area;
+        addF(f, f.area - islA, iFaces);
+      }
+      const polySum = rp.reduce((s, x) => s + x.poly, 0), exSum = rp.reduce((s, x) => s + x.ex, 0);
+      const Arep = rs.reduce((s, r) => s + r.area, 0);
+      if (exSum > 0) { cat['kapı eşiği'] = (cat['kapı eşiği'] || 0) + exSum; covered -= exSum; }
+      // duvar dışına taşan oda alanı (balkon, teras gibi duvar çizgisiyle kapanmayan)
+      const outside = Math.max(0, polySum - exSum - covered - overlap);
+      const nonRoom = Object.values(cat).reduce((s, v) => s + v, 0) - (cat['adsız alan'] || 0);
+      // dıştan dışa (duvar dışı oda alanı dahil) − odalar − diğer kalemler
+      const gross = Aout + outside;
+      const diff = gross - nonRoom - Arep;
+      // oda bazında: oda alanı ile oda çokgeninin yüzeylerle örtüşen kısmı
+      const nearName = ip => { let b = null, bd = Infinity; for (const x of rp) { const d = inPoly(ip, x.pts) ? 0 : distToBoundary(ip, x.pts); if (d < bd) { bd = d; b = x.r; } } return b ? (b.autoName || b.name || '') : ''; };
+      const inName = ip => rp.filter(x => inPoly(ip, x.pts)).map(x => x.r.autoName || x.r.name || '');
+      undef.forEach(u => { u.near = nearName(u.ip); delete u.pts; });
+      overl.forEach(u => { u.rooms = inName(u.ip); });
+      const lab = rs.filter(r => r.drawnArea > 0);
+      out.push({ labN: lab.length, labSum: lab.reduce((s2, r) => s2 + r.drawnArea, 0), labCalc: lab.reduce((s2, r) => s2 + r.area, 0), id: pl ? pl.id : '', name: pl ? pl.name : 'Çizim', Aout, outside, gross, rooms: Arep, cat, nonRoom, undef: undef.sort((a, b) => b.a - a.a).slice(0, 12), undefA: cat['adsız alan'] || 0, overlap, overl: overl.sort((a, b) => b.a - a.a).slice(0, 8), diff, pct: gross > 0 ? Math.abs(diff) / gross * 100 : 0 });
+    }
+    return out.length ? { plans: out, ms: Date.now() - t0 } : null;
+  }
 
   // ---------------- kalıp planı: kolon, perde, kiriş, döşeme, temel ----------------
   // Kalıp planında elemanlar etiketle yazılır (ölçüler cm). Tek satır: S101 30/60, K101 25/50, D101 h=15.
@@ -1640,6 +2107,119 @@
     return { rows, totals, katlar, dropped: kal.dropped || 0 };
   }
 
+  // Ölçü çizgisi ↔ oda kenarı karşılaştırması. Ölçü yazısı da hatalı olabilir: yazı ile çizginin
+  // kendi ölçüsü farklıysa ikisi de denenir, hangisi oda kenarını tutuyorsa o not edilir.
+  function dimValue(d) {
+    const raw = String(d.text || '').replace(/\\[A-Za-z][^;]*;|[{}]/g, '').trim();
+    if (!raw || /<>/.test(raw)) return { v: d.measure, override: false };
+    const v = parseFloat(raw.replace(',', '.'));
+    if (!Number.isFinite(v)) return { v: d.measure, override: false };
+    const c = [v, v / 100, v / 1000].sort((a, b) => Math.abs(a - d.measure) - Math.abs(b - d.measure))[0];
+    return { v: c, override: Math.abs(c - d.measure) > 0.005 };
+  }
+  function dimCorrect(prims, rooms, thr) {
+    roomDimCheck(prims, rooms);
+    const quads = (thr || []).map(t => t.quad).filter(q => q && q.length >= 3);
+    const nearQuad = p => quads.some(q => { if (inPoly(p, q)) return true; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; if (distSeg(p, a, b) <= 0.03) return true; } return false; });
+    const same = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) <= 0.005;
+    for (const r of rooms) {
+      const moved = [];
+      for (let it = 0; it < 4; it++) {
+      const D = r.dimChk; if (!D || !D.bad.length) break;
+      let did = false;
+      for (const b of D.bad) {
+        let from = null, to = null;
+        if (same(b.ca, b.pa) && !same(b.cb, b.pb)) { from = b.cb; to = b.pb; }
+        else if (same(b.cb, b.pb) && !same(b.ca, b.pa)) { from = b.ca; to = b.pa; }
+        else if (!same(b.ca, b.pa)) { from = b.ca; to = b.pa; }
+        if (!from) continue;
+        const dx = to.x - from.x, dy = to.y - from.y, dl = Math.hypot(dx, dy);
+        if (dl < 0.01 || dl > 0.12) continue;
+        const ux = dx / dl, uy = dy / dl;
+        const P = r.pts, n = P.length;
+        let ei = -1;
+        for (let i = 0; i < n; i++) if (distSeg(from, P[i], P[(i + 1) % n]) <= 1e-4) { ei = i; break; }
+        if (ei < 0) continue;
+        const p0 = P[ei], p1 = P[(ei + 1) % n], pm = P[(ei - 1 + n) % n], pn = P[(ei + 2) % n];
+        const ex = p1.x - p0.x, ey = p1.y - p0.y, el = Math.hypot(ex, ey);
+        if (el < 0.3 || el > 2.6 || Math.abs(ex * ux + ey * uy) > 0.002 * el) continue;
+        // komşu kenarlar ölçü doğrultusunda olmalı ki kenar kayınca şekil bozulmasın
+        const par = (a, c) => { const vx = c.x - a.x, vy = c.y - a.y, vl = Math.hypot(vx, vy); return vl > 1e-6 && Math.abs(vx * uy - vy * ux) <= 0.002 * vl; };
+        if (!par(pm, p0) || !par(p1, pn)) continue;
+        const door = nearQuad({ x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 });
+        const np = P.map(q => ({ x: q.x, y: q.y }));
+        np[ei] = { x: p0.x + dx, y: p0.y + dy }; np[(ei + 1) % n] = { x: p1.x + dx, y: p1.y + dy };
+        const dA = Math.abs(polyArea(np)) - Math.abs(polyArea(P));
+        if (!door) {
+          // kapı değilse yalnız alan yazısı da aynı yönü gösteriyorsa düzelt
+          if (!r.drawnArea || Math.abs(r.area + dA - r.drawnArea) >= Math.abs(r.area - r.drawnArea) - Math.abs(dA) * 0.5) continue;
+        }
+        r.pts = cleanPoly(np); r.area += dA; r.perim = polyLen(r.pts, true); r.bbox = bbox(r.pts);
+        moved.push(`${fmt(b.dim)} m ölçüsüne göre ${door ? 'kapı boşluğundaki ' : ''}kenar ${Math.round(dl * 100)} cm kaydırıldı (${dA >= 0 ? '+' : ''}${dA.toFixed(2).replace('.', ',')} m²)`);
+        roomDimCheck(prims, [r]);
+        did = true; break;
+      }
+      if (!did) break;
+      }
+      if (moved.length) { r.dimFix = moved; r.note = [r.note, moved.join('; ')].filter(Boolean).join('; '); }
+    }
+  }
+  function roomDimCheck(prims, rooms) {
+    const dims = prims.filter(p => p.t === 'dim' && p.a && p.b && p.measure > 0.3 && p.measure < 60);
+    rooms.forEach(r => { r.dimChk = null; });
+    if (!dims.length) return;
+    const rs = rooms.filter(r => r.pts && r.pts.length >= 3 && r.bbox);
+    for (const d of dims) {
+      const ab = { x: d.b.x - d.a.x, y: d.b.y - d.a.y };
+      const cands = [];
+      const L = Math.hypot(ab.x, ab.y); if (L > 1e-6) cands.push({ x: ab.x / L, y: ab.y / L });
+      cands.push({ x: 1, y: 0 }, { x: 0, y: 1 });
+      if (Number.isFinite(d.rot)) { const t = d.rot * Math.PI / 180; cands.push({ x: Math.cos(t), y: Math.sin(t) }); }
+      let u = null, best = Infinity;
+      for (const c of cands) { const e = Math.abs(Math.abs(ab.x * c.x + ab.y * c.y) - d.measure); if (e < best) { best = e; u = c; } }
+      if (!u || best > 0.01) continue;
+      const o = d.dline || { x: (d.a.x + d.b.x) / 2, y: (d.a.y + d.b.y) / 2 };
+      const ta = (d.a.x - o.x) * u.x + (d.a.y - o.y) * u.y, tb = (d.b.x - o.x) * u.x + (d.b.y - o.y) * u.y;
+      const t0 = Math.min(ta, tb), t1 = Math.max(ta, tb), tm = (t0 + t1) / 2;
+      const mid = { x: o.x + u.x * tm, y: o.y + u.y * tm };
+      for (const r of rs) {
+        const b = r.bbox;
+        if (mid.x < b.x0 || mid.x > b.x1 || mid.y < b.y0 || mid.y > b.y1 || !inPoly(mid, r.pts)) continue;
+        // ölçü çizgisi doğrultusunda odanın kesiti
+        const ts = [];
+        const P = r.pts, n = P.length;
+        for (let i = 0; i < n; i++) {
+          const p = P[i], q = P[(i + 1) % n];
+          const ex = q.x - p.x, ey = q.y - p.y;
+          const den = u.x * ey - u.y * ex;
+          if (Math.abs(den) < 1e-12) continue;
+          const wx = p.x - o.x, wy = p.y - o.y;
+          const t = (wx * ey - wy * ex) / den, s2 = (wx * u.y - wy * u.x) / den;
+          if (s2 >= -1e-9 && s2 <= 1 + 1e-9) ts.push(t);
+        }
+        ts.sort((x, y) => x - y);
+        let c0 = null, c1 = null;
+        for (let i = 0; i < ts.length - 1; i++) if (ts[i] <= tm && ts[i + 1] >= tm) { c0 = ts[i]; c1 = ts[i + 1]; }
+        if (c0 === null) break;
+        const edge = c1 - c0;
+        const dv = dimValue(d);
+        // yalnız oda genişliğini ölçen ölçüler: iki ucu da oda kenarına yakın
+        const eA = Math.abs(c0 - t0), eB = Math.abs(c1 - t1), endErr = Math.max(eA, eB);
+        // bir ucu tam oda kenarında olmalı (ya da iki ucu da birkaç cm içinde); iki ucu da eşit açıklıkta
+        // kalan ölçü çoğunlukla kapı/niş genişliğidir, odayı ölçmez
+        const near = (Math.min(eA, eB) <= 0.005 && endErr <= 0.15) || endErr <= 0.03 || (dv.override && Math.abs(edge - dv.v) <= 0.15 && Math.abs(edge - d.measure) <= 0.3);
+        if (!near) break;
+        const D = r.dimChk || (r.dimChk = { ok: [], bad: [] });
+        const eT = Math.abs(edge - dv.v), eM = Math.abs(edge - d.measure);
+        const item = { dim: dv.v, edge, line: d.measure, text: d.text || "", pa: { x: o.x + u.x * t0, y: o.y + u.y * t0 }, pb: { x: o.x + u.x * t1, y: o.y + u.y * t1 }, ca: { x: o.x + u.x * c0, y: o.y + u.y * c0 }, cb: { x: o.x + u.x * c1, y: o.y + u.y * c1 }, layer: d.layer };
+        if (eT <= 0.015) D.ok.push(item);
+        else if (dv.override && eM <= 0.015) { item.note = 'yazı elle değiştirilmiş, çizgi oda kenarını tutuyor'; D.ok.push(item); }
+        else D.bad.push(item);
+        break;
+      }
+    }
+  }
+
   function projectChecks(texts, prims, rooms, plans) {
     const out = { axes: [], axisIssues: [], codeIssues: [], areaIssues: [], dimIssues: [], summary: [] };
     if (!plans || !plans.length) return out;
@@ -1739,9 +2319,20 @@
         out.codeIssues.push(`${pl.name}: alanı hesaplanamayan mahal: ${desc.join(', ')}.`);
       }
     });
-    // yazılı alan ile hesaplanan alan
+    // ölçü çizgileri ile oda kenarları: oda içinden geçen ölçü, odanın o yöndeki genişliğini vermeli
+    roomDimCheck(prims, rooms);
+    out.roomDimIssues = [];
+    rooms.forEach(r => { const D = r.dimChk; if (D && D.bad.length) out.roomDimIssues.push(`${r.autoName}: ${D.bad.map(b => `ölçü ${fmt(b.dim)} m, oda kenarı ${fmt(b.edge)} m`).join('; ')}.`); });
+    // yazılı alan ile hesaplanan alan: ölçülerle de karşılaştırıp hangisinin hatalı olduğuna karar ver
     rooms.forEach(r => {
-      if (r.drawnArea && Math.abs(r.drawnArea - r.area) / r.area > 0.03) out.areaIssues.push(`${r.autoName}: çizimde ${fmt(r.drawnArea)} m², hesaplanan ${fmt(r.area)} m².`);
+      if (r.drawnArea && Math.abs(r.drawnArea - r.area) / r.area > 0.03) {
+        const D = r.dimChk;
+        let why = '';
+        if (D && D.ok.length && !D.bad.length) why = ` Odanın içindeki ${D.ok.length} ölçü çizgisi hesaplanan kenarlarla tutuyor; alan yazısı hatalı olabilir.`;
+        else if (D && D.bad.length) why = ` Ölçü çizgisi de oda kenarından farklı; oda sınırı yanlış çizilmiş ya da yanlış okunmuş olabilir.`;
+        out.areaIssues.push(`${r.autoName}: çizimde ${fmt(r.drawnArea)} m², hesaplanan ${fmt(r.area)} m².${why}`);
+        r.areaVerdict = why ? (D.bad.length ? 'sınır' : 'yazı') : '';
+      }
     });
     const okA = rooms.filter(r => r.drawnArea && Math.abs(r.drawnArea - r.area) / r.area <= 0.03).length;
     const withA = rooms.filter(r => r.drawnArea).length;
@@ -2210,9 +2801,11 @@
       if (!r.autoName || /^Oda \d+$/.test(r.autoName)) doubts.push('Oda adı çizimde bulunamadı.');
       if (r.multiName) doubts.push(`İçinde birden çok oda adı var (${r.multiName.join(', ')}). Kapı boşluğu kapanmamış ya da iki oda tek sınırla çizilmiş olabilir.`);
       if (r.drawnArea && Math.abs(r.drawnArea - r.area) / r.area > 0.03) doubts.push(`Çizimde ${fmt(r.drawnArea)} m² yazıyor, hesaplanan ${fmt(r.area)} m² (fark %${fmt(Math.abs(r.drawnArea - r.area) / r.area * 100, 1)}).`);
+      if (r.dimChk && r.dimChk.bad.length) doubts.push(`Ölçü çizgisi ile oda kenarı farklı: ${r.dimChk.bad.map(b => `ölçü ${fmt(b.dim)} m, kenar ${fmt(b.edge)} m`).join('; ')}.`);
+      if (r.areaVerdict === 'yazı') doubts.push('Odanın içindeki ölçü çizgileri hesaplanan kenarlarla tutuyor; alan yazısı hatalı olabilir.');
       if (r.openGap) doubts.push(`Oda sınırı çizgisi açık; uçları arasındaki ${fmt(r.openGap * 100, 0)} cm kapatılarak hesaplandı.`);
       if (r.area > 400) doubts.push('Çok büyük bir alan; kat sınırı ya da bina dış hattı olabilir. Oda değilse "hesaba katma" kutusunu kaldırın.');
-      const out = { key: r.key, fin: Object.assign({}, r.fin || {}, ov.fin || {}), wallN, name: ov.name || r.autoName, autoName: r.autoName, code: r.code, h, H: Hk, Hsrc: ov.h > 0 ? 'elle girilen duvar yüksekliği' : ph.src, plan: pl ? pl.id : null, planName: pl ? pl.name : '', wet, area: r.area, perim: r.perim, pts: r.pts, rows, doubts, off: !!ov.off, src: r.src, drawnArea: r.drawnArea, doors, wins };
+      const out = { key: r.key, fin: Object.assign({}, r.fin || {}, ov.fin || {}), wallN, name: ov.name || r.autoName, autoName: r.autoName, code: r.code, h, H: Hk, Hsrc: ov.h > 0 ? 'elle girilen duvar yüksekliği' : ph.src, plan: pl ? pl.id : null, planName: pl ? pl.name : '', wet, area: r.area, perim: r.perim, pts: r.pts, rows, doubts, off: !!ov.off, src: r.src, drawnArea: r.drawnArea, notes: r.note ? String(r.note).split('; ').filter(Boolean) : [], dimOk: r.dimChk ? r.dimChk.ok.length : 0, doors, wins };
       res.rooms.push(out);
       byKey[r.key] = out;
     }

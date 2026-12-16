@@ -129,6 +129,7 @@ input.kucuk { width: 60px; padding: 2px 4px; border: 1px solid var(--line); bord
 .roomhead .sm { width: 120px; }
 .roomhead .facts { font-size: .85rem; color: var(--muted); align-self: center; }
 .roomcard .doubts { margin: 0; padding: 8px 12px 8px 30px; background: #fff8e1; color: #6b4b00; font-size: .88rem; border-bottom: 1px solid var(--line); }
+.roomcard .fixes { margin: 0; padding: 8px 12px 8px 30px; background: #e8f4ee; color: #1d5a3a; font-size: .88rem; border-bottom: 1px solid var(--line); }
 .roomcard table { font-size: .9rem; }
 .roomcard select.move { font-size: .8rem; padding: 2px 4px; width: auto; max-width: 170px; }
 
