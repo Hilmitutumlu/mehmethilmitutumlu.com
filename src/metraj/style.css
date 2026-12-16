@@ -179,3 +179,4 @@ td.note small { color: #6b7280; }
 @media (max-width: 640px) { .plan { height: 62vh; } }
 
 .plan .snapmk{fill:none;stroke:#0a7d32;stroke-width:2;vector-effect:non-scaling-stroke}
+.plan.noktada{cursor:move}

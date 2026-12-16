@@ -737,7 +737,8 @@
     pan: 'Sürükleyerek kaydırın, tekerlekle ya da telefonda iki parmakla yakınlaşın. Odaya tıklayınca metrajına gider.',
     len: 'Uzunluk: noktalara tıklayın, bitirmek için çift tıklayın, Enter ya da Bitir. Yeşil işaret yakalanan noktayı gösterir: kare uç, üçgen orta nokta, çarpı kesişim, daire çizginin üstü.',
     area: 'Alan: köşelere tıklayın, kapatmak için çift tıklayın ya da Enter. Boşluk düşmek için ölçümü listede "düş" yapın.',
-    count: 'Adet: saymak istediğiniz her şeye tıklayın, bitince Enter. Aynı ada sahip sayımlar toplanır.'
+    count: 'Adet: saymak istediğiniz her şeye tıklayın, bitince Enter. Aynı ada sahip sayımlar toplanır.',
+    _duzelt: ' Bir ölçümü düzeltmek için noktasını tutup sürükleyin.'
   };
   let tool = 'pan', draft = null;
   function setTool(t) {
@@ -745,7 +746,7 @@
     tool = t;
     document.querySelectorAll('[data-arac]').forEach(b => b.classList.toggle('active', b.dataset.arac === t));
     planEl.classList.toggle('olcum', t !== 'pan');
-    $('#aracNot').textContent = TOOL_TXT[t];
+    $('#aracNot').textContent = TOOL_TXT[t] + (t !== 'count' && S.manual && S.manual.length ? TOOL_TXT._duzelt : '');
   }
   document.querySelectorAll('[data-arac]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.arac)));
   const TIP_AD = { len: 'Uzunluk', area: 'Alan', count: 'Adet' };
@@ -870,7 +871,15 @@
     S.view = { cx: v.cx + px * v.s * (1 - z), cy: v.cy + py * v.s * (1 - z), s: v.s * z };
     applyView();
   }, { passive: false });
-  let drag = null, lastClick = 0, pinch = null;
+  let drag = null, lastClick = 0, pinch = null, ptDrag = null, ptQueued = null;
+  // elle ölçümün bir noktası imlecin yakınında mı (sürükleyip düzeltmek için)
+  function nearManualPt(e) {
+    if (!S.manual.length) return null;
+    const w = toWorld(e), tol = S.view.s * (e.pointerType === 'touch' ? 18 : 8);
+    let best = null, bd = tol;
+    for (const m of S.manual) m.pts.forEach((p, i) => { const d = Math.hypot(p.x - w.x, p.y - w.y); if (d < bd) { bd = d; best = { m, i }; } });
+    return best;
+  }
   const touches = new Map();
   // iki parmak: yakınlaştır ve kaydır (parmakların arasındaki nokta yerinde kalır)
   function startPinch() {
@@ -883,13 +892,34 @@
     if (!S.view) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     planEl.setPointerCapture(e.pointerId);
-    if (touches.size === 2) { startPinch(); return; }
+    if (touches.size === 2) {
+      if (ptDrag) { ptDrag.m.pts[ptDrag.i] = ptDrag.orig; ptDrag = null; renderManualOnPlan(); applyView(); }
+      startPinch(); return;
+    }
     if (touches.size > 2) return;
+    // telefonda "Kaydır" aracındayken noktalar yanlışlıkla kaymasın: orada yalnız fareyle
+    if (!draft && tool !== 'count' && (tool !== 'pan' || e.pointerType === 'mouse')) {
+      const h = nearManualPt(e);
+      if (h) { ptDrag = Object.assign(h, { orig: h.m.pts[h.i], moved: false }); planEl.classList.add('drag'); return; }
+    }
     drag = { x: e.clientX, y: e.clientY, v: Object.assign({}, S.view), moved: false };
   });
   let hoverQueued = null;
   planEl.addEventListener('pointermove', e => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptDrag) {
+      ptDrag.moved = true;
+      if (!ptQueued) requestAnimationFrame(() => {
+        const ev = ptQueued; ptQueued = null; if (!ptDrag || !ev) return;
+        const { m, i } = ptDrag;
+        m.pts[i] = { x: NaN, y: NaN }; // kendi noktasına yakalanmasın
+        const p = snap(toWorld(ev));
+        m.pts[i] = { x: p.x, y: p.y };
+        renderManualOnPlan(); applyView();
+      });
+      ptQueued = { clientX: e.clientX, clientY: e.clientY };
+      return;
+    }
     if (pinch && touches.size >= 2) {
       const [a, b] = [...touches.values()], { W, H, r } = planSize();
       const s = Math.min(Math.max(pinch.s0 * pinch.d0 / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 1e-5), 1e5);
@@ -908,6 +938,7 @@
         return;
       }
     }
+    if (!draft && e.pointerType === 'mouse') planEl.classList.toggle('noktada', tool !== 'count' && !!nearManualPt(e));
     if (draft && tool !== 'count') {
       const ev = { clientX: e.clientX, clientY: e.clientY };
       if (!hoverQueued) requestAnimationFrame(() => { const h = hoverQueued; hoverQueued = null; if (draft && h) drawDraft(snap(toWorld(h))); });
@@ -916,6 +947,16 @@
   });
   const endDrag = e => {
     touches.delete(e.pointerId);
+    if (ptDrag) {
+      const d = ptDrag; ptDrag = null; planEl.classList.remove('drag');
+      if (e.type === 'pointercancel') d.m.pts[d.i] = d.orig;
+      if (!Number.isFinite(d.m.pts[d.i].x)) d.m.pts[d.i] = d.orig;
+      save(); renderManual(); renderManualOnPlan(); applyView(); renderTotals(); renderCost();
+      if (d.moved || e.type !== 'pointerup' || tool === 'pan') return;
+      // sürüklenmeden bırakıldıysa: ölçüm aracında o noktadan yeni ölçüm başlasın
+      draft = { tip: tool, pts: [{ x: d.orig.x, y: d.orig.y }] }; lastClick = Date.now(); drawDraft(null);
+      return;
+    }
     if (pinch) {
       if (touches.size < 2) pinch = null;
       if (touches.size === 1) { const [t] = [...touches.values()]; drag = { x: t.x, y: t.y, v: Object.assign({}, S.view), moved: true }; }
