@@ -66,7 +66,7 @@
     const texts = [];
     for (const p of fl.prims) {
       if (p.t !== 'text' || !p.text) continue;
-      texts.push({ s: p.text, l: p.layer, x: p.p.x, y: p.p.y, h: p.h || 0, r: p.dr || 0, a: p.al || [0, 0] });
+      texts.push(p.mt ? { s: p.text, l: p.layer, x: p.mt.p.x, y: p.mt.p.y, h: p.h || 0, r: p.dr || 0, a: [((p.mt.ap - 1) % 3) / 2, Math.floor((p.mt.ap - 1) / 3) === 0 ? 1 : Math.floor((p.mt.ap - 1) / 3) === 1 ? 0.5 : 0], w: p.mt.w || 0, ls: p.mt.ls, m: 1 } : { s: p.text, l: p.layer, x: p.p.x, y: p.p.y, h: p.h || 0, r: p.dr || 0, a: p.al || [0, 0], k: p.wf && p.wf !== 1 ? p.wf : undefined });
       if (texts.length >= 300000) break;
     }
     const blocks = fl.inserts.filter(r => !r.parent).map(r => ({ n: r.name, l: r.layer, x: r.p.x, y: r.p.y }));

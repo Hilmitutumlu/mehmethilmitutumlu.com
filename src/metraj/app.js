@@ -602,6 +602,19 @@
     }
     drawTexts(ctx, a, bx, by, cw, ch, dpr, showAll);
   }
+  function wrapLines(ctx, lines, maxW) {
+    const out = [];
+    for (const L of lines) {
+      if (ctx.measureText(L).width <= maxW * 1.02) { out.push(L); continue; }
+      let cur = '';
+      for (const w of L.split(' ')) {
+        const t = cur ? cur + ' ' + w : w;
+        if (cur && ctx.measureText(t).width > maxW * 1.02) { out.push(cur); cur = w; } else cur = t;
+      }
+      if (cur) out.push(cur);
+    }
+    return out;
+  }
   // Çizimdeki yazılar ve ölçü rakamları (TEXT, MTEXT, ATTRIB, ölçü yazısı)
   const TXT_COL = { wall: '#1d2733', geo: '#3f4a55', dim: '#5b6b7b' };
   function drawTexts(ctx, a, bx, by, cw, ch, dpr, showAll) {
@@ -623,6 +636,7 @@
       const al = t.a || [0, 0], fs = hp * 1.32, lh = hp * 1.6;
       ctx.setTransform(1, 0, 0, 1, sx, sy);
       if (t.r) ctx.rotate(-t.r * Math.PI / 180);
+      if (t.k > 0 && t.k < 10) ctx.scale(t.k, 1); // TEXT genişlik katsayısı
       if (hp < minPx) {
         // okunamayacak kadar küçük: yerini gri bir çizgiyle göster (yakınlaşınca yazı belirir)
         const w = wmax * hp * 0.8, x0 = -w * (al[0] >= 0.75 ? 1 : al[0] >= 0.25 ? 0.5 : 0);
@@ -635,6 +649,16 @@
       ctx.font = `${fs.toFixed(1)}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
       ctx.fillStyle = TXT_COL[cls] || TXT_COL.geo;
       ctx.textAlign = al[0] >= 0.75 ? 'right' : al[0] >= 0.25 ? 'center' : 'left';
+      if (t.m) {
+        // MTEXT: genişliğe göre satır sar, bağlama noktasına göre blok olarak yerleştir
+        const out = t.w > 0 ? wrapLines(ctx, lines, t.w * a) : lines;
+        const mlh = hp * (5 / 3) * (t.ls || 1), n = out.length, hb = hp + (n - 1) * mlh;
+        const yb = al[1] >= 0.75 ? hp : al[1] >= 0.25 ? -hb / 2 + hp : -(n - 1) * mlh;
+        ctx.textBaseline = 'alphabetic';
+        for (let i = 0; i < n; i++) ctx.fillText(out[i], 0, yb + i * mlh);
+        if (++drawn > 6000) break;
+        continue;
+      }
       ctx.textBaseline = al[1] >= 0.75 ? 'top' : al[1] >= 0.25 ? 'middle' : 'alphabetic';
       const n = lines.length;
       let y0 = al[1] >= 0.75 ? 0 : al[1] >= 0.25 ? -(n - 1) * lh / 2 : -(n - 1) * lh;
