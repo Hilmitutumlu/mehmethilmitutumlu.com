@@ -177,3 +177,5 @@ td.note small { color: #6b7280; }
 .taslakbar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .5rem; padding: .4rem .6rem; background: #fff8e1; border: 1px solid #f0d68a; border-radius: 8px; font-size: .9rem; }
 .taslakbar.hidden { display: none; }
 @media (max-width: 640px) { .plan { height: 62vh; } }
+
+.plan .snapmk{fill:none;stroke:#0a7d32;stroke-width:2;vector-effect:non-scaling-stroke}

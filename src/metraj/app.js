@@ -690,32 +690,52 @@
     const { W, H, r } = planSize(), v = S.view;
     return { x: v.cx + (e.clientX - r.left - W / 2) * v.s, y: -(v.cy + (e.clientY - r.top - H / 2) * v.s) };
   }
-  // en yakın çizgi ucuna yakala (12 piksel içinde)
+  // yakalama (12 piksel içinde): çizgi ucu ve kesişim önce, sonra orta nokta, en son çizginin üstü
   function snap(w) {
     if (!$('#yakala').checked || !S.draw) return w;
-    const k = kU(), D = S.draw, tol = S.view.s * 12 / k;
+    const k = kU(), D = S.draw, tol = S.view.s * 12 / k, t2 = tol * tol;
     const qx = w.x / k - D.ox, qy = w.y / k - D.oy;
-    let best = null, bd = tol * tol;
+    let best = null, bd = Infinity;
+    const put = (x, y, d, tur) => { if (d < bd) { bd = d; best = { x: (x + D.ox) * k, y: (y + D.oy) * k, tur }; } };
     const showAll = $('#tumCizim').checked;
+    const yakin = []; // imlecin yakınından geçen çizgiler (kesişim ve üstünde yakalama için)
     for (const L of D.layers) {
       if (!showAll && layerCls(L.layer) !== 'wall') continue;
       const g = L.segs;
-      for (let i = 0; i < g.length; i += 2) {
-        const dx = g[i] - qx; if (dx > tol || dx < -tol) continue;
-        const dy = g[i + 1] - qy; if (dy > tol || dy < -tol) continue;
-        const d = dx * dx + dy * dy;
-        if (d < bd) { bd = d; best = { x: (g[i] + D.ox) * k, y: (g[i + 1] + D.oy) * k }; }
+      for (let i = 0; i < g.length; i += 4) {
+        const ax = g[i], ay = g[i + 1], bx = g[i + 2], by = g[i + 3];
+        if ((ax < qx - tol && bx < qx - tol) || (ax > qx + tol && bx > qx + tol) || (ay < qy - tol && by < qy - tol) || (ay > qy + tol && by > qy + tol)) continue;
+        let d = (ax - qx) ** 2 + (ay - qy) ** 2; if (d < t2) put(ax, ay, d, 'uç');
+        d = (bx - qx) ** 2 + (by - qy) ** 2; if (d < t2) put(bx, by, d, 'uç');
+        const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+        if (L2 > 4 * t2) { const mx = ax + vx / 2, my = ay + vy / 2; d = (mx - qx) ** 2 + (my - qy) ** 2; if (d < t2) put(mx, my, d * 2.2 + t2 * .02, 'orta'); }
+        if (L2 > 0) {
+          const u = Math.max(0, Math.min(1, ((qx - ax) * vx + (qy - ay) * vy) / L2)), px = ax + u * vx, py = ay + u * vy;
+          d = (px - qx) ** 2 + (py - qy) ** 2;
+          if (d < t2 && yakin.length < 300) yakin.push([ax, ay, vx, vy, px, py, d]);
+        }
       }
     }
+    // kesişim: imlecin yakınındaki iki çizginin kesiştiği nokta
+    for (let i = 0; i < yakin.length; i++) for (let j = i + 1; j < yakin.length; j++) {
+      const [ax, ay, ux, uy] = yakin[i], [cx, cy, vx, vy] = yakin[j];
+      const den = ux * vy - uy * vx;
+      if (Math.abs(den) < 1e-9 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) continue;
+      const t = ((cx - ax) * vy - (cy - ay) * vx) / den, r = ((cx - ax) * uy - (cy - ay) * ux) / den;
+      if (t < -1e-6 || t > 1 + 1e-6 || r < -1e-6 || r > 1 + 1e-6) continue;
+      const x = ax + t * ux, y = ay + t * uy, d = (x - qx) ** 2 + (y - qy) ** 2;
+      if (d < t2) put(x, y, d, 'kesişim');
+    }
     // elle ölçüm noktaları da yakalanır
-    for (const m of S.manual) for (const p of m.pts) { const d = ((p.x - w.x) / k) ** 2 + ((p.y - w.y) / k) ** 2; if (d < bd) { bd = d; best = { x: p.x, y: p.y }; } }
+    for (const m of S.manual) for (const p of m.pts) { const d = ((p.x - w.x) / k) ** 2 + ((p.y - w.y) / k) ** 2; if (d < t2 && d < bd) { bd = d; best = { x: p.x, y: p.y, tur: 'uç' }; } }
+    if (!best) for (const s of yakin) put(s[4], s[5], s[6] * 6 + t2, 'üstünde');
     return best ? Object.assign(best, { snapped: true }) : w;
   }
 
   // ---------------- elle ölçüm (uzunluk, alan, adet) ----------------
   const TOOL_TXT = {
     pan: 'Sürükleyerek kaydırın, tekerlekle ya da telefonda iki parmakla yakınlaşın. Odaya tıklayınca metrajına gider.',
-    len: 'Uzunluk: noktalara tıklayın, bitirmek için çift tıklayın, Enter ya da Bitir. Geri al: Backspace, vazgeç: Esc.',
+    len: 'Uzunluk: noktalara tıklayın, bitirmek için çift tıklayın, Enter ya da Bitir. Yeşil işaret yakalanan noktayı gösterir: kare uç, üçgen orta nokta, çarpı kesişim, daire çizginin üstü.',
     area: 'Alan: köşelere tıklayın, kapatmak için çift tıklayın ya da Enter. Boşluk düşmek için ölçümü listede "düş" yapın.',
     count: 'Adet: saymak istediğiniz her şeye tıklayın, bitince Enter. Aynı ada sahip sayımlar toplanır.'
   };
@@ -771,6 +791,15 @@
       t.textContent = `${fmt(v)} ${BIRIM[draft.tip]}`;
       t.style.fontSize = S.view.s * 12 + 'px'; t.style.strokeWidth = S.view.s * 3 + 'px';
       g.appendChild(t);
+    }
+    if (hover && hover.snapped) {
+      const r = S.view.s * 7, x = hover.x, y = -hover.y;
+      const mk = hover.tur === 'orta' ? svgEl('polygon', { class: 'snapmk', points: `${x},${y - r} ${x + r},${y + r * .8} ${x - r},${y + r * .8}` })
+        : hover.tur === 'kesişim' ? svgEl('path', { class: 'snapmk', d: `M${x - r},${y - r}L${x + r},${y + r}M${x - r},${y + r}L${x + r},${y - r}` })
+        : hover.tur === 'üstünde' ? svgEl('circle', { class: 'snapmk', cx: x, cy: y, r })
+        : svgEl('rect', { class: 'snapmk', x: x - r, y: y - r, width: 2 * r, height: 2 * r });
+      const tt = svgEl('title', {}); tt.textContent = hover.tur; mk.appendChild(tt);
+      g.appendChild(mk);
     }
   }
   function renderManualOnPlan() {
@@ -1389,5 +1418,5 @@
   }
 
   // test ve hata ayıklama için
-  window.__metraj = S;
+  window.__metraj = S; window.__snap = snap; window.__kU = kU;
 })();
