@@ -133,7 +133,7 @@
     progress({ stage: 'draw' });
     const draw = makeDraw(prep.fl.prims);
     const extras = makeExtras(prep.fl);
-    const info = { layerNames: prep.layerNames, stats: prep.stats, roles: prep.roles, unitInfo: prep.unitInfo, nPrims: n, layers: doc.layers };
+    const info = { layerNames: prep.layerNames, stats: prep.stats, roles: prep.roles, why: prep.why || {}, unitInfo: prep.unitInfo, nPrims: n, layers: doc.layers };
     return { info, draw, extras };
   }
 

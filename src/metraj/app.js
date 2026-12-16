@@ -236,7 +236,7 @@
       const info = r.info;
       S.fileName = name;
       S.fileKey = LS + 'f.' + name + '.' + size;
-      S.prep = { unitInfo: info.unitInfo, stats: info.stats, layerNames: info.layerNames, roles: info.roles };
+      S.prep = { unitInfo: info.unitInfo, stats: info.stats, layerNames: info.layerNames, roles: info.roles, why: info.why || {} };
       S.draw = r.draw; S.extras = r.extras; S.donati = null;
       S.roles = Object.assign({}, info.roles);
       S.unit = info.unitInfo.unit;
@@ -402,7 +402,9 @@
       if (s.open) parts.push(`${s.open} açık çizgi`);
       if (s.text) parts.push(`${s.text} yazı`);
       const opts = Object.entries(C.ROLE_LABELS).map(([k, v]) => `<option value="${k}"${S.roles[n] === k ? ' selected' : ''}>${escH(v)}</option>`).join('');
-      return `<tr><td>${escH(n)}</td><td>${parts.join(', ')}</td><td><select data-layer="${escH(n)}">${opts}</select></td></tr>`;
+      const why = (S.prep.why || {})[n];
+      const whyH = why && S.roles[n] === S.prep.roles[n] ? `<div class="kucuk">Adından değil, içeriğinden anlaşıldı: ${escH(why.replace(/^çizimden: /, ''))}</div>` : '';
+      return `<tr><td>${escH(n)}</td><td>${parts.join(', ')}</td><td><select data-layer="${escH(n)}">${opts}</select>${whyH}</td></tr>`;
     }).join('');
     tb.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => {
       S.roles[sel.dataset.layer] = sel.value; save(); rebuild();
@@ -1218,7 +1220,7 @@
     if (row.not) note += (note ? ' · ' : '') + `<small>${escH(row.not)}</small>`;
     if (row.group === 'katman') {
       const n = row.adet > 1 ? `${row.adet} parça` : '1 parça';
-      note = escH(n) + (doubt ? ` · <span class="badge doubt">şüpheli</span> ${escH(row.why)}` : '');
+      note = escH(n) + (row.not ? ` · <small>${escH(row.not)}</small>` : '');
       const cur = row.roomKey === null ? '' : row.roomKey;
       const orig = row.__orig;
       note += ` <select class="move" data-move="${escH(orig)}" title="Bu kalemi başka odaya taşı"><option value="">Oda dışı</option>${roomOpts.map(o => `<option value="${escH(o.key)}"${o.key === cur ? ' selected' : ''}>${escH(o.name)}</option>`).join('')}</select>`;
@@ -1244,7 +1246,7 @@
     const inc = res.rooms.filter(r => !r.off);
     const totA = inc.reduce((s, r) => s + r.area, 0);
     const nDoubt = res.rooms.reduce((s, r) => s + r.rows.filter(x => x.doubt).length + (r.doubts.length ? 1 : 0), 0) + res.outside.rows.filter(x => x.doubt).length;
-    $('#odaOzet').textContent = res.rooms.length ? `· ${inc.length} oda · ${fmt(totA)} m² taban${nDoubt ? ` · ${nDoubt} şüpheli nokta` : ''}` : '';
+    $('#odaOzet').textContent = res.rooms.length ? `· ${inc.length} oda · ${fmt(totA)} m² taban${nDoubt ? ` · ${nDoubt} kontrol notu` : ''}` : '';
     if (!res.rooms.length) {
       box.innerHTML = res.kalip && res.kalip.rows.length ? `<p class="msg">Bu çizimde oda bulunmadı; kalıp planı olarak okundu. Kolon, kiriş ve döşeme metrajı aşağıda.</p>` : `<p class="msg err">Oda bulunamadı. Katman tablosunda odaların kapalı sınır çizgilerinin bulunduğu katmanı "Oda sınırı" yapın ya da duvar katmanlarını "Duvar / kolon çizgisi" seçin. En sağlam yol: AutoCAD'de her oda için BOUNDARY (SINIR) komutuyla kapalı çoklu çizgi oluşturup ODA adlı katmana koymak.</p>` +
         (res.outside.rows.length ? outsideHtml(res, roomOpts) : '');
@@ -1398,13 +1400,12 @@
       ok.forEach(r => { h += `<tr><td>${cmT(r.t)}${r.mat ? ' · ' + escH(r.mat) : ''}</td>${cell(r.len)}${cell(r.gross)}<td class="n">${r.add ? fmt(r.add) + ` <small>(${r.nAdd})</small>` : ''}</td><td class="n">${r.sub ? fmt(r.sub) + ` <small>(${r.nSub})</small>` : ''}</td>${cell(r.net)}<td class="note">${escH(r.layers.join(', '))}</td></tr>`; });
       if (sp.length) {
         const L = sp.reduce((a, r) => a + r.len, 0), N = sp.reduce((a, r) => a + r.net, 0);
-        h += `<tr class="doubt"><td><span class="badge doubt">şüpheli</span> diğer ${sp.length} kalınlık</td>${cell(L)}<td></td><td></td><td></td>${cell(N)}<td class="note">${escH(sp.slice(0, 8).map(r => cmT(r.t) + ': ' + fmt(r.len) + ' m').join(' · '))}${sp.length > 8 ? ' ve diğerleri' : ''}. Kolon, kasa ya da tarama kenarı olabilir.</td></tr>`;
+        h += `<tr class="doubt"><td>Duvar sayılmayan parçalar (${sp.length} kalınlık)</td>${cell(L)}<td></td><td></td><td></td>${cell(N)}<td class="note">${escH(sp.slice(0, 8).map(r => cmT(r.t) + ': ' + fmt(r.len) + ' m').join(' · '))}${sp.length > 8 ? ' ve diğerleri' : ''}. Kalınlığı 8–40 cm dışında ya da çok kısa: kolon, kasa, parapet ya da tarama kenarı; duvar toplamına girmez.</td></tr>`;
       }
     });
     h += '<tr class="sub"><td colspan="7">Kalınlığa göre toplam</td></tr>';
     W.totals.filter(t => !t.doubt).forEach(t => { h += `<tr class="strong"><td>Duvar örgüsü ${cmT(t.t)}${t.mat ? ' · ' + escH(t.mat) : ''}</td>${cell(t.len)}${cell(t.gross)}<td></td><td></td>${cell(t.net)}<td></td></tr>`; });
-    h += `<tr class="total"><td>Toplam (şüpheliler hariç)</td><td></td><td></td><td></td><td></td>${cell(W.net)}<td></td></tr>`;
-    if (W.netDoubt > 0.005) h += `<tr class="doubt"><td>Şüpheliler dahil toplam</td><td></td><td></td><td></td><td></td>${cell(W.net + W.netDoubt)}<td class="note">iki türlü hesap: şüpheli parçalar duvarsa bu sayı geçerli</td></tr>`;
+    h += `<tr class="total"><td>Duvar toplamı</td><td></td><td></td><td></td><td></td>${cell(W.net)}<td></td></tr>`;
     h += '</tbody>';
     $('#duvarTablo').innerHTML = h;
     const notes = [];
@@ -1428,10 +1429,10 @@
     $('#cepheOzet').textContent = `· ${fmt(F.net)} m²`;
     let h = '<thead><tr><th>Kat</th><th class="n">Dış çevre (mtül)</th><th class="n">Kat yük. (m)</th><th class="n">Brüt (m²)</th><th class="n">Pencere (−m²)</th><th class="n">Dış kapı (−m²)</th><th class="n">Net (m²)</th><th>Not</th></tr></thead><tbody>';
     F.plans.forEach(P => {
-      h += `<tr class="${P.doubt ? 'doubt' : ''}"><td>${escH(P.name)}</td>${cell(P.perim)}<td class="n">${P.H > 0 ? fmt(P.H) : '<b>?</b>'}</td>${cell(P.gross)}<td class="n">${P.winA ? fmt(P.winA) + ` <small>(${P.nWin})</small>` : ''}</td><td class="n">${P.doorA ? fmt(P.doorA) + ` <small>(${P.nDoor})</small>` : ''}</td>${cell(P.net)}<td class="note">${P.doubt ? '<span class="badge doubt">şüpheli</span> ' + escH(P.why || '') : escH(P.Hsrc || '')}</td></tr>`;
+      h += `<tr class="${P.doubt ? 'doubt' : ''}"><td>${escH(P.name)}</td>${cell(P.perim)}<td class="n">${P.H > 0 ? fmt(P.H) : '<b>?</b>'}</td>${cell(P.gross)}<td class="n">${P.winA ? fmt(P.winA) + ` <small>(${P.nWin})</small>` : ''}</td><td class="n">${P.doorA ? fmt(P.doorA) + ` <small>(${P.nDoor})</small>` : ''}</td>${cell(P.net)}<td class="note">${P.doubt ? 'Toprak altı dış duvar, cephe toplamına girmez: ' + escH(P.why || '') : escH(P.Hsrc || '')}</td></tr>`;
     });
-    h += `<tr class="total"><td>Toplam${F.netDoubt > 0.005 ? ' (şüpheliler hariç)' : ''}</td>${cell(F.perim)}<td></td><td></td><td></td><td></td>${cell(F.net)}<td></td></tr>`;
-    if (F.netDoubt > 0.005) h += `<tr class="doubt"><td>Şüpheliler dahil</td><td></td><td></td><td></td><td></td><td></td>${cell(F.net + F.netDoubt)}<td class="note">iki türlü hesap: bodrum dış duvarı da cephe sayılırsa</td></tr>`;
+    h += `<tr class="total"><td>Cephe toplamı</td>${cell(F.perim)}<td></td><td></td><td></td><td></td>${cell(F.net)}<td></td></tr>`;
+    if (F.netDoubt > 0.005) h += `<tr class="doubt"><td>Toprak altı dış duvar</td><td></td><td></td><td></td><td></td><td></td>${cell(F.netDoubt)}<td class="note">cephe değil; su yalıtımı metrajına girer</td></tr>`;
     $('#cepheTablo').innerHTML = h + '</tbody>';
     const notes = ['Yaklaşık değerdir: dış çevre oda çizgilerinden çıkarıldığı için girinti, çıkıntı ve köşeler 5 cm hassasiyetle yuvarlanır. Kesin metraj için görünüş çiziminden kontrol edin.'];
     if (F.noH) notes.push('Bir katın yüksekliği bilinmiyor; o katın brüt alanı 0 çıktı. Yukarıdan kat yüksekliğini girin.');
@@ -1530,20 +1531,20 @@
     if (katT.length) {
       h += '<tr class="sub"><td colspan="4">Çizim kalemleri toplamı (katman katman, odalar + oda dışı)</td></tr>';
       katT.forEach(t => {
-        h += `<tr class="${t.doubt ? 'doubt' : ''}"><td>${escH(t.kalem)}</td>${cell(t.m2)}${cell(t.mtul)}<td class="note">${t.doubt ? '<span class="badge doubt">şüpheli</span> iki birimde de hesaplandı; birini seçin' : ''}${t.outside ? (t.doubt ? ' · ' : '') + 'oda dışı kalem içerir' : ''}</td></tr>`;
+        h += `<tr class="${t.doubt ? 'doubt' : ''}"><td>${escH(t.kalem)}</td>${cell(t.m2)}${cell(t.mtul)}<td class="note">${t.outside ? 'oda dışı kalem içerir' : ''}</td></tr>`;
       });
     }
     { const W = res.walls;
       if (W && W.totals.some(t => !t.doubt)) {
         h += '<tr class="sub"><td colspan="4">Duvar örgüsü (çift çizgiden, boşluklar düzeltilmiş, ayrıntı 4d\'de)</td></tr>';
         W.totals.filter(t => !t.doubt).forEach(t => { h += `<tr><td>Duvar örgüsü ${cmT(t.t)}${t.mat ? ' · ' + escH(t.mat) : ''}</td>${cell(t.net)}${cell(t.len)}<td class="note">mtül = duvar ekseni uzunluğu</td></tr>`; });
-        if (W.netDoubt > 0.005) h += `<tr class="doubt"><td>Şüpheli duvar parçaları</td>${cell(W.netDoubt)}<td></td><td class="note"><span class="badge doubt">şüpheli</span> hesaba katılırsa toplam ${fmt(W.net + W.netDoubt)} m²</td></tr>`;
+        if (W.netDoubt > 0.005) h += `<tr class="doubt"><td>Duvar sayılmayan parçalar (kolon, kasa, parapet)</td>${cell(W.netDoubt)}<td></td><td class="note">kalınlığı 8–40 cm dışında ya da çok kısa; duvar toplamına girmez</td></tr>`;
       } }
     { const F = res.facade;
       if (F && F.net > 0.005) {
         h += '<tr class="sub"><td colspan="4">Dış cephe (yaklaşık, ayrıntı 4e\'de)</td></tr>';
         h += `<tr><td>Dış cephe (sıva, boya ya da mantolama)</td>${cell(F.net)}${cell(F.perim)}<td class="note">pencere ve dış kapı düşülmüş · mtül = kat dış çevreleri toplamı</td></tr>`;
-        if (F.netDoubt > 0.005) h += `<tr class="doubt"><td>Şüpheli cephe (bodrum)</td>${cell(F.netDoubt)}<td></td><td class="note"><span class="badge doubt">şüpheli</span> hesaba katılırsa toplam ${fmt(F.net + F.netDoubt)} m²</td></tr>`;
+        if (F.netDoubt > 0.005) h += `<tr class="doubt"><td>Toprak altı dış duvar</td>${cell(F.netDoubt)}<td></td><td class="note">cephe değil; su yalıtımı metrajına girer</td></tr>`;
       } }
     { const D = res.dograma;
       if (D) {
@@ -1661,7 +1662,7 @@
   // ---------------- dışa aktarma ----------------
   function exportRows() {
     const res = S.res;
-    const odaRows = [[{ v: 'Kat', s: 'h' }, { v: 'Oda', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Şüpheli', s: 'h' }, { v: 'Not', s: 'h' }]];
+    const odaRows = [[{ v: 'Kat', s: 'h' }, { v: 'Oda', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Not', s: 'h' }]];
     res.rooms.filter(r => !r.off).forEach(r => {
       odaRows.push([{ v: r.planName || '', s: 'b' }, { v: r.name, s: 'b' }, { v: `${fmt(r.area)} m² · kat yüksekliği ${fmt(r.H)} m (${r.Hsrc || ''}), duvar yüksekliği ${fmt(r.h)} m`, s: 'w' }]);
       r.rows.forEach(row => {
@@ -1672,7 +1673,7 @@
       odaRows.push([]);
     });
     if (res.outside.rows.length) res.outside.rows.forEach(row => odaRows.push(['', 'Oda dışı', row.kalem, num(row.m2, row.doubt), num(row.mtul, row.doubt), '', '', row.doubt ? { v: 'evet', s: 'dt' } : '', `${row.adet} parça${row.doubt ? ' · ' + row.why : ''}`]));
-    const tot = [[{ v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Şüpheli', s: 'h' }, { v: 'Not', s: 'h' }]];
+    const tot = [[{ v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Not', s: 'h' }]];
     const inc = res.rooms.filter(r => !r.off);
     if (inc.length) {
       tot.push([{ v: 'Oda listesi', s: 'b' }]);
@@ -1721,14 +1722,14 @@
         if (tot[tot.length - 1].length) tot.push([]);
         tot.push([{ v: 'Duvar örgüsü (çift çizgiden, ayrıntı Duvar sayfasında)', s: 'b' }]);
         W.totals.filter(t => !t.doubt).forEach(t => tot.push(['Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' · ' + t.mat : ''), t.net, t.len, '', '', 'mtül = duvar ekseni uzunluğu']));
-        if (W.netDoubt > 0.005) tot.push(['Şüpheli duvar parçaları', W.netDoubt, '', '', 'şüpheli', `hesaba katılırsa toplam ${fmt(W.net + W.netDoubt)} m²`]);
+        if (W.netDoubt > 0.005) tot.push(['Duvar sayılmayan parçalar (kolon, kasa, parapet)', W.netDoubt, '', '', 'ayrı', 'kalınlığı 8–40 cm dışında ya da çok kısa; duvar toplamına girmez']);
       } }
     { const F = res.facade;
       if (F && F.net > 0.005) {
         if (tot[tot.length - 1].length) tot.push([]);
         tot.push([{ v: 'Dış cephe (yaklaşık, ayrıntı Dış cephe sayfasında)', s: 'b' }]);
         tot.push(['Dış cephe (sıva, boya ya da mantolama)', F.net, F.perim, '', '', 'pencere ve dış kapı düşülmüş · mtül = kat dış çevreleri toplamı']);
-        if (F.netDoubt > 0.005) tot.push(['Şüpheli cephe (bodrum)', F.netDoubt, '', '', 'şüpheli', `hesaba katılırsa toplam ${fmt(F.net + F.netDoubt)} m²`]);
+        if (F.netDoubt > 0.005) tot.push(['Toprak altı dış duvar', F.netDoubt, '', '', 'ayrı', 'cephe değil; su yalıtımı metrajına girer']);
       } }
     { const D = res.dograma;
       if (D) {
@@ -1803,12 +1804,11 @@
         const r0 = duvar.length + 1;
         W.plans.filter(P => !P.out).forEach(P => P.rows.forEach(r => {
           const i = duvar.length + 1;
-          duvar.push([P.name, { v: r.t * 100, s: 'n' }, { v: r.len, s: 'n' }, { v: P.h, s: 'n' }, { f: `C${i}*D${i}`, v: r.gross, s: 'n' }, { v: r.add, s: 'n' }, { v: r.sub, s: 'n' }, { f: `MAX(0,E${i}+F${i}-G${i})`, v: r.net, s: 'n' }, r.doubt ? 'şüpheli' : '', r.layers.join(', ')]);
+          duvar.push([P.name, { v: r.t * 100, s: 'n' }, { v: r.len, s: 'n' }, { v: P.h, s: 'n' }, { f: `C${i}*D${i}`, v: r.gross, s: 'n' }, { v: r.add, s: 'n' }, { v: r.sub, s: 'n' }, { f: `MAX(0,E${i}+F${i}-G${i})`, v: r.net, s: 'n' }, r.doubt ? 'duvar değil' : '', r.layers.join(', ')]);
         }));
         const rN = duvar.length;
         duvar.filterEnd = rN;
-        duvar.push([{ v: 'Toplam (şüpheliler hariç)', s: 'b' }, '', { f: `SUMIF(I${r0}:I${rN},"",C${r0}:C${rN})`, v: W.totals.filter(t => !t.doubt).reduce((a, t) => a + t.len, 0), s: 'bt' }, '', '', '', '', { f: `SUMIF(I${r0}:I${rN},"",H${r0}:H${rN})`, v: W.net, s: 'bt' }]);
-        if (W.netDoubt > 0.005) duvar.push([{ v: 'Şüpheliler dahil', s: 'b' }, '', { f: `SUM(C${r0}:C${rN})`, v: W.totals.reduce((a, t) => a + t.len, 0), s: 'bt' }, '', '', '', '', { f: `SUM(H${r0}:H${rN})`, v: W.net + W.netDoubt, s: 'bt' }]);
+        duvar.push([{ v: 'Duvar toplamı', s: 'b' }, '', { f: `SUMIF(I${r0}:I${rN},"",C${r0}:C${rN})`, v: W.totals.filter(t => !t.doubt).reduce((a, t) => a + t.len, 0), s: 'bt' }, '', '', '', '', { f: `SUMIF(I${r0}:I${rN},"",H${r0}:H${rN})`, v: W.net, s: 'bt' }]);
         duvar.push([]);
         duvar.push([{ v: 'Kalınlığa göre', s: 'h' }, { v: 'Kalınlık (cm)', s: 'h' }, { v: 'Uzunluk (m)', s: 'h' }, '', { v: 'Brüt (m²)', s: 'h' }, '', '', { v: 'Net (m²)', s: 'h' }]);
         W.totals.filter(t => !t.doubt).forEach(t => duvar.push(['Duvar örgüsü' + (t.mat ? ' · ' + t.mat : ''), { v: t.t * 100, s: 'n' }, { v: t.len, s: 'n' }, '', { v: t.gross, s: 'n' }, '', '', { v: t.net, s: 'n' }]));
@@ -1823,10 +1823,9 @@
         cephe.push([{ v: 'Kat', s: 'h' }, { v: 'Dış çevre (mtül)', s: 'h' }, { v: 'Kat yüksekliği (m)', s: 'h' }, { v: 'Pencere adedi', s: 'h' }, { v: 'Brüt (m²)', s: 'h' }, { v: 'Pencere (−m²)', s: 'h' }, { v: 'Dış kapı (−m²)', s: 'h' }, { v: 'Net (m²)', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Not', s: 'h' }]);
         const r0 = cephe.length + 1;
         F.plans.forEach(P => { const i = cephe.length + 1;
-          cephe.push([P.name, { v: P.perim, s: 'n' }, { v: P.H, s: 'n' }, P.nWin, { f: `B${i}*C${i}`, v: P.gross, s: 'n' }, { v: P.winA, s: 'n' }, { v: P.doorA, s: 'n' }, { f: `MAX(0,E${i}-F${i}-G${i})`, v: P.net, s: 'n' }, P.doubt ? 'şüpheli' : '', P.doubt ? (P.why || '') : (P.Hsrc || '')]); });
+          cephe.push([P.name, { v: P.perim, s: 'n' }, { v: P.H, s: 'n' }, P.nWin, { f: `B${i}*C${i}`, v: P.gross, s: 'n' }, { v: P.winA, s: 'n' }, { v: P.doorA, s: 'n' }, { f: `MAX(0,E${i}-F${i}-G${i})`, v: P.net, s: 'n' }, P.doubt ? 'toprak altı' : '', P.doubt ? (P.why || '') : (P.Hsrc || '')]); });
         const rN = cephe.length; cephe.filterEnd = rN;
-        cephe.push([{ v: 'Toplam (şüpheliler hariç)', s: 'b' }, { f: `SUMIF(I${r0}:I${rN},"",B${r0}:B${rN})`, v: F.perim, s: 'bt' }, '', '', '', '', '', { f: `SUMIF(I${r0}:I${rN},"",H${r0}:H${rN})`, v: F.net, s: 'bt' }]);
-        if (F.netDoubt > 0.005) cephe.push([{ v: 'Şüpheliler dahil', s: 'b' }, '', '', '', '', '', '', { f: `SUM(H${r0}:H${rN})`, v: F.net + F.netDoubt, s: 'bt' }]);
+        cephe.push([{ v: 'Cephe toplamı', s: 'b' }, { f: `SUMIF(I${r0}:I${rN},"",B${r0}:B${rN})`, v: F.perim, s: 'bt' }, '', '', '', '', '', { f: `SUMIF(I${r0}:I${rN},"",H${r0}:H${rN})`, v: F.net, s: 'bt' }]);
         cephe.push([]);
         cephe.push([{ v: 'Yaklaşık değerdir. Dış çevre oda sınırlarından bulundu: odalar ve aralarındaki duvarlar birleştirildi, dış duvar 25 cm kabul edildi, köşeler 5 cm hassasiyetle. Brüt = dış çevre × kat yüksekliği (kattan kata). Dış duvara yakın pencereler ve tek odaya açılan dış kapılar düşüldü.', s: 'w' }]);
         cephe.push([{ v: 'Parapet, saçak, balkon alnı, çatı katı duvarı ve pencere yanakları dahil değildir. Kesin metraj için görünüş çiziminden kontrol edin.', s: 'w' }]);
@@ -1873,9 +1872,9 @@
         const r0 = cetvel.length + 1;
         satirlar.forEach(x => { const i = cetvel.length + 1;
           const f = x.c !== undefined ? { f: `C${i}*D${i}*E${i}`, v: x.v, s: x.doubt ? 'd' : 'n' } : { v: x.v, s: x.doubt ? 'd' : 'n' };
-          cetvel.push(['', '   ' + x.yer, x.c !== undefined ? x.c : '', x.en !== undefined ? { v: x.en, s: 'n' } : '', x.boy !== undefined ? { v: x.boy, s: 'n' } : '', f, birim, x.doubt ? 'şüpheli' : '', x.not || '']); });
+          cetvel.push(['', '   ' + x.yer, x.c !== undefined ? x.c : '', x.en !== undefined ? { v: x.en, s: 'n' } : '', x.boy !== undefined ? { v: x.boy, s: 'n' } : '', f, birim, x.doubt ? 'kontrol' : '', x.not || '']); });
         const rN = cetvel.length, tv = satirlar.filter(x => !x.doubt).reduce((a, x) => a + x.v, 0);
-        cetvel.push(['', { v: ad + ' toplamı', s: 'b' }, '', '', '', { f: `SUMIF(H${r0}:H${rN},"",F${r0}:F${rN})`, v: tv, s: 'bt' }, { v: birim, s: 'b' }, '', satirlar.some(x => x.doubt) ? 'şüpheli satırlar toplama girmez' : '']);
+        cetvel.push(['', { v: ad + ' toplamı', s: 'b' }, '', '', '', { f: `SUMIF(H${r0}:H${rN},"",F${r0}:F${rN})`, v: tv, s: 'bt' }, { v: birim, s: 'b' }, '', satirlar.some(x => x.doubt) ? '"kontrol" satırları (ölçüsü çizimden çıkmayan) toplama girmez' : '']);
         cetvel.push([]);
       };
       const inc = res.rooms.filter(r => !r.off);
@@ -1906,7 +1905,7 @@
       }
       const Dn = donatiHesap();
       if (Dn && Dn.aktif && Dn.aktif.length) grup('Betonarme demiri', 'kg', Dn.aktif.map(r => ({ yer: 'Ø' + r.d, v: r.kg, not: `${r.adet} adet, ${fmt(r.boy)} m` })), 'çizimdeki donatı etiketlerinden');
-      if (sira) cetvel.push([{ v: 'Her imalatın altında yerleri ve ara toplamı vardır. Ara toplam formülü yalnız Durum sütunu boş satırları toplar; şüpheli satırlar ayrıca görünür. Doğramada Miktar = Benzer × En × Boy. Ayrıntılar ilgili sayfalarda.', s: 'w' }]);
+      if (sira) cetvel.push([{ v: 'Her imalatın altında yerleri ve ara toplamı vardır. Ara toplam formülü yalnız Durum sütunu boş satırları toplar; ölçüsü çizimden çıkmayan "kontrol" satırları ayrıca görünür. Doğramada Miktar = Benzer × En × Boy. Ayrıntılar ilgili sayfalarda.', s: 'w' }]);
     }
     return { odaRows, tot, info, kontrol, kalip, donati, duvar, cephe, dograma, mahal, cetvel, elle, blok, mal };
   }
