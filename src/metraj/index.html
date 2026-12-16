@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612161627">
+<link rel="stylesheet" href="style.css?v=202612161633">
 </head>
 <body>
 <header class="top">
@@ -26,6 +26,20 @@
     <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-kalip-plani.dxf">kalıp planı örneği</button></p>
     <div id="mesgul" class="busy hidden" role="status"><span></span><div class="bar"><i></i></div><button type="button" class="btn small">İptal</button></div>
     <p class="msg" id="dosyaMsg" role="status"></p>
+    <div class="nasil">
+      <button type="button" class="btn small" id="turBtn">1 dakikalık tur (örnek çizimle)</button>
+      <details class="help" id="nasilKutu">
+        <summary>Nasıl kullanılır?</summary>
+        <ol>
+          <li><b>Dosyayı yükleyin.</b> DWG ya da DXF'i yukarıdaki kutuya bırakın. Dosya bilgisayarınızdan çıkmaz.</li>
+          <li><b>Kat yüksekliği.</b> Çizimde kat kotları varsa oradan okunur; yoksa araç bir kez sorar. Kat kat ya da oda oda sonra değiştirebilirsiniz.</li>
+          <li><b>Ayarları ve katmanları kontrol edin.</b> Döşeme kalınlığı, kapı ve pencere yüksekliği, birim. Bir katman yanlış rolde görünüyorsa "Katmanlar ve rolleri" tablosundan düzeltin.</li>
+          <li><b>Planda eksik kalanları elle ölçün.</b> Uzunluk, Alan ya da Adet aracını seçip planda tıklayın; çift tıklama ya da Enter ile biter. Blok ve yazı sayımı da burada.</li>
+          <li><b>Oda oda metrajı gözden geçirin.</b> Her oda ölçülü çizimiyle gelir. Ad, duvar yüksekliği, ek düşüm ve ıslak hacim odanın üstünden değişir. Emin olunamayan kalemler hem m² hem mtül yazılır.</li>
+          <li><b>Excel'e aktarın.</b> Oda oda, genel toplam, kalıp, donatı, duvar ve maliyet sayfaları formüllü gelir. Poz no ve birim fiyatı siz yazarsanız yaklaşık maliyet de çıkar.</li>
+        </ol>
+      </details>
+    </div>
     <details class="help">
       <summary>Hangi dosyalar okunur, çizim nasıl hazırlanmalı?</summary>
       <ul>
@@ -172,6 +186,7 @@
   <form method="dialog" id="yukseklikForm">
     <h3>Kat yüksekliği kaç metre?</h3>
     <p class="hint" id="soruNot">Çizimde kat kotları bulunamadı. Döşeme üstünden bir üst döşemenin üstüne kat yüksekliğini yazın; duvar yüksekliği bundan döşeme kalınlığı düşülerek bulunur. Farklı yükseklikteki kat ya da odaları sonra tek tek değiştirebilirsiniz.</p>
+    <p class="tur-not hidden" id="soruTur">Tur: örnek çizim için 2,80 yazıldı. "Hesapla"ya basın, tur oradan devam eder.</p>
     <input type="text" id="soruH" autocomplete="off" inputmode="decimal" placeholder="ör. 2,80" required>
     <p class="msg err" id="soruMsg"></p>
     <div class="actions"><button type="submit" class="btn primary" id="soruTamam">Hesapla</button></div>
@@ -183,10 +198,15 @@
   <p>Hesaplar yaklaşıktır ve çizimin doğruluğuna bağlıdır; ihale ve hakediş öncesi kontrol edin. DWG okuma <a href="https://github.com/mlightcad/libredwg-web">libredwg-web</a> (LibreDWG, GPL-3.0) ile yapılır.</p>
 </footer>
 
-<script src="dxf.js?v=202612161627"></script>
-<script src="core.js?v=202612161627"></script>
-<script src="engine.js?v=202612161627"></script>
-<script src="xlsx.js?v=202612161627"></script>
-<script src="app.js?v=202612161627"></script>
+<div id="tur" class="tur hidden" role="dialog" aria-live="polite" aria-labelledby="turBaslik">
+  <div class="tur-ust"><strong id="turBaslik"></strong><span id="turSay"></span></div>
+  <p id="turMetin"></p>
+  <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
+</div>
+<script src="dxf.js?v=202612161633"></script>
+<script src="core.js?v=202612161633"></script>
+<script src="engine.js?v=202612161633"></script>
+<script src="xlsx.js?v=202612161633"></script>
+<script src="app.js?v=202612161633"></script>
 </body>
 </html>

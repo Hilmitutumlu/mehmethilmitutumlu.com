@@ -184,3 +184,17 @@ td.note small { color: #6b7280; }
 .plan.noktada{cursor:move}
 .blokres{width:44px;padding:2px 4px}.blokres svg{display:block;background:#fff;border:1px solid var(--line);border-radius:4px}
 .blokres svg path{stroke-width:1.2}
+
+/* nasıl kullanılır + tur */
+.nasil { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin: 6px 0 4px; }
+.nasil details { flex: 1 1 320px; margin: 0; }
+.nasil ol { margin: 8px 0 4px; padding-left: 22px; }
+.nasil li { margin: 4px 0; }
+.tur-not { background: var(--sel); border: 1px solid #e8d48a; border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: .9rem; }
+.tur { position: fixed; z-index: 1000; width: min(360px, calc(100vw - 24px)); background: #fff; border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.22); padding: 12px 14px; }
+.tur p { margin: 6px 0 10px; font-size: .92rem; }
+.tur-ust { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.tur-ust span { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.tur-alt { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tur-hedef { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--radius); transition: outline-color .2s; }
+@media print { .tur, .nasil { display: none !important; } }

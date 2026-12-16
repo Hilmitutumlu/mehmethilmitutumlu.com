@@ -17,6 +17,7 @@
     roomOv: {}, itemMove: {}, planOv: {}, sel: null, view: null, colorOf: {}
   };
 
+  const TUR = { on: false, i: 0, el: null };
   // ---------------- dosya ----------------
   const drop = $('#drop'), fileIn = $('#dosya'), msgEl = $('#dosyaMsg');
   function msg(t, cls) { msgEl.textContent = t || ''; msgEl.className = 'msg' + (cls ? ' ' + cls : ''); }
@@ -259,6 +260,8 @@
         : 'Çizimde kat kotları bulunamadı. Döşeme üstünden bir üst döşemenin üstüne kat yüksekliğini yazın; duvar yüksekliği bundan döşeme kalınlığı düşülerek bulunur. Farklı yükseklikteki kat ya da odaları sonra tek tek değiştirebilirsiniz.';
       const last = localStorage.getItem(LS + 'H');
       inp.value = last ? fmtIn(parseNum(last)) : '';
+      if (TUR.on) inp.value = '2,80';
+      $('#soruTur').classList.toggle('hidden', !TUR.on);
       m.textContent = '';
       const form = $('#yukseklikForm');
       const onSubmit = e => {
@@ -266,7 +269,8 @@
         if (!(v >= 0.5 && v <= 20)) { e.preventDefault(); m.textContent = 'Lütfen 0,5 ile 20 m arasında bir yükseklik yazın.'; inp.focus(); return; }
         form.removeEventListener('submit', onSubmit);
         dlg.removeEventListener('cancel', onCancel);
-        localStorage.setItem(LS + 'H', String(v));
+        if (!TUR.on) localStorage.setItem(LS + 'H', String(v));
+        $('#soruTur').classList.add('hidden');
         resolve(v);
       };
       const onCancel = e => { e.preventDefault(); m.textContent = 'Hesap için kat yüksekliği gerekli.'; };
@@ -1645,6 +1649,69 @@
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
+
+  // ---------------- 1 dakikalık tur ----------------
+  const TUR_ADIM = [
+    ['#ayarKart', 'Ayarlar', 'Kat yüksekliği, döşeme kalınlığı, kapı ve pencere yüksekliği burada. Bir değeri değiştirdiğinizde bütün metraj yeniden hesaplanır. Çizimde kat kotu varsa yükseklik oradan okunur; kat kat farklı yükseklik de yazabilirsiniz.'],
+    ['#katmanKutu', 'Katmanlar ve rolleri', 'Araç her katmanın ne olduğunu (duvar, oda sınırı, kapı, yazı …) adından tahmin eder. Yanlış görünen bir katmanın rolünü bu tablodan değiştirin; hesap hemen yenilenir.'],
+    ['#planKart', 'Plan ve elle ölçüm', 'Tekerlekle ya da telefonda iki parmakla yakınlaşın, sürükleyerek kaydırın. Uzunluk, Alan ya da Adet aracını seçip planda tıklayın; çift tıklama ya da Enter ile ölçüm biter ve listeye eklenir. Uç, orta nokta ve kesişime yakalar. Altta blok ve yazı sayımı var.'],
+    ['#odaKart', 'Oda oda metraj', 'Her oda ölçülü çizimiyle gelir, altında zemin, tavan, duvar (kapı ve pencere düşülmüş), süpürgelik gibi kalemler. Emin olunamayan kalemler hem m² hem mtül yazılır. Oda adı, duvar yüksekliği ve ıslak hacim odanın üstünden değişir.'],
+    ['#toplamKart', 'Genel toplam ve Excel', 'Bütün odaların ve elle ölçümlerin toplamı. "Excel\'e aktar" ile oda oda, toplam ve maliyet sayfaları formüllü iner. Çalışmayı .json olarak kaydedip başka bilgisayarda açabilirsiniz.'],
+    ['#maliyetKart', 'Yaklaşık maliyet', 'Poz numarasını ve birim fiyatı siz yazarsınız; araç fiyat uydurmaz. Tutar, yüklenici kârı ve pursantaj kendiliğinden hesaplanır. Yazdığınız fiyatlar bu tarayıcıda saklanır.'],
+    ['#drop', 'Sıra sizde', 'Kendi DWG ya da DXF dosyanızı buraya bırakın. Statik (kalıp planı) çizimde beton, kalıp ve donatı; mimari çizimde oda metrajı ve duvar örgüsü çıkar.']
+  ];
+  const turEl = $('#tur');
+  function turGoster(i) {
+    const adim = TUR_ADIM.filter(a => { const e = $(a[0]); return e && !e.closest('.hidden'); });
+    if (TUR.el) TUR.el.classList.remove('tur-hedef');
+    if (i < 0) i = 0;
+    if (i >= adim.length) return turKapat();
+    TUR.i = i;
+    const [sel, bas, metin] = adim[i];
+    const el = $(sel);
+    el.classList.add('tur-hedef'); TUR.el = el;
+    const y = el.getBoundingClientRect().top + window.scrollY - 12;
+    window.scrollTo({ top: Math.max(0, y), behavior: Math.abs(y - window.scrollY) > 1200 ? 'auto' : 'smooth' });
+    $('#turBaslik').textContent = bas;
+    $('#turSay').textContent = `${i + 1} / ${adim.length}`;
+    $('#turMetin').textContent = metin;
+    $('#turGeri').disabled = i === 0;
+    $('#turIleri').textContent = i === adim.length - 1 ? 'Bitir' : 'İleri';
+    turEl.classList.remove('hidden');
+    turYerlestir();
+    $('#turIleri').focus({ preventScroll: true });
+  }
+  function turYerlestir() { // alt köşe; dar ekranda tam genişlik
+    const dar = window.innerWidth < 640;
+    Object.assign(turEl.style, dar ? { left: '12px', right: '12px', bottom: '12px', width: 'auto' } : { left: '', right: '20px', bottom: '20px', width: '' });
+  }
+  function turKapat() {
+    TUR.on = false;
+    if (TUR.el) TUR.el.classList.remove('tur-hedef');
+    TUR.el = null;
+    turEl.classList.add('hidden');
+    $('#soruTur').classList.add('hidden');
+  }
+  $('#turBtn').addEventListener('click', () => {
+    turKapat();
+    TUR.on = true;
+    msg('Tur: örnek çizim açılıyor…');
+    $('[data-ornek="ornek/ornek-daire-oda-sinirli.dxf"]').click();
+    const t0 = Date.now();
+    const bekle = () => {
+      if (!TUR.on) return;
+      const hazir = !$('#sonuc').classList.contains('hidden') && !$('#yukseklikSor').open && $('#mesgul').classList.contains('hidden') && S.fileName && /oda-sinirli/.test(S.fileName);
+      if (hazir) return setTimeout(() => turGoster(0), 300);
+      if (Date.now() - t0 > 120000) return turKapat();
+      setTimeout(bekle, 250);
+    };
+    setTimeout(bekle, 400);
+  });
+  $('#turIleri').addEventListener('click', () => turGoster(TUR.i + 1));
+  $('#turGeri').addEventListener('click', () => turGoster(TUR.i - 1));
+  $('#turKapat').addEventListener('click', turKapat);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !turEl.classList.contains('hidden')) turKapat(); });
+  window.addEventListener('resize', () => { if (!turEl.classList.contains('hidden')) turYerlestir(); });
 
   // test ve hata ayıklama için
   window.__metraj = S; window.__snap = snap; window.__kU = kU;
