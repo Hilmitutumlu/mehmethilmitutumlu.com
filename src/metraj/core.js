@@ -1655,9 +1655,22 @@
     if (kalip.n >= 20 && rooms.filter(r => nameScore(r.autoName || '') >= 4).length < 3 && kalip.plans.some(p => p.title)) { rooms.splice(0, rooms.length); items.splice(0, items.length); mode = 'kalip'; }
     dbg('// --- duvar parçaları');
     const walls = mode === 'kalip' ? [] : wallPieces(prims, roleOf, plans);
+    // kapı eşiği bulunan kapılar: boşluğun doğrultusu ve duvar içindeki merkezi bellidir. Kapı bir duvara takılır;
+    // o duvar boşlukla aynı doğrultudadır (menteşe yanındaki dik duvar değil).
+    const thrOf = new Map(); ((closureSrc && closureSrc.thr) || []).forEach(t => { if (t.door && t.quad && t.quad.length >= 4) thrOf.set(t.door, t); });
     if (walls.length) for (const o of doors.concat(windows)) {
       if (!o.mid || !(o.w > 0)) continue;
-      const r = openingOnWall(o, walls, o.src === 'etiket' ? 1.6 : 0.5);
+      const th = thrOf.get(o);
+      let r = null;
+      if (th) {
+        const q = th.quad, ux = q[1].x - q[0].x, uy = q[1].y - q[0].y, L = Math.hypot(ux, uy);
+        if (L > 1e-6) {
+          const mid = { x: (q[0].x + q[1].x + q[2].x + q[3].x) / 4, y: (q[0].y + q[1].y + q[2].y + q[3].y) / 4 };
+          const par = walls.filter(pc => { const dx = pc.b.x - pc.a.x, dy = pc.b.y - pc.a.y, l2 = Math.hypot(dx, dy) || 1e-9; return Math.abs((dx * ux + dy * uy) / (l2 * L)) > 0.95; });
+          r = openingOnWall({ mid, w: o.w }, par, Math.max(0.3, th.depth));
+        }
+      }
+      if (!r) r = openingOnWall(o, walls, o.src === 'etiket' ? 1.6 : 0.5);
       if (r) { o.wall = walls.indexOf(r.pc); o.wallCov = r.covered; }
     }
     let closure = null;
