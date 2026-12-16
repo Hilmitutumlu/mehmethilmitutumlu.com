@@ -1814,13 +1814,20 @@
       if (pl.H > 0) return { H: pl.H, src: pl.Hsrc };
       return { H, src: 'girilen kat yüksekliği' };
     };
+    // mahal listesinde ıslak hacimlerle aynı duvar tipini taşıyan odalar da ıslak sayılır (ör. temizlik odası)
+    const wetName = r => RX.wet.test(norm(r.autoName || ''));
+    const wetTip = new Set();
+    { const c = {};
+      model.rooms.forEach(r => { const t = r.fin && r.fin.duvar; if (!t) return; const e = c[t] || (c[t] = { n: 0, w: 0 }); e.n++; if (wetName(r)) e.w++; });
+      Object.entries(c).forEach(([t, e]) => { if (e.w >= 2 && e.w / e.n >= 0.6) wetTip.add(t); }); }
     for (const r of model.rooms) {
       const ov = (settings.rooms && settings.rooms[r.key]) || {};
       const pl = planOf[r.key];
       const ph = planH(pl);
       const Hk = ph.H > 0 ? ph.H : 0;
       const h = ov.h > 0 ? ov.h : Math.max(0, Hk - tSlab);
-      const wet = ov.wet !== undefined ? !!ov.wet : RX.wet.test(norm(r.autoName || ''));
+      const wetT = !wetName(r) && !!(r.fin && r.fin.duvar && wetTip.has(r.fin.duvar));
+      const wet = ov.wet !== undefined ? !!ov.wet : (wetName(r) || wetT);
       const doors = model.doors.filter(d => d.rooms.includes(r.key));
       const wins = model.windows.filter(w => w.rooms.includes(r.key));
       const dW = doors.reduce((s2, d) => s2 + d.w, 0);
@@ -1847,7 +1854,7 @@
       }
       if (yan > 0) rows.push({ kalem: 'Boşluk yanakları (+)', m2: yan, group: 'oda', not: `${fmt(yanak * 100, 0)} cm yanak derinliği; kapılarda 2 yan + üst, pencerelerde 2 yan + üst` });
       rows.push({ kalem: 'Duvar sıvası (net)', m2: wallN, group: 'oda', strong: true });
-      if (wet) rows.push({ kalem: 'Duvar seramiği (ıslak hacim, tam yükseklik)', m2: wallN, group: 'oda', not: 'ıslak hacimde duvar boyası yerine seramik alındı' });
+      if (wet) rows.push({ kalem: 'Duvar seramiği (ıslak hacim, tam yükseklik)', m2: wallN, group: 'oda', not: 'ıslak hacimde duvar boyası yerine seramik alındı' + (wetT && ov.wet === undefined ? `; mahal listesinde duvar tipi (${r.fin.duvar}) ıslak hacimlerle aynı olduğu için ıslak sayıldı` : '') });
       else rows.push({ kalem: 'Duvar boyası', m2: wallN, group: 'oda' });
       if (wet) { const don = Math.max(0, r.perim - dW) * 0.30;
         rows.push({ kalem: 'Su yalıtımı (ıslak hacim zemini + 30 cm dönüş)', m2: r.area + don, group: 'oda', not: `zemin ${fmt(r.area)} m² + (çevre − kapı genişlikleri) × 0,30 m = ${fmt(don)} m² dönüş; duş bölgesinde duvara daha yükseğe çıkılıyorsa ayrıca ekleyin` }); }
