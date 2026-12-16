@@ -108,14 +108,19 @@
       msg('Odalar, katlar ve kotlar aranıyor…');
       await new Promise(r => setTimeout(r, 20));
       buildOnly();
-      msg(`${name} okundu: ${prep.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`, 'ok');
+      msg(S.model.mode === 'kalip' ? `${name} okundu: ${prep.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${prep.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`, 'ok');
       S.sade = S.sadeSaved !== undefined ? S.sadeSaved : S.model.plans.length > 0;
       // kat yüksekliği projede varsa sorma
       const plans = S.model.plans || [];
       const missing = plans.filter(pl => !(pl.H > 0) && !(S.planOv[pl.id] && S.planOv[pl.id].H > 0));
       const last = parseNum(localStorage.getItem(LS + 'H'));
+      const kp = (S.model.kalip && S.model.kalip.plans || []).filter(p => !p.temel);
       if (plans.length && !missing.length) {
         const hs = plans.map(pl => pl.H).sort((a, b) => a - b);
+        S.H = hs[Math.floor(hs.length / 2)];
+      } else if (kp.length && kp.every(p => p.H > 0) && S.model.rooms.length < 3) {
+        // statik/kalıp projesi: kat yükseklikleri kotlardan bulundu, sorulmaz
+        const hs = kp.map(p => p.H).sort((a, b) => a - b);
         S.H = hs[Math.floor(hs.length / 2)];
       } else {
         S.H = await askHeight(plans.length ? missing.map(pl => pl.name) : null);
@@ -588,23 +593,40 @@
     const K = S.res.kalip, box = $('#kalipKart');
     if (!K || !K.rows.length) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
-    $('#kalipOzet').textContent = `· kat yüksekliği ${fmt(K.H)} m`;
-    let h = '<thead><tr><th>Eleman</th><th>Ad</th><th>Kesit</th><th class="n">Adet</th><th class="n">Boy / alan</th><th class="n">Beton m³</th><th class="n">Kalıp m²</th><th>Not</th></tr></thead><tbody>';
-    K.rows.forEach(r => {
-      h += `<tr class="${r.doubt ? 'doubt' : ''}"><td>${escH(r.tip)}</td><td>${escH(r.ad)}</td><td>${escH(r.olcu)}</td><td class="n">${r.adet}</td>${cell(r.alan !== undefined ? r.alan : r.boy)}${cell(r.beton)}${cell(r.kalip)}<td class="note">${escH(r.not || '')}</td></tr>`;
+    const kats = K.katlar || [];
+    $('#kalipOzet').textContent = kats.length > 1 ? `· ${kats.length} plan` : (kats[0] && !kats[0].temel ? `· kat yüksekliği ${fmt(kats[0].H)} m` : '');
+    const head = '<tr><th>Eleman</th><th>Ad</th><th>Kesit</th><th class="n">Adet</th><th class="n">Boy / alan</th><th class="n">Beton m³</th><th class="n">Kalıp m²</th><th>Not</th></tr>';
+    let h = `<thead>${head}</thead><tbody>`;
+    kats.forEach(k => {
+      const info = k.temel ? '' : ` · kat yüksekliği ${fmt(k.H)} m (${escH(k.Hsrc || '')}) · döşeme ${Math.round(k.t * 100)} cm`;
+      h += `<tr class="sub"><td colspan="8"><b>${escH(k.kat)}</b>${k.kot !== null && k.kot !== undefined ? ' · kot ' + escH((k.kot > 0 ? '+' : '') + k.kot.toFixed(2).replace('.', ',')) : ''}${info}</td></tr>`;
+      K.rows.filter(r => r.pi === k.pi).forEach(r => {
+        h += `<tr class="${r.doubt ? 'doubt' : ''}"><td>${escH(r.tip)}</td><td>${escH(r.ad)}</td><td>${escH(r.olcu)}</td><td class="n">${r.adet}</td>${cell(r.alan !== undefined ? r.alan : r.boy)}${cell(r.beton)}${cell(r.kalip)}<td class="note">${escH(r.not || '')}</td></tr>`;
+      });
+      if (k.tipler.length > 1 || kats.length === 1) k.tipler.forEach(t => { h += `<tr class="strong"><td>${escH(t.tip)} toplam</td><td></td><td></td><td></td><td></td>${cell(t.beton)}${cell(t.kalip)}<td></td></tr>`; });
+      if (kats.length > 1) h += `<tr class="strong"><td>${escH(k.kat)} toplam</td><td></td><td></td><td></td><td></td>${cell(k.beton)}${cell(k.kalip)}<td></td></tr>`;
     });
-    h += '<tr class="sub"><td colspan="8">Toplam</td></tr>';
+    if (kats.length > 1) {
+      h += '<tr class="sub"><td colspan="8"><b>Kat kat özet</b></td></tr>';
+      kats.forEach(k => { h += `<tr><td>${escH(k.kat)}</td><td colspan="4">${escH(k.tipler.map(t => t.tip).join(', '))}</td>${cell(k.beton)}${cell(k.kalip)}<td></td></tr>`; });
+    }
+    h += '<tr class="sub"><td colspan="8">Genel toplam</td></tr>';
     K.totals.forEach(t => { h += `<tr class="strong"><td>${escH(t.tip)}</td><td></td><td></td><td class="n">${t.adet}</td><td></td>${cell(t.beton)}${cell(t.kalip)}<td class="note">${t.eksik ? `${t.eksik} elemanın ölçüsü bulunamadı, toplama girmedi` : ''}</td></tr>`; });
     const sb = K.totals.reduce((s, t) => s + t.beton, 0), sk = K.totals.reduce((s, t) => s + t.kalip, 0);
-    h += `<tr class="strong"><td>Hepsi</td><td></td><td></td><td></td><td></td>${cell(sb)}${cell(sk)}<td></td></tr></tbody>`;
+    h += `<tr class="strong"><td>Hepsi</td><td></td><td></td><td></td><td></td>${cell(sb)}${cell(sk)}<td>${K.dropped ? escH(`${K.dropped} kopya plan (donatı paftası, kolon aplikasyonu vb.) sayılmadı`) : ''}</td></tr></tbody>`;
     $('#kalipTablo').innerHTML = h;
   }
+
 
   // ---------------- toplam ----------------
   function renderTotals() {
     const res = S.res;
     const inc = res.rooms.filter(r => !r.off);
     let h = '<thead><tr><th>Kalem</th><th class="n">m²</th><th class="n">mtül</th><th>Not</th></tr></thead><tbody>';
+    if (!inc.length && !res.totals.length && res.kalip && res.kalip.rows.length) {
+      const K = res.kalip, sb = K.totals.reduce((s, t) => s + t.beton, 0), sk = K.totals.reduce((s, t) => s + t.kalip, 0);
+      h += `<tr class="sub"><td colspan="4">Oda metrajı yok; beton ve kalıp (ayrıntı 4b'de)</td></tr><tr class="strong"><td>Kalıp</td>${cell(sk)}<td></td><td class="note">beton ${fmt(sb)} m³</td></tr>`;
+    }
     if (inc.length) {
       h += `<tr class="sub"><td colspan="4">Oda listesi (${inc.length} oda)</td></tr>`;
       inc.forEach(r => {
@@ -675,11 +697,13 @@
     }
     const kalip = [];
     if (res.kalip && res.kalip.rows.length) {
-      kalip.push([{ v: 'Eleman', s: 'h' }, { v: 'Ad', s: 'h' }, { v: 'Kesit', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Boy / alan', s: 'h' }, { v: 'Beton m³', s: 'h' }, { v: 'Kalıp m²', s: 'h' }, { v: 'Not', s: 'h' }]);
-      res.kalip.rows.forEach(r => kalip.push([r.tip, r.ad, r.olcu, r.adet, num(r.alan !== undefined ? r.alan : r.boy, r.doubt), num(r.beton, r.doubt), num(r.kalip, r.doubt), r.not || '']));
+      kalip.push([{ v: 'Kat', s: 'h' }, { v: 'Eleman', s: 'h' }, { v: 'Ad', s: 'h' }, { v: 'Kesit', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Boy / alan', s: 'h' }, { v: 'Beton m³', s: 'h' }, { v: 'Kalıp m²', s: 'h' }, { v: 'Not', s: 'h' }]);
+      res.kalip.rows.forEach(r => kalip.push([r.kat || '', r.tip, r.ad, r.olcu, r.adet, num(r.alan !== undefined ? r.alan : r.boy, r.doubt), num(r.beton, r.doubt), num(r.kalip, r.doubt), r.not || '']));
       kalip.push([]);
-      res.kalip.totals.forEach(t => kalip.push([{ v: t.tip + ' toplam', s: 'b' }, '', '', t.adet, '', num(t.beton), num(t.kalip), t.eksik ? `${t.eksik} eleman eksik` : '']));
-      kalip.push([]); kalip.push([`Kat yüksekliği ${fmt(res.kalip.H)} m, döşeme kalınlığı ${fmt(S.t)} m`]);
+      (res.kalip.katlar || []).forEach(k => kalip.push([{ v: k.kat + ' toplam', s: 'b' }, '', '', '', '', k.temel ? '' : `H = ${fmt(k.H)} m`, num(k.beton), num(k.kalip), k.temel ? '' : (k.Hsrc || '')]));
+      kalip.push([]);
+      res.kalip.totals.forEach(t => kalip.push([{ v: t.tip + ' toplam', s: 'b' }, '', '', '', t.adet, '', num(t.beton), num(t.kalip), t.eksik ? `${t.eksik} eleman eksik` : '']));
+      kalip.push([]); kalip.push(['Kurallar: kolon/perde beton = kesit × H, kalıp = çevre × (H − döşeme); kiriş beton = b × h × net boy, kalıp = (b + 2(h − döşeme)) × net boy; döşeme kalıp = net alan, beton = alan × kalınlık; temel beton = alan × yükseklik, kalıp = çevre × yükseklik.']);
     }
     return { odaRows, tot, info, kontrol, kalip };
   }
@@ -692,7 +716,7 @@
       { name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 60], rows: odaRows },
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot },
       { name: 'Proje kontrolü', cols: [120], rows: kontrol },
-      ...(kalip.length ? [{ name: 'Kalıp planı', cols: [10, 30, 14, 8, 12, 12, 12, 60], rows: kalip }] : []),
+      ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 60], rows: kalip }] : []),
       { name: 'Bilgi', cols: [24, 90], rows: info }
     ]);
     download(blob, baseName() + '-metraj.xlsx');
