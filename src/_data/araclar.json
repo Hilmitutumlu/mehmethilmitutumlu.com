@@ -1,5 +1,10 @@
 [
   {
+    "url": "/yapi-maliyet/",
+    "ad": "Yapı Maliyet Rehberi",
+    "tanim": "Oda ve kat düzenini çizerek metrajdan inşaat maliyeti; ruhsattan iskana süreç, belge örnekleri, ön proje çizimleri ve PDF rapor. Ev sahibi ve mühendis modları."
+  },
+  {
     "url": "/hesaplamalar/",
     "ad": "Hesaplamalar",
     "tanim": "Jeodezik kubbe ve ferrocement yapılar için ön boyutlandırma ve metraj hesaplayıcıları."

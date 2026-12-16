@@ -1,0 +1,1886 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>Yapı Maliyet Rehberi · Mehmet Hilmi Tutumlu</title>
+<meta name="description" content="Oda ve kat düzeninden metraj çıkararak güncel birim fiyatlarla inşaat maliyetini hesaplayan; ruhsattan iskana süreci, belge örneklerini ve ön proje çizimlerini gösteren, ev sahibi ve mühendis modlu rehber.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head><body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Düzen: solda proje formu (masaüstünde yapışkan), sağda sekmeli sonuç paneli; telefonda tek sütun. Beton grisi zemin, donatı yeşili vurgu, iş güvenliği sarısı yalnızca işaret için. Belgeler "kâğıt" yüzeyinde, TEMSİLİ filigranıyla. */
+:root{
+  --bg:#eef0ee; --surface:#ffffff; --sunk:#e3e7e5; --ink:#1a2225; --muted:#59666a; --line:#cfd6d4;
+  --accent:#1d5c66; --accent-ink:#ffffff; --accent-soft:#d6e7e9;
+  --mark:#e2a90b; --mark-ink:#1a2225; --warn:#b4541a; --good:#2e7d4f; --bad:#b3261e;
+  --paper:#fdfdfb; --paper-line:#c9cfcc; --wm:rgba(29,92,102,.09);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#4a3aa7; --s8:#e34948;
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111618; --surface:#192123; --sunk:#0d1213; --ink:#e6ecea; --muted:#97a4a7; --line:#2c373a;
+  --accent:#62b4c0; --accent-ink:#0b1213; --accent-soft:#1d3a3f;
+  --mark:#f0c23a; --mark-ink:#111618; --warn:#e58a52; --good:#5fbf86; --bad:#ef6b62;
+  --paper:#1f2729; --paper-line:#3a4649; --wm:rgba(98,180,192,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111618; --surface:#192123; --sunk:#0d1213; --ink:#e6ecea; --muted:#97a4a7; --line:#2c373a;
+  --accent:#62b4c0; --accent-ink:#0b1213; --accent-soft:#1d3a3f;
+  --mark:#f0c23a; --mark-ink:#111618; --warn:#e58a52; --good:#5fbf86; --bad:#ef6b62;
+  --paper:#1f2729; --paper-line:#3a4649; --wm:rgba(98,180,192,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);padding-inline:16px;padding-block:0 48px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+.wrap{max-width:1280px;margin:0 auto}
+header.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between;padding-block:24px 20px;border-bottom:2px solid var(--ink)}
+.brand h1{font-size:clamp(28px,4vw,40px);font-weight:800;font-stretch:80%;letter-spacing:-.01em;text-transform:uppercase}
+.brand p{margin:4px 0 0;color:var(--muted);max-width:60ch}
+.mode{display:flex;flex-direction:column;gap:6px}
+.lbl{font:600 11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.seg button{font:600 15px/1 var(--f-body);border:0;background:transparent;color:var(--ink);padding:11px 16px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:3px solid var(--mark);outline-offset:-3px}
+.seg small{font:400 12px var(--f-body);opacity:.75}
+.layout{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:28px;padding-top:24px;align-items:start}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+aside.form{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:20px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:920px){aside.form{position:static;max-height:none}}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:12px;min-width:0}
+legend{font:700 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding:0 0 10px;border-bottom:1px solid var(--line);width:100%;margin-bottom:4px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label,.field .flabel{font-weight:600;font-size:14px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.35}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+input,select{font:16px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:9px 10px;width:100%;min-width:0}
+input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=number]{font-family:var(--f-mono);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.btn{font:600 14px var(--f-body);padding:7px 11px;border-radius:var(--r);border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button:focus-visible,.btn:focus-visible{outline:2px solid var(--mark);outline-offset:1px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.check input{width:auto;margin-top:4px}
+main{min-width:0;display:flex;flex-direction:column;gap:20px}
+.summary{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;background:var(--ink);color:var(--bg);border-radius:var(--r);padding:22px 24px}
+@media (max-width:640px){.summary{grid-template-columns:minmax(0,1fr)}}
+.summary .eyebrow{font:600 11px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;opacity:.7}
+.summary .total{font:800 clamp(34px,5.4vw,54px)/1 var(--f-display);font-stretch:85%;margin-top:8px;font-variant-numeric:tabular-nums}
+.summary .sub{margin-top:8px;opacity:.85;font-size:15px}
+.summary .btn{background:transparent;color:var(--bg);border-color:currentColor;margin-top:14px;font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-content:start;font-size:14.5px}
+.kv dt{opacity:.7}
+.kv dd{margin:0;text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:14px}
+.stack{display:flex;gap:2px;height:16px;margin-top:18px}
+.stack span{display:block;height:100%;min-width:2px}
+.stack span:first-child{border-radius:3px 0 0 3px}.stack span:last-child{border-radius:0 3px 3px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+nav.tabs{display:flex;gap:2px;border-bottom:1.5px solid var(--ink);overflow-x:auto}
+nav.tabs button{font:700 15px var(--f-display);font-stretch:90%;text-transform:uppercase;letter-spacing:.02em;padding:10px 14px;border:0;background:transparent;color:var(--muted);cursor:pointer;border-bottom:4px solid transparent;margin-bottom:-1.5px;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--mark)}
+nav.tabs button:focus-visible{outline:2px solid var(--accent)}
+section.panel{display:flex;flex-direction:column;gap:18px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;min-width:0}
+.card h2{font-size:20px;font-weight:700;font-stretch:90%;margin-bottom:10px}
+.card h3{font-size:16px;font-weight:700;margin:14px 0 6px}
+.card p{margin:0 0 10px;max-width:72ch}
+.note{font-size:13.5px;color:var(--muted)}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:600 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1.5px solid var(--ink)}
+td.n,th.n{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.grp td{font-weight:700;background:var(--sunk)}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+tr.cur td{background:var(--accent-soft)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:0}
+.pill{display:inline-block;font:600 11.5px/1 var(--f-mono);padding:4px 7px;border-radius:3px;background:var(--accent-soft);color:var(--ink);letter-spacing:.04em;white-space:nowrap}
+.pill.warn{background:var(--mark);color:var(--mark-ink)}
+.plain-list{margin:0;padding-left:20px}
+.plain-list li{margin-bottom:6px}
+/* yönetmelik kontrolleri */
+.checks{display:flex;flex-direction:column;gap:0}
+.chk{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.chk:last-child{border-bottom:0}
+.st{font:700 12px/1 var(--f-mono);letter-spacing:.04em;padding:6px 8px;border-radius:3px;align-self:start;text-align:center;border:1.5px solid currentColor}
+.st.ok{color:var(--good)}.st.dk{color:var(--warn)}.st.no{color:var(--bad)}.st.in{color:var(--muted)}
+.chk b{display:block}
+.chk p{margin:2px 0 0;font-size:14.5px}
+@media (max-width:520px){.chk{grid-template-columns:minmax(0,1fr)}.st{justify-self:start}}
+/* süreç */
+.progress{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden;margin-top:8px}
+.progress span{display:block;height:100%;background:var(--accent)}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 14px}
+.step .no{display:flex;flex-direction:column;align-items:center}
+.step .no b{font:800 18px/1 var(--f-display);width:40px;height:40px;border:2px solid var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface)}
+.step.done .no b{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.step .no::after{content:"";flex:1;width:2px;background:var(--line);margin-top:4px}
+.step:last-child .no::after{display:none}
+.step .body{padding-bottom:22px;min-width:0}
+.step h3{font-size:18px;font-weight:700;margin:8px 0 4px}
+.step .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.step p{margin:0 0 8px;max-width:72ch}
+.step .acts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:6px}
+.linkbtn{font:600 14px var(--f-body);color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.linkbtn:focus-visible{outline:2px solid var(--mark)}
+details{border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.gloss div{background:var(--bg);border-radius:var(--r);padding:12px 14px}
+.gloss b{font-family:var(--f-display);font-size:16px;display:block;margin-bottom:2px}
+.verdict{border-left:4px solid var(--mark);padding:10px 14px;background:var(--bg);border-radius:0 var(--r) var(--r) 0}
+.only-eng{display:none}
+body.eng .only-eng{display:block}
+body.eng tr.only-eng{display:table-row}
+body.eng td.only-eng,body.eng th.only-eng{display:table-cell}
+body.eng fieldset.only-eng{display:flex}
+body.eng .only-gen{display:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.params{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.foot{margin-top:28px;font-size:13px;color:var(--muted);max-width:90ch}
+/* grafik */
+.chartbox{position:relative;overflow-x:auto}
+.chartbox svg{display:block;width:100%;min-width:560px;height:auto}
+.chartbox text{font:11px var(--f-mono);fill:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:4px;min-width:190px;z-index:2}
+.tip table{font-size:12.5px}.tip td{border:0;padding:1px 4px;color:var(--bg)}
+.stats{display:flex;flex-wrap:wrap;gap:12px 28px;margin-bottom:12px}
+.stats div{display:flex;flex-direction:column}
+.stats b{font:800 22px var(--f-display);font-stretch:88%;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--muted)}
+/* belgeler */
+.doclist{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.doc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:1100px){.doc{grid-template-columns:minmax(0,1fr)}}
+.paper{position:relative;background:var(--paper);border:1px solid var(--paper-line);box-shadow:0 1px 0 var(--paper-line),0 8px 24px -16px rgba(0,0,0,.35);padding:22px 22px 18px;overflow:hidden;font-size:13.5px;min-width:0}
+.paper::after{content:"TEMSİLİ ÖRNEK";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 64px/1 var(--f-display);font-stretch:75%;color:var(--wm);transform:rotate(-24deg);pointer-events:none;letter-spacing:.06em;white-space:nowrap}
+.paper .ph{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:12px}
+.paper .ph h4{margin:0;font:800 17px/1.15 var(--f-display);font-stretch:85%;text-transform:uppercase;letter-spacing:.02em}
+.paper .ph small{font:600 11px var(--f-mono);color:var(--muted);text-align:right}
+.paper .sec{font:700 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;background:var(--sunk);padding:4px 6px;margin:10px 0 0}
+.ff{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-left:1px solid var(--paper-line);border-top:1px solid var(--paper-line)}
+.ff div{border-right:1px solid var(--paper-line);border-bottom:1px solid var(--paper-line);padding:5px 7px;min-width:0}
+.ff>div>span{display:block;font:600 10px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ff b{font-weight:600;font-family:var(--f-mono);font-size:12.5px;overflow-wrap:anywhere}
+.ann{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--mark);color:var(--mark-ink);font:700 10.5px/1 var(--f-mono);margin-left:4px;vertical-align:1px}
+.annlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.annlist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14.5px}
+.annlist .ann{margin:2px 0 0}
+.docsvg{display:block;width:100%;height:auto;max-width:520px;margin:0 auto}
+.docsvg text{font-family:var(--f-mono);fill:var(--ink)}
+.sign{background:var(--mark);color:var(--mark-ink);border:6px solid var(--ink);padding:16px;font-family:var(--f-display);position:relative;overflow:hidden}
+.sign::after{content:"TEMSİLİ ÖRNEK";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 56px/1 var(--f-display);font-stretch:75%;color:rgba(0,0,0,.08);transform:rotate(-20deg);pointer-events:none}
+.sign h4{margin:0 0 10px;font:800 22px/1.05 var(--f-display);font-stretch:80%;text-transform:uppercase;text-align:center;border-bottom:3px solid var(--mark-ink);padding-bottom:8px}
+.sign dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font:600 13.5px var(--f-body)}
+.sign dt{font-weight:700;text-transform:uppercase;font-size:12px;font-stretch:85%;font-family:var(--f-display);padding-top:2px}
+.sign dd{margin:0;font-family:var(--f-mono);font-size:12.5px}
+.pictos{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.pictos span:not(.ann){width:66px;height:66px;border-radius:50%;background:#1f5fa8;color:#ffffff;display:flex;align-items:center;justify-content:center;text-align:center;font:700 10px/1.1 var(--f-body);border:3px solid #ffffff;box-shadow:0 0 0 2px #1f5fa8}
+.pictos span.dng:not(.ann){border-radius:4px;background:#ffffff;color:#b3261e;box-shadow:0 0 0 3px #b3261e;border:0}
+
+/* editörler */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ed{display:flex;flex-direction:column;gap:6px}
+.er{display:grid;grid-template-columns:minmax(0,1fr) 74px 34px;gap:6px;align-items:center}
+.er.kat{grid-template-columns:58px minmax(0,1fr) 74px 34px}
+.er .kno{font:600 11.5px var(--f-mono);color:var(--muted)}
+.er input,.er select{padding:7px 8px;font-size:14.5px}
+.er .x{width:34px;height:34px;border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:var(--r);cursor:pointer;font:700 16px/1 var(--f-body)}
+.er .x:hover{color:var(--bad);border-color:var(--bad)}
+.er .x:focus-visible{outline:2px solid var(--mark)}
+.er .ph{font-size:13px;color:var(--muted);padding-left:4px}
+.edadd{display:flex;gap:6px;flex-wrap:wrap}
+.edadd select{flex:1;min-width:0}
+.draw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:1100px){.draw{grid-template-columns:minmax(0,1fr)}}
+.sheet{background:var(--paper);border:1px solid var(--paper-line);padding:10px;overflow-x:auto}
+.sheet svg{display:block;width:100%;height:auto;min-width:440px}
+.sheet svg text{font-family:var(--f-mono);fill:var(--ink)}
+.prc input{width:110px;padding:5px 7px;font-size:14px;text-align:right}
+
+/* plan tasarımı */
+.palet{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.palet button{font:600 13.5px var(--f-body);padding:6px 10px;border-radius:var(--r);border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.palet button i{width:12px;height:12px;border-radius:2px;border:1.5px solid var(--ink);display:inline-block}
+.palet button:focus-visible{outline:2px solid var(--mark)}
+.planwrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
+@media (max-width:1100px){.planwrap{grid-template-columns:minmax(0,1fr)}}
+.planbox{background:var(--paper);border:1px solid var(--paper-line);border-radius:var(--r);overflow:hidden}
+#plan-svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
+#plan-svg:focus-visible{outline:3px solid var(--mark);outline-offset:-3px}
+#plan-svg text{font-family:var(--f-mono);fill:var(--ink);pointer-events:none}
+#plan-svg .room{cursor:grab}
+#plan-svg .room.sel rect.body{stroke:var(--accent);stroke-width:.08}
+#plan-svg .hnd{cursor:nwse-resize;fill:var(--accent)}
+.planyan{display:flex;flex-direction:column;gap:14px;min-width:0}
+.planyan .field input,.planyan .field select{padding:7px 8px}
+.ovl{color:var(--bad);font-size:13.5px}
+.sumbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.summary .sumbtns .btn{margin-top:0}
+.summary .pdfbtn{background:var(--mark);color:var(--mark-ink);border-color:var(--mark)}
+.pdfdurum{margin:6px 0 0;font-size:13px;opacity:.85;min-height:1em}
+/* pdf rapor kökü: her zaman açık tema */
+.pdf-root{position:absolute;left:-30000px;top:0;width:794px;padding:28px 34px;background:#ffffff;color:#1a2225;
+  --bg:#f4f6f5; --surface:#ffffff; --sunk:#e7ebe9; --ink:#1a2225; --muted:#59666a; --line:#cfd6d4;
+  --accent:#1d5c66; --accent-ink:#ffffff; --accent-soft:#d6e7e9; --mark:#e2a90b; --mark-ink:#1a2225; --warn:#b4541a; --good:#2e7d4f; --bad:#b3261e;
+  --paper:#fdfdfb; --paper-line:#c9cfcc; --wm:rgba(29,92,102,.09);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#4a3aa7; --s8:#e34948; color-scheme:light}
+.pdf-root > *{margin-bottom:14px}
+.pdf-root .only-eng{display:block!important} .pdf-root .only-gen{display:block!important}
+.pdf-root tr.only-eng{display:table-row!important} .pdf-root td.only-eng,.pdf-root th.only-eng{display:table-cell!important}
+.pdf-root .tbl,.pdf-root .chartbox,.pdf-root .sheet{overflow:visible}
+.pdf-root table{font-size:12.5px}
+.pdf-root .doc,.pdf-root .draw,.pdf-root .grid2,.pdf-root .planwrap{grid-template-columns:minmax(0,1fr)!important}
+.pdf-root .sheet svg,.pdf-root .chartbox svg{min-width:0}
+.pdf-root .card{break-inside:avoid}
+.pdf-root h1.pdfsec{font:800 22px var(--f-display);font-stretch:85%;text-transform:uppercase;border-bottom:2px solid #1a2225;padding-bottom:6px;margin:0 0 12px}
+.pdfkapak h1{font:800 34px/1.05 var(--f-display);font-stretch:80%;text-transform:uppercase;margin:0 0 6px}
+.pdfkapak .meta{color:#59666a;font-size:13px;margin-bottom:16px}
+.pdfkapak table{font-size:13px}
+@media (prefers-reduced-motion:no-preference){.stack span,.progress span{transition:width .35s ease}}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <div class="brand">
+    <a href="/yardimci-programlar/" class="geri" style="font:600 13px var(--f-body);color:var(--accent);text-decoration:none">← Yardımcı Programlar</a>
+    <h1>Yapı Maliyet Rehberi</h1>
+    <p>Yapınızın bilgilerini girin; arsa, imar, ruhsat, proje, inşaat ve iskana kadar bütün maliyeti, ödeme takvimini, belgeleri ve süreci adım adım görün.</p>
+  </div>
+  <div class="mode">
+    <span class="lbl">Kim kullanıyor?</span>
+    <div class="seg" role="group" aria-label="Kullanıcı türü">
+      <button id="mode-gen" type="button" aria-pressed="true">Ev sahibi / yatırımcı <small>sade anlatım</small></button>
+      <button id="mode-eng" type="button" aria-pressed="false">Mühendis <small>teknik detay</small></button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+<aside class="form" aria-label="Proje bilgileri">
+  <fieldset>
+    <legend>1 · Yapı türü</legend>
+    <div class="chips" id="tip">
+      <button type="button" data-v="mustakil" aria-pressed="false">Müstakil ev</button>
+      <button type="button" data-v="apartman" aria-pressed="true">Apartman</button>
+      <button type="button" data-v="dubleks" aria-pressed="false">Villa dubleks/tripleks</button>
+      <button type="button" data-v="karma" aria-pressed="false">Altı dükkan, üstü konut</button>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>2 · Daire planı (odalar)</legend>
+    <div class="field">
+      <span class="flabel" id="oda-l">Hazır şablonla başla</span>
+      <div class="chips" id="oda" role="group" aria-labelledby="oda-l">
+        <button type="button" data-v="1+1" aria-pressed="false">1+1</button>
+        <button type="button" data-v="2+1" aria-pressed="false">2+1</button>
+        <button type="button" data-v="3+1" aria-pressed="true">3+1</button>
+        <button type="button" data-v="4+1" aria-pressed="false">4+1</button>
+        <button type="button" data-v="5+1" aria-pressed="false">5+1</button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="flabel">Odalar ve net alanları (m²)</span>
+      <div class="ed" id="odalar"></div>
+      <div class="edadd">
+        <label class="vh" for="oda-ekle-tur">Eklenecek oda türü</label>
+        <select id="oda-ekle-tur"></select>
+        <button type="button" class="btn" id="oda-ekle">+ Oda ekle</button>
+      </div>
+      <span class="hint" id="net-ozet"></span>
+      <button type="button" class="btn" data-git="plan">Planı görsel olarak düzenle</button>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>3 · Katlar</legend>
+    <div class="ed" id="katlar"></div>
+    <div class="edadd">
+      <button type="button" class="btn" id="kat-ekle">+ Üste kat ekle</button>
+      <button type="button" class="btn" id="bodrum-ekle">+ Bodrum ekle</button>
+    </div>
+    <span class="hint" id="kat-hint"></span>
+  </fieldset>
+
+  <fieldset>
+    <legend>4 · Konum ve zemin</legend>
+    <div class="field">
+      <label for="il">İl</label>
+      <select id="il"></select>
+      <span class="hint" id="il-hint"></span>
+    </div>
+    <div class="field">
+      <label for="zemin">Zemin durumu</label>
+      <select id="zemin">
+        <option value="iyi">Sağlam (kaya, sıkı toprak)</option>
+        <option value="orta" selected>Bilmiyorum / orta</option>
+        <option value="zayif">Zayıf (dolgu, yumuşak kil, yüksek su)</option>
+      </select>
+      <span class="hint">Kesin değeri zemin etüdü raporu verir.</span>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>5 · Arsa ve imar</legend>
+    <div class="row2">
+      <div class="field"><label for="arsa">Arsa alanı (m²)</label><input id="arsa" type="number" min="0" step="10" value="1000"></div>
+      <div class="field"><label for="arsafiyat">Arsa m² fiyatı (TL)</label><input id="arsafiyat" type="number" min="0" step="500" value="0"></div>
+    </div>
+    <label class="check"><input id="arsaal" type="checkbox"> Arsayı henüz satın almadım (tapu masrafı ekle)</label>
+    <div class="row3">
+      <div class="field"><label for="emsal">Emsal</label><input id="emsal" type="number" min="0" max="10" step="0.05" value="1.75"></div>
+      <div class="field"><label for="taks">TAKS</label><input id="taks" type="number" min="0" max="1" step="0.05" value="0.35"></div>
+      <div class="field"><label for="hkat">İzinli kat</label><input id="hkat" type="number" min="1" max="40" step="1" value="5"></div>
+    </div>
+    <span class="hint">Bu üç değer imar durum belgesinde yazar. Arsa sizinse m² fiyatını 0 bırakın.</span>
+    <button type="button" class="btn" id="imar-doldur">İmar hakkına göre katları ve daireleri doldur</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>6 · Kalite, yapım ve zaman</legend>
+    <div class="field">
+      <span class="flabel" id="kal-l">Malzeme kalitesi</span>
+      <div class="chips" id="kalite" role="group" aria-labelledby="kal-l">
+        <button type="button" data-v="eko" aria-pressed="false">Ekonomik</button>
+        <button type="button" data-v="std" aria-pressed="true">Standart</button>
+        <button type="button" data-v="lux" aria-pressed="false">Lüks</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="model">Kim yapacak?</label>
+      <select id="model">
+        <option value="muteahhit">Anahtar teslim müteahhit</option>
+        <option value="kendi">Ben yaptıracağım (ustaları kendim tutarım)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="artis">İnşaat fiyatlarında aylık artış (%)</label>
+      <input id="artis" type="number" min="0" max="10" step="0.1" value="2.0">
+      <span class="hint">İnşaat süresince malzeme ve işçilik zamlarını ödeme takvimine yansıtır.</span>
+    </div>
+    <label class="check"><input id="kdv" type="checkbox" checked> Fiyatlara KDV (%20) dahil olsun</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>7 · Kat karşılığı</legend>
+    <div class="field">
+      <label for="pay">Arsa sahibine kalan pay (%)</label>
+      <input id="pay" type="number" min="10" max="90" step="5" value="50">
+    </div>
+    <div class="field">
+      <label for="satis">Bölgede yeni daire satış fiyatı (TL / net m²)</label>
+      <input id="satis" type="number" min="0" step="1000" value="60000">
+      <span class="hint">Varsayılan değer ilin genel seviyesidir. Mahallenizdeki güncel ilanlarla düzeltin.</span>
+    </div>
+  </fieldset>
+
+  <fieldset class="only-eng">
+    <legend>8 · Mühendis parametreleri</legend>
+    <div class="params">
+      <div class="field"><label for="p-bn">Brüt / net katsayısı</label><input id="p-bn" type="number" step="0.01" min="1" max="1.6" value="1.22"></div>
+      <div class="field"><label for="p-ortak">Ortak alan oranı</label><input id="p-ortak" type="number" step="0.01" min="0" max="0.5" value="0.15"></div>
+      <div class="field"><label for="p-kh">Kat yüksekliği (m)</label><input id="p-kh" type="number" step="0.05" min="2.6" max="5" value="3.00"></div>
+      <div class="field"><label for="p-bm">Birim maliyet elle (TL/m²)</label><input id="p-bm" type="number" step="100" min="0" value="0"><span class="hint">0 = tebliğ × katsayılar</span></div>
+      <div class="field"><label for="p-on">Ön bahçe (m)</label><input id="p-on" type="number" step="0.5" min="0" value="5"></div>
+      <div class="field"><label for="p-yan">Yan bahçe (m)</label><input id="p-yan" type="number" step="0.5" min="0" value="3"></div>
+    </div>
+  </fieldset>
+</aside>
+
+<main>
+  <div class="summary" aria-live="polite">
+    <div>
+      <div class="eyebrow">Tahmini toplam maliyet · bugünkü fiyatlarla</div>
+      <div class="total" id="s-total">—</div>
+      <div class="sub" id="s-sub"></div>
+      <div class="stack" id="s-stack" aria-hidden="true"></div>
+      <div class="legend" id="s-legend"></div>
+      <div class="sumbtns"><button type="button" class="btn pdfbtn" id="pdf-indir">PDF raporu indir</button><button type="button" class="btn" id="kopyala">Özeti kopyala</button></div>
+      <p class="pdfdurum" id="pdf-durum" aria-live="polite"></p>
+    </div>
+    <dl class="kv" id="s-kv"></dl>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Sonuçlar">
+    <button role="tab" id="t-maliyet" aria-selected="true" aria-controls="p-maliyet">Maliyet</button>
+    <button role="tab" id="t-plan" aria-selected="false" aria-controls="p-plan">Plan tasarımı</button>
+    <button role="tab" id="t-proje" aria-selected="false" aria-controls="p-proje">Ön proje çizimleri</button>
+    <button role="tab" id="t-odeme" aria-selected="false" aria-controls="p-odeme">Ödeme takvimi</button>
+    <button role="tab" id="t-surec" aria-selected="false" aria-controls="p-surec">Süreç ve ruhsat</button>
+    <button role="tab" id="t-belge" aria-selected="false" aria-controls="p-belge">Belge örnekleri</button>
+    <button role="tab" id="t-kk" aria-selected="false" aria-controls="p-kk">Kat karşılığı</button>
+    <button role="tab" id="t-sozluk" aria-selected="false" aria-controls="p-sozluk">Sözlük</button>
+  </nav>
+
+  <section class="panel" id="p-maliyet" role="tabpanel" aria-labelledby="t-maliyet">
+    <div class="card only-gen" id="gen-explain"></div>
+    <div class="card"><h2>Yönetmelik ve imar kontrolleri</h2><div class="checks" id="checks"></div></div>
+    <div class="card">
+      <h2>Kalem kalem maliyet (metraj × birim fiyat)</h2>
+      <div class="tbl"><table id="tbl-cost"></table></div>
+      <p class="note" style="margin-top:10px">Tutarlar Ekim 2026 fiyat seviyesine göre tahmindir. Teklif almadan önce yön bulmak için kullanın; sözleşme fiyatı yerine geçmez.</p>
+    </div>
+    <div class="card"><h2>Kalite seçeneklerini karşılaştırın</h2><div class="tbl"><table id="tbl-senaryo"></table></div></div>
+    <div class="grid2">
+      <div class="card only-eng" id="eng-class"></div>
+      <div class="card only-eng" id="eng-area"></div>
+    </div>
+    <div class="card" id="fiyatlar"></div>
+  </section>
+
+  <section class="panel" id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+    <div class="card">
+      <h2>Dairenizi çizin</h2>
+      <p id="plan-intro">Odaları sürükleyerek yerleştirin, sağ alt köşedeki tutamaçla büyütüp küçültün. Alanlar, maliyet ve bütün çizimler anında güncellenir.</p>
+      <div class="palet" id="plan-palet" role="group" aria-label="Oda ekle"></div>
+      <div class="planwrap">
+        <div class="planbox"><svg id="plan-svg" tabindex="0" role="application" aria-label="Daire planı düzenleyici. Bir odayı seçip ok tuşlarıyla taşıyın, Shift ve ok tuşlarıyla boyutlandırın."></svg></div>
+        <div class="planyan">
+          <div id="plan-secili"></div>
+          <div id="plan-ozet"></div>
+          <div class="edadd"><button type="button" class="btn" id="plan-oto">Otomatik yerleştir</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-proje" role="tabpanel" aria-labelledby="t-proje" hidden>
+    <div class="card" id="proje-uyari"></div>
+    <div id="cizimler" style="display:flex;flex-direction:column;gap:18px"></div>
+  </section>
+
+  <section class="panel" id="p-odeme" role="tabpanel" aria-labelledby="t-odeme" hidden>
+    <div class="card">
+      <h2>Ay ay ne kadar para gerekecek?</h2>
+      <div class="stats" id="o-stats"></div>
+      <div class="chartbox" id="o-chart"></div>
+      <div class="legend" id="o-legend"></div>
+      <p class="note" id="o-note" style="margin-top:10px"></p>
+    </div>
+    <div class="card"><h2 id="o-tbl-h">Aşamalara göre ödeme planı</h2><div class="tbl"><table id="o-tbl"></table></div></div>
+  </section>
+
+  <section class="panel" id="p-surec" role="tabpanel" aria-labelledby="t-surec" hidden>
+    <div class="card" id="timeline-head"></div>
+    <div class="card"><ol class="steps" id="steps"></ol></div>
+  </section>
+
+  <section class="panel" id="p-belge" role="tabpanel" aria-labelledby="t-belge" hidden>
+    <div class="card">
+      <h2>Süreçte karşınıza çıkacak belgeler</h2>
+      <p id="belge-intro"></p>
+      <div class="doclist" id="doclist"></div>
+    </div>
+    <div id="docs" style="display:flex;flex-direction:column;gap:18px"></div>
+  </section>
+
+  <section class="panel" id="p-kk" role="tabpanel" aria-labelledby="t-kk" hidden>
+    <div class="card" id="kk"></div>
+  </section>
+
+  <section class="panel" id="p-sozluk" role="tabpanel" aria-labelledby="t-sozluk" hidden>
+    <div class="card"><h2>İnşaatta sık duyacağınız kelimeler</h2><div class="gloss" id="gloss"></div></div>
+  </section>
+
+  <p class="foot">Birim fiyat kaynakları: hazır beton Karekod (Eylül 2026, KDV dahil pompalı C30/37 3.500–3.850 TL/m³); inşaat demiri Karekod (9 Eylül 2026, KDV dahil 36.300–38.500 TL/ton); seramik Karekod (Haziran 2026); mantolama Karekod (Şubat 2026); gazbeton Haber Gazetesi (2026); usta yevmiyeleri eleman.net (Kasım 2025). Diğer kalemler bu uygulamanın varsayımıdır. Ön boyutlandırma: TBDY 2018 kolon kuralları (kısa kenar ≥ 300 mm, A<sub>c</sub> ≥ N<sub>dm</sub>/(0,40 f<sub>ck</sub>)). Dijital proje: Mimarlık ve Mühendislik Projelerinin Dijital Olarak Hazırlanması Hakkında Yönetmelik (05.08.2026). Diğer kaynaklar: Çevre, Şehircilik ve İklim Değişikliği Bakanlığı 2026 Yılı Yapı Yaklaşık Birim Maliyetleri Tebliği (RG 03.02.2026, sayı 33157; KDV hariç, %15 genel gider ve %10 yüklenici kârı dahil); 4708 sayılı Yapı Denetimi Hakkında Kanun (hizmet bedeli en az yapı yaklaşık maliyetinin %1,5'i); 3194 sayılı İmar Kanunu; Planlı Alanlar İmar Yönetmeliği (1 Temmuz 2026 değişiklikleri dahil); Otopark Yönetmeliği (25.03.2021 değişikliği); Sığınak Yönetmeliği (07.11.2025 değişikliği); 2464 sayılı Belediye Gelirleri Kanunu. Piyasa, il, harç ve bağlantı tutarları bu uygulamanın varsayımlarıdır; belediyenize, yapı denetim kuruluşunuza ve meslek odalarına teyit ettirin. Belge örnekleri temsilidir, resmi belge yerine geçmez; gerçek formların düzeni idareye göre değişir. Deprem tehlikesi il geneli kaba sınıflandırmadır; parseliniz için AFAD Türkiye Deprem Tehlike Haritası'na bakın.</p>
+</main>
+</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+// ================= veri =================
+const BM = {"III-A":19800,"III-B":21050,"III-C":23400,"IV-A":26450,"IV-B":33900,"V-A":42350};
+const IL_RAW = "Adana:B:O|Adıyaman:C:Y|Afyonkarahisar:C:O|Ağrı:D:Y|Aksaray:C:D|Amasya:C:O|Ankara:A:O|Antalya:A:O|Ardahan:D:O|Artvin:C:D|Aydın:B:Y|Balıkesir:B:Y|Bartın:C:O|Batman:C:O|Bayburt:D:O|Bilecik:C:O|Bingöl:C:Y|Bitlis:D:Y|Bolu:C:Y|Burdur:C:Y|Bursa:A:Y|Çanakkale:C:Y|Çankırı:C:O|Çorum:C:O|Denizli:B:Y|Diyarbakır:B:O|Düzce:C:Y|Edirne:C:D|Elazığ:C:Y|Erzincan:C:Y|Erzurum:B:Y|Eskişehir:B:O|Gaziantep:B:O|Giresun:C:D|Gümüşhane:D:O|Hakkari:D:Y|Hatay:B:Y|Iğdır:D:O|Isparta:C:O|İstanbul:I:Y|İzmir:A:Y|Kahramanmaraş:B:Y|Karabük:C:O|Karaman:C:D|Kars:D:O|Kastamonu:C:O|Kayseri:B:O|Kilis:C:O|Kırıkkale:C:O|Kırklareli:C:D|Kırşehir:C:O|Kocaeli:A:Y|Konya:B:D|Kütahya:C:O|Malatya:B:Y|Manisa:B:Y|Mardin:B:D|Mersin:B:D|Muğla:A:Y|Muş:D:Y|Nevşehir:C:D|Niğde:C:D|Ordu:B:D|Osmaniye:C:Y|Rize:C:D|Sakarya:B:Y|Samsun:B:O|Siirt:C:O|Sinop:C:D|Sivas:C:O|Şanlıurfa:B:D|Şırnak:D:O|Tekirdağ:B:O|Tokat:C:Y|Trabzon:B:D|Tunceli:D:Y|Uşak:C:O|Van:B:Y|Yalova:C:Y|Yozgat:C:O|Zonguldak:C:O";
+const IL = IL_RAW.split("|").map(s=>{const [n,g,d]=s.split(":");return {n,g,d};});
+// fk: birim fiyat il katsayısı (nakliye + işçilik farkı)
+const GRUP = {I:{fk:1.08,harc:60,satis:95000,ad:"İstanbul"},A:{fk:1.03,harc:60,satis:60000,ad:"Büyük metropol / turizm ili"},B:{fk:1.00,harc:45,satis:45000,ad:"Büyükşehir"},C:{fk:0.97,harc:35,satis:35000,ad:"İl"},D:{fk:1.02,harc:35,satis:32000,ad:"Uzak il (nakliye payı)"}};
+const DEPREM = {Y:{ek:0.08,ad:"Yüksek"},O:{ek:0.04,ad:"Orta"},D:{ek:0,ad:"Düşük-orta"}};
+const KALITE = {eko:{i:0,ad:"Ekonomik"},std:{i:1,ad:"Standart"},lux:{i:2,ad:"Lüks"}};
+const ZEMIN = {iyi:{iyil:0,ad:"Sağlam",sinif:"ZC"},orta:{iyil:0,ad:"Orta",sinif:"ZC"},zayif:{iyil:5000,ad:"Zayıf",sinif:"ZE"}};
+
+// Birim fiyatlar: Ekim 2026, KDV hariç, il katsayısı öncesi. [ekonomik, standart, lüks]
+const FIYAT = {
+  hafriyat:{ad:"Makine ile kazı + döküm sahasına nakil",b:"m³",f:[260,260,260],k:"Piyasa, kamyon nakli dahil"},
+  grobeton:{ad:"Grobeton C16/20 (10 cm)",b:"m³",f:[2600,2600,2600],k:"Karekod Eylül 2026: 3.000–3.200 TL KDV dahil"},
+  beton:{ad:"Hazır beton C30/37, pompalı",b:"m³",f:[3050,3050,3150],k:"Karekod Eylül 2026: 3.500–3.850 TL KDV dahil, pompa dahil"},
+  betonisc:{ad:"Beton döküm, vibratör, kür işçiliği",b:"m³",f:[180,180,200],k:"Varsayım"},
+  donati:{ad:"Donatı B420C (Ø8–Ø32), şantiye teslim",b:"ton",f:[31000,31000,31000],k:"Karekod 9 Eylül 2026: 36.300–38.500 TL KDV dahil, nakliye hariç"},
+  donatiisc:{ad:"Donatı kesme-bükme-bağlama işçiliği",b:"ton",f:[6500,6500,7000],k:"Varsayım; yevmiye bazlı"},
+  kalip:{ad:"Plywood kalıp (işçilik + malzeme amortismanı + dikme)",b:"m²",f:[600,620,680],k:"Varsayım; kalıpçı yevmiyesi 4.200 TL (Kasım 2025)"},
+  yalitim:{ad:"Temel ve perde su yalıtımı (2 kat membran + koruma)",b:"m²",f:[420,450,600],k:"Varsayım"},
+  disduvar:{ad:"Dış duvar 20 cm gazbeton (malzeme + işçilik)",b:"m²",f:[800,840,900],k:"Gazbeton ~2.900 TL/m³ (2026) + işçilik"},
+  icduvar:{ad:"İç duvar 10 cm gazbeton / tuğla",b:"m²",f:[500,520,560],k:"Gazbeton + işçilik"},
+  cati:{ad:"Çatı (ahşap konstrüksiyon, OSB, membran, kiremit, işçilik)",b:"m²",f:[1700,2100,2900],k:"Kiremit malzemesi 70–155 TL/m² (Karekod 2026); sistem varsayım"},
+  iskele:{ad:"Cephe iskelesi (kurulum + kira)",b:"m²",f:[120,120,130],k:"Varsayım"},
+  mantolama:{ad:"Mantolama + dış cephe kaplaması",b:"m²",f:[650,760,1150],k:"Karekod Şubat 2026: EPS 8 cm 780–950, taş yünü 8 cm 1.100–1.300 TL/m²"},
+  pencere:{ad:"PVC pencere + ısıcam, montaj dahil",b:"m²",f:[4200,5200,8500],k:"Varsayım; markaya göre geniş aralık"},
+  celikkapi:{ad:"Daire çelik kapısı",b:"adet",f:[18000,28000,50000],k:"Varsayım"},
+  ickapi:{ad:"İç kapı (kasa + pervaz + montaj)",b:"adet",f:[9000,14000,26000],k:"Varsayım"},
+  siva:{ad:"İç sıva (kara sıva + alçı)",b:"m²",f:[250,280,320],k:"Varsayım; sıvacı yevmiyesi 4.200 TL"},
+  sap:{ad:"Şap (5 cm) + ses yalıtımı",b:"m²",f:[240,280,330],k:"Varsayım"},
+  seramik:{ad:"Seramik / porselen (malzeme + yapıştırıcı + işçilik)",b:"m²",f:[750,1000,1650],k:"Karekod Haziran 2026: standart seramik 450–750, porselen 700–1.350 TL/m²"},
+  parke:{ad:"Parke (laminat → lamine/masif) + süpürgelik",b:"m²",f:[600,850,1700],k:"Varsayım"},
+  boya:{ad:"İç boya (astar + 2 kat, duvar ve tavan)",b:"m²",f:[150,185,260],k:"Varsayım"},
+  mutfak:{ad:"Mutfak dolabı + tezgâh",b:"m",f:[14000,22000,45000],k:"Varsayım; tezgâh metresi"},
+  banyoset:{ad:"Banyo vitrifiye, duş/küvet, batarya",b:"adet",f:[22000,35000,80000],k:"Varsayım"},
+  wcset:{ad:"WC vitrifiye + batarya",b:"adet",f:[10000,15000,30000],k:"Varsayım"},
+  sihhi:{ad:"Sıhhi tesisat (temiz + pis su) ıslak hacim başı",b:"adet",f:[22000,26000,32000],k:"Varsayım"},
+  isitma:{ad:"Isıtma: kombi + petek / yerden ısıtma",b:"net m²",f:[620,700,1100],k:"Varsayım; daire başı kombi dahil"},
+  elektrik:{ad:"Elektrik tesisatı + pano + armatür",b:"net m²",f:[650,780,1250],k:"Varsayım; zayıf akım dahil"},
+  ortak:{ad:"Ortak alan kaplama (merdiven granit, korkuluk, aydınlatma)",b:"m²",f:[1800,2400,4000],k:"Varsayım"},
+  bodrumince:{ad:"Bodrum ince işleri (şap, epoksi, boya, aydınlatma)",b:"m²",f:[900,1100,1600],k:"Varsayım"},
+  dukkanince:{ad:"Dükkân ince işleri (vitrin, zemin, tesisat)",b:"m²",f:[6000,8000,12000],k:"Varsayım"}
+};
+
+const ODA_TUR = {
+  salon:{ad:"Salon",bant:"on",zemin:"parke",r:1.4,kapi:1,pen:true},
+  mutfak:{ad:"Mutfak",bant:"on",zemin:"seramik",r:1.5,kapi:1,pen:true,mutfak:true},
+  yatak:{ad:"Yatak odası",bant:"arka",zemin:"parke",r:1.25,kapi:1,pen:true,yatak:true},
+  calisma:{ad:"Çalışma odası",bant:"arka",zemin:"parke",r:1.25,kapi:1,pen:true,yatak:true},
+  giyinme:{ad:"Giyinme odası",bant:"arka",zemin:"parke",r:1.3,kapi:1},
+  banyo:{ad:"Banyo",bant:"arka",zemin:"seramik",r:1.3,kapi:1,islak:true,kpen:true},
+  wc:{ad:"WC",bant:"arka",zemin:"seramik",r:1.6,kapi:1,islak:true,kpen:true},
+  antre:{ad:"Antre",bant:"orta",zemin:"seramik",r:1.5},
+  koridor:{ad:"Koridor",bant:"orta",zemin:"parke",r:3.5},
+  kiler:{ad:"Kiler / depo",bant:"orta",zemin:"seramik",r:1.2,kapi:1},
+  balkon:{ad:"Balkon",bant:"balkon",zemin:"seramik",r:3.0,dis:true}
+};
+const SABLON = {
+  "1+1":[["salon",20],["mutfak",7],["yatak",12],["banyo",5],["antre",4],["koridor",3],["balkon",4]],
+  "2+1":[["salon",28],["mutfak",10],["yatak",14],["yatak",11],["banyo",6],["wc",2.5],["antre",5],["koridor",7],["balkon",6]],
+  "3+1":[["salon",32],["mutfak",12],["yatak",16],["banyo",4],["yatak",12],["yatak",11],["banyo",6],["wc",2.5],["antre",6],["koridor",10],["balkon",8]],
+  "4+1":[["salon",40],["mutfak",15],["yatak",18],["banyo",5],["yatak",13],["yatak",12],["yatak",11],["banyo",7],["wc",3],["antre",8],["koridor",13],["kiler",3],["balkon",10]],
+  "5+1":[["salon",54],["mutfak",18],["yatak",20],["banyo",6],["giyinme",6],["yatak",15],["yatak",14],["yatak",13],["yatak",12],["banyo",8],["wc",3],["antre",11],["koridor",18],["kiler",4],["balkon",14]]
+};
+const GRUPLAR = [
+  {id:"arsa",ad:"Arsa",renk:"--s4"},
+  {id:"resmi",ad:"Proje, ruhsat ve resmi giderler",renk:"--s2"},
+  {id:"kaba",ad:"Kaba inşaat",renk:"--s1"},
+  {id:"ince",ad:"İnce inşaat",renk:"--s3"},
+  {id:"ek",ad:"Asansör, çevre ve bağlantılar",renk:"--s5"},
+  {id:"genel",ad:"Şantiye gideri ve müteahhit kârı",renk:"--s8"},
+  {id:"yedek",ad:"Beklenmeyen giderler",renk:"--s6"},
+  {id:"kdv",ad:"KDV",renk:"--s7"}
+];
+
+// ================= geometri ve ön tasarım =================
+function odaOlcu(o){ if(o.w>0&&o.h>0) return {a:o.w,b:o.h,per:2*(o.w+o.h)}; const t=ODA_TUR[o.tur]; const a=Math.sqrt(o.m2/t.r); return {a, b:o.m2/a, per:2*(a+o.m2/a)}; }
+const r2=v=>Math.round(v*20)/20; // 5 cm adım
+function kutuSinir(odalar,icMi){ const L=odalar.filter(o=>o.w>0&&(icMi?!ODA_TUR[o.tur].dis:true)); if(!L.length) return {x0:0,y0:0,x1:1,y1:1};
+  return {x0:Math.min(...L.map(o=>o.x)),y0:Math.min(...L.map(o=>o.y)),x1:Math.max(...L.map(o=>o.x+o.w)),y1:Math.max(...L.map(o=>o.y+o.h))}; }
+function yerlesimOtomatik(odalar){
+  const ic=odalar.filter(o=>!ODA_TUR[o.tur].dis), bal=odalar.filter(o=>ODA_TUR[o.tur].dis);
+  const top=ic.reduce((t,o)=>t+o.m2,0);
+  const W=r2(Math.sqrt(top*1.35));
+  const bantlar=["on","orta","arka"].map(b=>ic.filter(o=>ODA_TUR[o.tur].bant===b)).filter(b=>b.length);
+  const balD=bal.length?r2(Math.min(1.8,Math.max(1.2,bal.reduce((t,o)=>t+o.m2,0)/W*1.6))):0;
+  let y=balD;
+  bantlar.forEach(b=>{ const A=b.reduce((t,o)=>t+o.m2,0), H=r2(A/W); let x=0; b.forEach((o,i)=>{ const w=i===b.length-1?r2(W-x):r2(o.m2/H); o.x=x; o.y=y; o.w=Math.max(0.8,w); o.h=H; o.m2=Math.round(o.w*o.h*100)/100; x+=o.w; }); y+=H; });
+  let bx=0; bal.forEach(o=>{ const w=r2(Math.min(Math.max(1.5,W-bx),o.m2/balD)); o.x=bx; o.y=0; o.w=w; o.h=balD; o.m2=Math.round(w*balD*100)/100; bx+=w; });
+}
+function bosYer(odalar,w,h){ const b=kutuSinir(odalar,false); return {x:r2(b.x1+0.6),y:r2(Math.max(0,b.y0))}; }
+
+function daireMetraj(odalar,kh){
+  const hn=Math.max(2.4,kh-0.30);
+  const m={net:0,ic:0,parke:0,seramikZ:0,seramikD:0,boyaD:0,tavan:0,pencere:0,kapi:0,tezgah:0,banyo:0,wc:0,islak:0,yatak:0,balkon:0,perIc:0};
+  odalar.forEach(o=>{
+    const t=ODA_TUR[o.tur], d=odaOlcu(o); m.net+=o.m2;
+    if(t.dis){ m.balkon+=o.m2; m.seramikZ+=o.m2; m.pencere+=2.0; return; }
+    m.ic+=o.m2; m.perIc+=d.per; m.tavan+=o.m2;
+    if(t.zemin==="parke") m.parke+=o.m2; else m.seramikZ+=o.m2;
+    const kapiA=t.kapi?1.7:0;
+    let pen=0; if(t.pen) pen=Math.max(1.2,o.m2*0.15); else if(t.kpen) pen=0.4;
+    m.pencere+=pen; m.kapi+=t.kapi||0;
+    if(t.islak){ m.seramikD+=Math.max(0,d.per*hn-kapiA-pen); m.islak++; if(o.tur==="banyo") m.banyo++; else m.wc++; }
+    else { let duv=d.per*hn-kapiA-pen; if(t.mutfak){ m.seramikD+=1.8; duv-=1.8; m.tezgah+=Math.max(3,d.per*0.45); m.islak++; } m.boyaD+=Math.max(0,duv); }
+    if(t.yatak) m.yatak++;
+  });
+  const bb=kutuSinir(odalar,true); const disPer=odalar.every(o=>o.w>0)?2*((bb.x1-bb.x0)+(bb.y1-bb.y0)):4*Math.sqrt(Math.max(m.ic,1))*1.08;
+  m.icDuvarUz=Math.max(0,(m.perIc-disPer)/2);
+  m.icDuvar=m.icDuvarUz*hn*0.85;
+  m.siva=m.boyaD+m.seramikD;
+  m.boya=m.boyaD+m.tavan;
+  return m;
+}
+
+function onTasarim(x,b){
+  // b: bina geometri özetleri
+  const Lx=Math.sqrt(b.oturum*1.45), Ly=b.oturum/Lx;
+  const nx=Math.max(1,Math.ceil(Lx/5.0)), ny=Math.max(1,Math.ceil(Ly/5.0));
+  const sx=Lx/nx, sy=Ly/ny;
+  const nKat=b.katUst+b.bodrum;              // taşınan döşeme sayısı (çatı dahil yaklaşık)
+  const q=13.5;                              // kN/m², 1.4G+1.6Q ön boyut yükü
+  const fck=30;
+  const kol=[];
+  for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++){
+    const ax=(i===0||i===nx)?sx/2:sx, ay=(j===0||j===ny)?sy/2:sy;
+    const tip=((i===0||i===nx)&&(j===0||j===ny))?"Köşe":((i===0||i===nx||j===0||j===ny)?"Kenar":"İç");
+    const A=ax*ay, N=A*nKat*q*(tip==="İç"?1.0:1.1);
+    const Ac=N*1000/(0.40*fck);
+    let bw=300, h=Math.max(300,Math.ceil(Ac/bw/50)*50);
+    if(tip!=="İç") h=Math.max(h,450);
+    while(h>3*bw){ bw+=50; h=Math.max(300,Math.ceil(Ac/bw/50)*50); }
+    kol.push({i,j,tip,A,N,Ac,b:bw,h,yon:(j===0||j===ny)?"x":"y"});
+  }
+  const hd=Math.max(120,Math.min(160,Math.ceil(Math.min(sx,sy)*1000/33/10)*10));
+  const kirisH=Math.max(450,Math.ceil(Math.max(sx,sy)*1000/10/50)*50), kirisB=Math.max(sy,sx)>5?300:250;
+  const radyeH=Math.max(40,Math.min(120,Math.round((30+7*nKat)/10)*10));
+  const perdeT=0.25;
+  const perde=[{x0:0,y0:0,x1:sx,y1:0,yon:"x"},{x0:Lx-sx,y0:Ly,x1:Lx,y1:Ly,yon:"x"},{x0:0,y0:Ly-sy,x1:0,y1:Ly,yon:"y"},{x0:Lx,y0:0,x1:Lx,y1:sy,yon:"y"}];
+  const perdeUz=2*sx+2*sy;
+  // metraj
+  const hk=x.kh-hd/1000;
+  const katSay=b.katUst+b.bodrum;
+  const kirisUz=Lx*(ny+1)+Ly*(nx+1);
+  const kolAlan=kol.reduce((t,c)=>t+c.b*c.h/1e6,0);
+  const per=2*(Lx+Ly);
+  const radyeA=(Lx+1.0)*(Ly+1.0);
+  const bodH=b.bodrum*x.kh;
+  const V={
+    doseme:b.oturum*hd/1000*katSay,
+    kiris:kirisUz*(kirisB/1000)*((kirisH-hd)/1000)*katSay,
+    kolon:kolAlan*hk*katSay,
+    perde:perdeUz*perdeT*hk*katSay,
+    radye:radyeA*radyeH/100,
+    bperde:b.bodrum>0?per*0.30*bodH:0,
+    merdiven:katSay*(b.tekEv?1.5:2.6)
+  };
+  const ORAN={doseme:85,kiris:150,kolon:190,perde:120,radye:95,bperde:90,merdiven:100};
+  const KAL={
+    doseme:b.oturum*katSay*0.95,
+    kiris:kirisUz*(2*(kirisH-hd)/1000+kirisB/1000)*katSay*0.9,
+    kolon:kol.reduce((t,c)=>t+2*(c.b+c.h)/1000,0)*hk*katSay,
+    perde:2*perdeUz*hk*katSay,
+    radye:2*((Lx+1)+(Ly+1))*radyeH/100,
+    bperde:b.bodrum>0?2*per*bodH:0,
+    merdiven:katSay*(b.tekEv?10:16)
+  };
+  const ELEMAN={doseme:"Döşemeler",kiris:"Kirişler",kolon:"Kolonlar",perde:"Perde duvarlar",radye:"Radye temel",bperde:"Bodrum çevre perdesi",merdiven:"Merdivenler"};
+  let betonT=0,demirT=0,kalipT=0;
+  const satir=Object.keys(V).map(k=>{const ton=V[k]*ORAN[k]/1000; betonT+=V[k]; demirT+=ton; kalipT+=KAL[k]; return {k,ad:ELEMAN[k],v:V[k],oran:ORAN[k],ton,kal:KAL[k]};});
+  return {Lx,Ly,nx,ny,sx,sy,kol,hd,kirisH,kirisB,radyeH,perde,perdeT,radyeA,per,satir,betonT,demirT,kalipT,nKat,q,fck,
+    kazi:(Lx+2)*(Ly+2)*(bodH+radyeH/100+(b.bodrum?0.1:0.6))};
+}
+
+// ================= hesap motoru =================
+function sinifKonut(tip,katUst,h,unitBrut){
+  if(tip==="mustakil"||tip==="dubleks"){return unitBrut<200?"III-B":unitBrut<500?"III-C":"IV-B";}
+  if(katUst<=3) return "III-A";
+  if(h<=21.5) return "III-B"; if(h<=30.5) return "III-C"; if(h<=51.5) return "IV-A"; return "IV-B";
+}
+function sinifTicari(katUst,h){ if(katUst<=3) return "III-B"; if(h<=21.5) return "III-C"; if(h<=30.5) return "IV-A"; if(h<=51.5) return "IV-B"; return "V-A"; }
+function otoparkOrani(net){ return net<80?1/3: net<120?1/2: net<180?1:2; }
+
+function hesapla(x){
+  const il = IL.find(i=>i.n===x.il)||IL[6], grup=GRUP[il.g], dep=DEPREM[il.d];
+  const ki=KALITE[x.kalite].i;
+  const P=k=>(x.fiyatEl[k]!=null?x.fiyatEl[k]:FIYAT[k].f[ki])*grup.fk;
+  const dm=daireMetraj(x.odalar,x.kh);
+  const net=dm.net, unitBrut=net*x.bn;
+  const tekEv = x.tip==="mustakil"||x.tip==="dubleks";
+  const konutK=x.katlar.filter(k=>k.t==="konut"), bodrum=x.katlar.filter(k=>k.t==="bodrum").length, dukkanK=x.katlar.filter(k=>k.t==="dukkan").length;
+  const katUst=x.katlar.length-bodrum;
+  let units, konutBrut, ortak=0, oturum, ticari=0;
+  if(tekEv){ units=1; konutBrut=unitBrut; oturum=unitBrut/Math.max(1,konutK.length); }
+  else {
+    units=konutK.reduce((t,k)=>t+k.d,0); konutBrut=units*unitBrut; ortak=konutBrut*x.ortak;
+    oturum=Math.max(...konutK.map(k=>k.d*unitBrut*(1+x.ortak)),1);
+    ticari=dukkanK*oturum;
+  }
+  const h = katUst*x.kh + (dukkanK?1.0:0);
+  const bodrumAlan = bodrum*oturum;
+  const sK = sinifKonut(x.tip,katUst,h,unitBrut);
+  const sT = dukkanK?sinifTicari(katUst,h):null;
+  const alanlar=[{ad:"Konut (daireler)",m2:konutBrut,s:sK},{ad:"Ortak alanlar (merdiven, giriş)",m2:ortak,s:sK},{ad:"Dükkân",m2:ticari,s:sT||sK},{ad:"Bodrum",m2:bodrumAlan,s:sT&&BM[sT]>BM[sK]?sT:sK}].filter(a=>a.m2>0);
+  const toplamAlan = alanlar.reduce((t,a)=>t+a.m2,0);
+  const YYA = alanlar.reduce((t,a)=>t+a.m2*BM[a.s],0);
+  const yap = onTasarim(x,{oturum,katUst,bodrum,tekEv});
+  const deprK = 1+dep.ek;
+  // cephe
+  const cepheH = katUst*x.kh + (dukkanK?1:0);
+  const cephe = 2*(yap.Lx+yap.Ly)*cepheH;
+  const pencereT = units*dm.pencere + dukkanK*yap.Lx*3*0.6 + (tekEv?0:katUst*1.2);
+  const ortakKatSay = tekEv?0:katUst+bodrum;
+  // kalemler
+  const K=[];
+  const add=(g,key,qty,ad,not)=>{ const up=P(key); K.push({g,key,qty,b:FIYAT[key].b,up,tl:qty*up,ad:ad||FIYAT[key].ad,not,vergili:true}); };
+  add("kaba","hafriyat",yap.kazi);
+  add("kaba","grobeton",yap.radyeA*0.10);
+  add("kaba","yalitim",yap.radyeA+(bodrum?yap.per*bodrum*x.kh:0));
+  add("kaba","beton",yap.betonT*deprK);
+  add("kaba","betonisc",yap.betonT*deprK);
+  add("kaba","donati",yap.demirT*deprK);
+  add("kaba","donatiisc",yap.demirT*deprK);
+  add("kaba","kalip",yap.kalipT);
+  add("kaba","disduvar",Math.max(0,(cephe-pencereT)*0.72));
+  add("kaba","icduvar",units*dm.icDuvar + ortakKatSay*16*x.kh*0.5);
+  add("kaba","cati",oturum*1.15);
+  add("kaba","iskele",cephe);
+  add("ince","mantolama",Math.max(0,cephe-pencereT));
+  add("ince","pencere",pencereT);
+  add("ince","celikkapi",units+(tekEv?0:1));
+  add("ince","ickapi",units*dm.kapi);
+  add("ince","siva",units*dm.siva + ortakKatSay*16*x.kh + Math.max(0,cephe-pencereT));
+  add("ince","sap",units*net + ortak + ticari);
+  add("ince","seramik",units*(dm.seramikZ+dm.seramikD));
+  add("ince","parke",units*dm.parke);
+  add("ince","boya",units*dm.boya + ortakKatSay*16*x.kh);
+  add("ince","mutfak",units*dm.tezgah);
+  add("ince","banyoset",units*dm.banyo);
+  add("ince","wcset",units*dm.wc + (dukkanK?dukkanK:0));
+  add("ince","sihhi",units*dm.islak + dukkanK);
+  add("ince","isitma",units*net);
+  add("ince","elektrik",units*net + ortak*0.5);
+  if(ortak>0) add("ince","ortak",ortak);
+  if(bodrumAlan>0) add("ince","bodrumince",bodrumAlan);
+  if(ticari>0) add("ince","dukkanince",ticari);
+  { const kb=K.filter(k=>k.g==="kaba"||k.g==="ince").reduce((t,k)=>t+k.tl,0)*0.08; K.push({g:"ince",key:"diger",qty:null,b:"",up:null,tl:kb,ad:"Diğer küçük işler (korkuluk, denizlik, mermer, hidrofor, su deposu, yangın tesisatı, interkom, yağmur oluğu)",not:"Kaba + ince toplamının %8'i",vergili:true}); }
+  const kalemTop=g=>K.filter(k=>k.g===g).reduce((t,k)=>t+k.tl,0);
+  const kabaT=kalemTop("kaba"), inceT=kalemTop("ince");
+  // ek kalemler
+  const durak = katUst + bodrum;
+  const asansorAdet = (!tekEv && durak>=4) ? (katUst>=10?2:1) : 0;
+  const asansor = asansorAdet*(1400000+90000*durak)*(x.kalite==="lux"?1.3:1)*grup.fk;
+  const zeminIyil = ZEMIN[x.zemin].iyil*oturum*grup.fk;
+  const bahce = (x.arsa>0?Math.max(0,x.arsa-oturum):oturum*0.6)*750*grup.fk;
+  const baglanti = (units+(ticari>0?dukkanK:0))*28000+60000;
+  const ekT=asansor+bahce;
+  // resmi
+  let projOran=0.051; if(toplamAlan>5000) projOran*=0.75; else if(toplamAlan>2000) projOran*=0.85;
+  const proje = YYA*projOran;
+  const zeminEtut = 55000+oturum*60;
+  const harita = 30000;
+  const sureAy = tekEv ? Math.round(7+katUst+bodrum) : Math.round(6+1.3*katUst+1.5*bodrum);
+  let denK=1; if(sureAy>24) denK=1+0.05*Math.ceil((sureAy-24)/12); else denK=1-0.05*Math.floor((24-sureAy)/12);
+  const denetim = YYA*0.015*denK;
+  const harc = toplamAlan*grup.harc;
+  const sgk = x.model==="kendi" ? YYA*0.09*0.3775 : 0;
+  const santiyeSefi = x.model==="kendi" ? sureAy*30000 : 0;
+  // genel giderler
+  const yapim = kabaT+inceT+ekT+zeminIyil;
+  const santiye = yapim*0.04;
+  const mutKar = x.model==="muteahhit" ? yapim*0.15 : 0;
+  const beklenmeyen = (yapim+santiye)*0.05;
+  const kdvMatrah = yapim+santiye+mutKar+beklenmeyen+proje+zeminEtut+harita+denetim+santiyeSefi;
+  const kdv = x.kdv ? kdvMatrah*0.20 : 0;
+  const arsaBedel = x.arsa*x.arsaFiyat;
+  const tapu = x.arsaAl ? arsaBedel*0.02 : 0;
+
+  const G = {}; GRUPLAR.forEach(g=>G[g.id]={...g,items:[]});
+  const put=(g,key,ad,tl,not,vergili,extra)=>G[g].items.push({key,ad,tl,not,vergili:!!vergili,...(extra||{})});
+  if(arsaBedel>0) put("arsa","arsa","Arsa bedeli",arsaBedel,fmtN(x.arsa)+" m² × "+fmtTL(x.arsaFiyat));
+  if(tapu>0) put("arsa","tapu","Tapu harcı (alıcı payı %2)",tapu);
+  put("resmi","proje","Projeler (mimari, statik, mekanik, elektrik)",proje,"Yapı yaklaşık maliyetinin ~%"+(projOran*100).toFixed(1).replace(".",","),1);
+  put("resmi","zemin","Zemin etüdü",zeminEtut,"",1);
+  put("resmi","harita","Harita, aplikasyon, röperli kroki",harita,"",1);
+  put("resmi","denetim","Yapı denetim hizmet bedeli",denetim,"%1,5 × yaklaşık maliyet"+(denK!==1?" × "+denK.toFixed(2).replace(".",","):""),1);
+  put("resmi","harc","Belediye harç ve ücretleri (ruhsat → iskan)",harc,"~"+grup.harc+" TL/m², belediyeye göre değişir");
+  if(sgk>0) put("resmi","sgk","SGK asgari işçilik farkı",sgk,"Ustalar sigortasız çalışırsa iskanda çıkar");
+  if(santiyeSefi>0) put("resmi","sef","Şantiye şefi ücreti",santiyeSefi,sureAy+" ay",1);
+  K.forEach(k=>put(k.g,k.key,k.ad,k.tl,k.not||"",1,{qty:k.qty,b:k.b,up:k.up}));
+  if(zeminIyil>0) put("kaba","iyil","Zemin iyileştirme (tahmini)",zeminIyil,"Jet-grout / taş kolon vb.",1);
+  if(asansor>0) put("ek","asansor","Asansör ("+asansorAdet+" adet, "+durak+" durak)",asansor,"",1);
+  put("ek","bahce","Bahçe, çevre duvarı, peyzaj",bahce,"",1);
+  put("ek","baglanti","Elektrik, su, doğalgaz, kanal bağlantıları",baglanti);
+  put("genel","santiye","Şantiye genel giderleri (%4)",santiye,"Konteyner, geçici elektrik-su, İSG, bekçi, sigorta",1);
+  if(mutKar>0) put("genel","kar","Müteahhit genel gider ve kârı (%15)",mutKar,"Anahtar teslim modelde",1);
+  put("yedek","yedek","Beklenmeyen giderler (%5)",beklenmeyen,"",1);
+  if(kdv>0) put("kdv","kdv","KDV (%20)",kdv,"Malzeme, işçilik ve hizmet alımları");
+  const gruplar=GRUPLAR.map(g=>G[g.id]).filter(g=>g.items.length);
+  gruplar.forEach(g=>g.tl=g.items.reduce((t,i)=>t+i.tl,0));
+  const toplam = gruplar.reduce((t,g)=>t+g.tl,0);
+  const arsaHaric = toplam-arsaBedel-tapu;
+  const insaatKDVsiz = yapim+santiye+mutKar;
+  const netSatilabilir = units*net + ticari*0.85;
+  // imar
+  const izinliEmsal = x.arsa*x.emsal, izinliTaban = x.arsa*x.taks;
+  const emsalEsas = konutBrut + ticari + Math.max(0, ortak - 0.30*(izinliEmsal||konutBrut));
+  const otoparkGerek = tekEv ? 1 : Math.ceil(units*otoparkOrani(net));
+  const bodrumOtoKap = Math.floor(bodrumAlan*0.75/27);
+  const kisiD = dm.yatak<=1?2:dm.yatak===2?3:4;
+  const kisi = units*kisiD;
+  const siginakGerek = !tekEv && (units>=10 || (dukkanK&&emsalEsas>=1500));
+  return {x,il,grup,dep,P,dm,net,katUst,bodrum,dukkanK,units,unitBrut,konutBrut,ortak,ticari,oturum,bodrumAlan,h,sK,sT,alanlar,toplamAlan,YYA,yap,K,kabaT,inceT,
+    asansorAdet,durak,sureAy,gruplar,toplam,arsaHaric,arsaBedel,tapu,netSatilabilir,denetim,proje,harc,insaatKDVsiz,cephe,pencereT,
+    izinliEmsal,izinliTaban,emsalEsas,otoparkGerek,bodrumOtoKap,kisi,kisiD,siginakGerek,tekEv,tipAd:""};
+}
+
+// ödeme takvimi
+function takvim(r,artis){
+  const x=r.x, H=4, K=Math.max(2,Math.round(r.sureAy*0.45)), I=Math.max(1,r.sureAy-K), S=2;
+  const N=H+K+I+S;
+  const ay=[]; for(let m=0;m<=N;m++){const o={}; GRUPLAR.forEach(g=>o[g.id]=0); ay.push(o);}
+  const vergili=new Array(N+1).fill(0);
+  const put=(m,g,tl,v)=>{ay[m][g]+=tl; if(v) vergili[m]+=tl;};
+  const yay=(a,b,g,tl,v)=>{const n=b-a+1; for(let m=a;m<=b;m++) put(m,g,tl/n,v);};
+  const kS=H+1,kE=H+K,iS=H+K+1,iE=H+K+I;
+  r.gruplar.forEach(gr=>gr.items.forEach(it=>{
+    const g=gr.id, v=it.vergili;
+    switch(it.key){
+      case "arsa": case "tapu": put(0,g,it.tl,0); break;
+      case "proje": yay(1,2,g,it.tl,v); break;
+      case "zemin": case "harita": put(1,g,it.tl,v); break;
+      case "denetim": case "sef": case "yedek": case "santiye": case "kar": yay(kS,iE,g,it.tl,v); break;
+      case "harc": put(H,g,it.tl*0.7,0); put(N,g,it.tl*0.3,0); break;
+      case "sgk": put(N,g,it.tl,0); break;
+      case "asansor": yay(Math.max(iS,iE-1),iE,g,it.tl,v); break;
+      case "bahce": put(iE,g,it.tl,v); break;
+      case "baglanti": yay(N-1,N,g,it.tl,0); break;
+      case "kdv": break;
+      default: if(gr.id==="kaba") yay(kS,kE,g,it.tl,v); else yay(iS,iE,g,it.tl,v);
+    }
+  }));
+  if(x.kdv) for(let m=0;m<=N;m++) ay[m].kdv+=vergili[m]*0.20;
+  const e=artis/100;
+  const toplamlar=ay.map(o=>GRUPLAR.reduce((t,g)=>t+o[g.id],0));
+  const artisli=ay.map((o,m)=>GRUPLAR.reduce((t,g)=>t+(g.id==="arsa"?o[g.id]:o[g.id]*Math.pow(1+e,m)),0));
+  const fazlar=[{ad:"Hazırlık: proje, etüt, ruhsat",a:1,b:H},{ad:"Kaba inşaat",a:kS,b:kE},{ad:"İnce inşaat ve tesisat",a:iS,b:iE},{ad:"İskan, bağlantılar, tapu",a:iE+1,b:N}];
+  return {ay,N,H,K,I,S,toplamlar,artisli,fazlar,artisliToplam:artisli.reduce((a,b)=>a+b,0)};
+}
+
+// ================= biçim =================
+const nf0 = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:0});
+const nf1 = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:1,minimumFractionDigits:1});
+const nf2 = new Intl.NumberFormat("tr-TR",{maximumFractionDigits:2,minimumFractionDigits:2});
+function fmtN(v){return nf0.format(v);}
+function fmtTL(v){return "₺"+nf0.format(Math.round(v));}
+function fmtKisa(v){ if(Math.abs(v)>=1e9) return "₺"+nf1.format(v/1e9)+" milyar"; if(Math.abs(v)>=1e6) return "₺"+nf1.format(v/1e6)+" milyon"; return fmtTL(v); }
+function fmtEks(v){ if(v>=1e6) return "₺"+(v/1e6>=10?nf0.format(v/1e6):nf1.format(v/1e6))+" mn"; if(v>=1e3) return "₺"+nf0.format(v/1e3)+" bin"; return "₺"+nf0.format(v); }
+function fmtQ(v){ return v>=100?nf0.format(v):nf1.format(v); }
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+const dk=v=>String(v).replace(".",",");
+
+// ================= durum =================
+const $ = id=>document.getElementById(id);
+const st = {tip:"apartman",oda:"3+1",kalite:"std",odalar:[],katlar:[],fiyatEl:{}};
+let mode="gen", sonR=null, sonT=null, uid=1;
+const tas={sel:null,drag:null,vb:null};
+try{ const m=localStorage.getItem("ymr-mode"); if(m==="eng"||m==="gen") mode=m; }catch(e){}
+let tamam={}; try{ tamam=JSON.parse(localStorage.getItem("ymr-adim")||"{}")||{}; }catch(e){ tamam={}; }
+
+function sablonYukle(k){ st.odalar=SABLON[k].map(([t,m])=>({id:uid++,tur:t,m2:m})); yerlesimOtomatik(st.odalar); if(typeof tas!=="undefined"){ tas.sel=null; tas.vb=null; } }
+function katlarVarsayilan(){
+  const t=st.tip;
+  if(t==="mustakil") st.katlar=[{t:"konut",d:1},{t:"konut",d:1}];
+  else if(t==="dubleks") st.katlar=[{t:"bodrum",d:0},{t:"konut",d:1},{t:"konut",d:1}];
+  else if(t==="karma") st.katlar=[{t:"bodrum",d:0},{t:"dukkan",d:0},{t:"konut",d:2},{t:"konut",d:2},{t:"konut",d:2}];
+  else st.katlar=[{t:"bodrum",d:0},{t:"konut",d:2},{t:"konut",d:2},{t:"konut",d:2},{t:"konut",d:2},{t:"konut",d:2}];
+}
+sablonYukle("3+1"); katlarVarsayilan();
+
+const ilSel=$("il");
+IL.forEach(i=>{const o=document.createElement("option");o.value=i.n;o.textContent=i.n;ilSel.appendChild(o);});
+ilSel.value="Ankara";
+$("oda-ekle-tur").innerHTML=Object.keys(ODA_TUR).map(k=>`<option value="${k}">${ODA_TUR[k].ad}</option>`).join("");
+$("oda-ekle-tur").value="yatak";
+
+function chipGroup(id,key,cb){
+  $(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+    st[key]=b.dataset.v; [...$(id).children].forEach(c=>c.setAttribute("aria-pressed",String(c===b))); if(cb)cb(); render();});
+}
+chipGroup("tip","tip",()=>{katlarVarsayilan();});
+chipGroup("oda","oda",()=>{sablonYukle(st.oda);});
+chipGroup("kalite","kalite");
+
+// ---- oda editörü ----
+function odaEditor(){
+  const say={};
+  $("odalar").innerHTML=st.odalar.map(o=>{ say[o.tur]=(say[o.tur]||0)+1;
+    return `<div class="er"><select data-oid="${o.id}" data-f="tur" aria-label="Oda türü">${Object.keys(ODA_TUR).map(k=>`<option value="${k}"${k===o.tur?" selected":""}>${ODA_TUR[k].ad}</option>`).join("")}</select>
+    <input type="number" min="1" max="200" step="0.5" value="${Math.round((o.w>0?o.w*o.h:o.m2)*10)/10}" data-oid="${o.id}" data-f="m2" aria-label="${ODA_TUR[o.tur].ad} alanı (m²)">
+    <button type="button" class="x" data-odasil="${o.id}" aria-label="${ODA_TUR[o.tur].ad} sil">×</button></div>`;}).join("");
+}
+$("odalar").addEventListener("input",e=>{ const el=e.target.closest("[data-oid]"); if(!el) return; const o=st.odalar.find(q=>q.id==el.dataset.oid); if(!o) return;
+  if(el.dataset.f==="m2"){ const v=parseFloat(el.value); if(isFinite(v)&&v>0){ o.m2=v; if(o.w>0) o.h=Math.max(0.8,Math.round(v/o.w*100)/100); } render(false); } else { o.tur=el.value; render(); } });
+$("odalar").addEventListener("click",e=>{ const b=e.target.closest("[data-odasil]"); if(!b) return; if(st.odalar.length<=2) return; st.odalar=st.odalar.filter(o=>o.id!=b.dataset.odasil); render(); });
+$("oda-ekle").addEventListener("click",()=>{ const t=$("oda-ekle-tur").value; const vars={salon:25,mutfak:10,yatak:12,calisma:9,giyinme:5,banyo:5,wc:2.5,antre:5,koridor:6,kiler:3,balkon:6}; const m2=vars[t]||8, w=r2(Math.sqrt(m2*ODA_TUR[t].r)), h=r2(m2/w), yer=bosYer(st.odalar,w,h); st.odalar.push({id:uid++,tur:t,x:yer.x,y:yer.y,w,h,m2:Math.round(w*h*100)/100}); if(typeof tas!=="undefined") tas.vb=null; render(); });
+
+// ---- kat editörü ----
+function katAdlari(){
+  const nb=st.katlar.filter(k=>k.t==="bodrum").length; let b=nb, u=0;
+  return st.katlar.map(k=>{ if(k.t==="bodrum"){ const s=b--; return s+". bodrum"; } const ad=u===0?"Zemin":u+". kat"; u++; return ad; });
+}
+function katEditor(){
+  const tek=st.tip==="mustakil"||st.tip==="dubleks", ad=katAdlari();
+  const sira=st.katlar.map((k,i)=>i).reverse();
+  $("katlar").innerHTML=sira.map(i=>{ const k=st.katlar[i];
+    const opts=[["bodrum","Bodrum"],["konut","Konut"]].concat(tek?[]:[["dukkan","Dükkân / ticari"]]);
+    return `<div class="er kat"><span class="kno">${ad[i]}</span>
+     <select data-kat="${i}" data-f="t" aria-label="${ad[i]} kullanımı">${opts.map(([v,l])=>`<option value="${v}"${v===k.t?" selected":""}>${l}</option>`).join("")}</select>
+     ${(!tek&&k.t==="konut")?`<input type="number" min="1" max="8" step="1" value="${k.d}" data-kat="${i}" data-f="d" aria-label="${ad[i]} daire sayısı" title="Bu kattaki daire sayısı">`:`<span class="ph">${k.t==="konut"?"aynı ev":"—"}</span>`}
+     <button type="button" class="x" data-katsil="${i}" aria-label="${ad[i]} sil">×</button></div>`; }).join("");
+  katIpucu();
+}
+function katIpucu(){
+  const tek=st.tip==="mustakil"||st.tip==="dubleks";
+  const units=tek?1:st.katlar.filter(k=>k.t==="konut").reduce((t,k)=>t+k.d,0);
+  $("kat-hint").textContent = tek ? "Tek bir ev birden fazla kata yayılır. Müstakil evde en fazla 3 konut katı." : `Toplam ${units} daire. Sağdaki kutu o kattaki daire sayısıdır; her kat ayrı düzenlenebilir.`;
+}
+$("katlar").addEventListener("input",e=>{ const el=e.target.closest("[data-kat]"); if(!el) return; const k=st.katlar[+el.dataset.kat]; if(!k) return;
+  if(el.dataset.f==="d"){ const v=parseInt(el.value); if(v>=1&&v<=8){ k.d=v; render(false);} }
+  else { k.t=el.value; if(k.t==="konut"&&!k.d) k.d=(st.tip==="mustakil"||st.tip==="dubleks")?1:2; if(k.t==="bodrum"){ st.katlar.splice(+el.dataset.kat,1); st.katlar.unshift({t:"bodrum",d:0}); } render(); } });
+$("katlar").addEventListener("click",e=>{ const b=e.target.closest("[data-katsil]"); if(!b) return; const i=+b.dataset.katsil;
+  const kalan=st.katlar.filter((k,j)=>j!==i); if(!kalan.some(k=>k.t==="konut")) return; st.katlar=kalan; render(); });
+$("kat-ekle").addEventListener("click",()=>{ const tek=st.tip==="mustakil"||st.tip==="dubleks"; const nk=st.katlar.filter(k=>k.t==="konut").length;
+  if(st.tip==="mustakil"&&nk>=3) return; if(st.katlar.length-st.katlar.filter(k=>k.t==="bodrum").length>=25) return;
+  const son=[...st.katlar].reverse().find(k=>k.t==="konut"); st.katlar.push({t:"konut",d:tek?1:(son?son.d:2)}); render(); });
+$("bodrum-ekle").addEventListener("click",()=>{ if(st.katlar.filter(k=>k.t==="bodrum").length>=4) return; st.katlar.unshift({t:"bodrum",d:0}); render(); });
+
+let satisElle=false;
+$("satis").addEventListener("input",()=>{satisElle=true;});
+ilSel.addEventListener("change",()=>{ if(!satisElle){ const il=IL.find(i=>i.n===ilSel.value); $("satis").value=GRUP[il.g].satis; } });
+document.querySelectorAll("aside input:not([data-oid]):not([data-kat]), aside select:not([data-oid]):not([data-kat])").forEach(el=>{ if(el.id==="oda-ekle-tur") return; el.addEventListener("input",()=>render()); });
+
+$("imar-doldur").addEventListener("click",()=>{
+  const x=girdi(); if(x.arsa<=0||x.emsal<=0) return;
+  const net=st.odalar.reduce((t,o)=>t+o.m2,0), ub=net*x.bn, emsalHak=x.arsa*x.emsal, taban=x.arsa*x.taks;
+  const nb=st.katlar.filter(k=>k.t==="bodrum").length;
+  if(st.tip==="apartman"||st.tip==="karma"){
+    const dpk=Math.max(1,Math.min(8,Math.floor(taban/(ub*(1+x.ortak)))));
+    const dk_=st.tip==="karma"?1:0;
+    const kon=Math.max(1,Math.min(x.hkat-dk_,Math.floor((emsalHak-(dk_?dpk*ub*(1+x.ortak):0))/(dpk*ub))));
+    st.katlar=[...Array(nb)].map(()=>({t:"bodrum",d:0})).concat(dk_?[{t:"dukkan",d:0}]:[]).concat([...Array(Math.min(24,kon))].map(()=>({t:"konut",d:dpk})));
+  } else {
+    const n=Math.max(1,Math.min(st.tip==="mustakil"?3:3,x.hkat,Math.ceil(ub/Math.max(taban,1))));
+    st.katlar=[...Array(nb)].map(()=>({t:"bodrum",d:0})).concat([...Array(n)].map(()=>({t:"konut",d:1})));
+  }
+  render();
+});
+
+function setMode(m){
+  mode=m; document.body.classList.toggle("eng",m==="eng");
+  $("mode-gen").setAttribute("aria-pressed",String(m==="gen"));
+  $("mode-eng").setAttribute("aria-pressed",String(m==="eng"));
+  try{localStorage.setItem("ymr-mode",m);}catch(e){}
+  render();
+}
+$("mode-gen").addEventListener("click",()=>setMode("gen"));
+$("mode-eng").addEventListener("click",()=>setMode("eng"));
+
+const tabs=["maliyet","plan","proje","odeme","surec","belge","kk","sozluk"];
+function showTab(t){ tabs.forEach(u=>{$("t-"+u).setAttribute("aria-selected",String(u===t)); $("p-"+u).hidden=u!==t;}); }
+tabs.forEach(t=>$("t-"+t).addEventListener("click",()=>showTab(t)));
+function belgeyeGit(id){ showTab("belge"); const el=$("doc-"+id); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }
+document.addEventListener("click",e=>{const b=e.target.closest("[data-belge]"); if(b){ e.preventDefault(); belgeyeGit(b.dataset.belge);} });
+document.addEventListener("click",e=>{const b=e.target.closest("[data-git]"); if(b){ e.preventDefault(); showTab(b.dataset.git);} });
+
+function girdi(){
+  const n=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d;};
+  const net=st.odalar.reduce((t,o)=>t+o.m2,0);
+  return {tip:st.tip,kalite:st.kalite,oda:st.oda,odalar:st.odalar,katlar:st.katlar,fiyatEl:st.fiyatEl,net,
+    bodrum:st.katlar.filter(k=>k.t==="bodrum").length,il:ilSel.value,zemin:$("zemin").value,model:$("model").value,kdv:$("kdv").checked,
+    arsa:Math.max(0,n("arsa",0)),arsaFiyat:Math.max(0,n("arsafiyat",0)),arsaAl:$("arsaal").checked,emsal:Math.max(0,n("emsal",0)),taks:Math.max(0,n("taks",0)),hkat:Math.max(1,Math.round(n("hkat",5))),
+    pay:Math.min(90,Math.max(10,n("pay",50)))/100,satis:Math.max(0,n("satis",0)),artis:Math.max(0,n("artis",0)),
+    bn:n("p-bn",1.22),ortak:n("p-ortak",0.15),kh:n("p-kh",3),bmElle:n("p-bm",0),on:n("p-on",5),yan:n("p-yan",3)};
+}
+
+// ================= çizim =================
+function render(editorlerYeniden){
+  if(editorlerYeniden!==false){ odaEditor(); katEditor(); }
+  else { katIpucu(); }
+  const x=girdi(), r=hesapla(x), eng=mode==="eng", T=takvim(r,x.artis);
+  sonR=r; sonT=T;
+  r.tipAd={mustakil:"müstakil ev",apartman:"apartman",dubleks:r.katUst>=3?"tripleks villa":"dubleks villa",karma:"altı dükkân üstü konut bina"}[x.tip];
+  const yatakS=r.dm.yatak;
+  $("net-ozet").textContent=`Net ${nf1.format(r.net)} m² (${yatakS}+1) · brüt ≈ ${fmtN(r.unitBrut)} m². Oda türü ve alanı maliyeti doğrudan etkiler: ıslak hacimler seramik ve tesisat, odalar parke ve boya olarak hesaplanır.`;
+  $("il-hint").textContent = `${r.grup.ad} · deprem tehlikesi ${r.dep.ad.toLowerCase()}`;
+  $("s-total").textContent=fmtKisa(r.toplam);
+  $("s-sub").textContent = r.units>1
+    ? `${r.units} daireli ${r.tipAd} · daire başına yaklaşık ${fmtKisa(r.arsaHaric/r.units)} (arsa hariç)`
+    : `${yatakS}+1 ${r.tipAd} · ${fmtN(r.toplamAlan)} m² inşaat alanı`;
+  $("s-stack").innerHTML=r.gruplar.map(g=>`<span style="width:${(g.tl/r.toplam*100).toFixed(2)}%;background:var(${g.renk})" title="${esc(g.ad)}"></span>`).join("");
+  $("s-legend").innerHTML=r.gruplar.map(g=>`<span><i style="background:var(${g.renk})"></i>${esc(g.ad)} %${Math.round(g.tl/r.toplam*100)}</span>`).join("");
+  const kv=[
+    ["İnşaat alanı (brüt)",fmtN(r.toplamAlan)+" m²"],
+    ["Yapım m² başına (KDV hariç)",fmtTL(r.insaatKDVsiz/r.toplamAlan)],
+    ["Daire sayısı",r.units+(r.ticari>0?" + dükkân":"")],
+    ["İnşaat süresi","~"+r.sureAy+" ay"],
+    ["Başlangıçtan tapuya","~"+T.N+" ay"],
+    [`Fiyat artışıyla (aylık %${dk(x.artis)})`,fmtKisa(T.artisliToplam)]
+  ];
+  if(eng) kv.splice(3,0,["Bakanlık sınıfı",r.sK+(r.sT&&r.sT!==r.sK?" / "+r.sT:"")],["Resmi yaklaşık maliyet",fmtKisa(r.YYA)],["Beton / donatı",fmtN(r.yap.betonT*(1+r.dep.ek))+" m³ / "+fmtN(r.yap.demirT*(1+r.dep.ek))+" t"]);
+  $("s-kv").innerHTML=kv.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("");
+
+  renderAciklama(x,r);
+  renderKontroller(x,r,eng);
+  renderTablo(x,r,eng);
+  renderSenaryo(x,r);
+  renderMuhendis(x,r);
+  renderFiyatlar(x,r,eng);
+  renderProjeler(x,r,eng);
+  renderOdeme(x,r,T,eng);
+  renderSurec(x,r,T,eng);
+  renderBelgeler(x,r,T,eng);
+  renderKK(x,r,eng);
+  tasarimCiz(); tasarimPanel();
+}
+
+function renderAciklama(x,r){
+  const kaba=r.gruplar.find(g=>g.id==="kaba"), ince=r.gruplar.find(g=>g.id==="ince"), resmi=r.gruplar.find(g=>g.id==="resmi");
+  const bet=r.K.filter(k=>["beton","betonisc","donati","donatiisc","kalip"].includes(k.key)).reduce((t,k)=>t+k.tl,0);
+  $("gen-explain").innerHTML=`<h2>Kısaca ne anlama geliyor?</h2>
+   <p>${esc(x.il)}'da ${r.units>1?r.units+" daireli bir "+r.tipAd:"bir "+r.tipAd} yaptırmak, seçtiğiniz <b>${KALITE[x.kalite].ad.toLowerCase()}</b> kalitede bugünkü fiyatlarla yaklaşık <b>${fmtKisa(r.arsaHaric)}</b> tutuyor${r.arsaBedel>0?"; arsa ile birlikte "+fmtKisa(r.toplam):""}.</p>
+   <p>Hesap, girdiğiniz odalardan ve katlardan çıkarılan gerçek miktarlarla yapıldı: binanın iskeleti için yaklaşık <b>${fmtN(r.yap.betonT*(1+r.dep.ek))} m³ beton</b> ve <b>${fmtN(r.yap.demirT*(1+r.dep.ek))} ton demir</b> gerekiyor; beton, demir ve kalıp birlikte ${fmtKisa(bet)} tutuyor. Kaba inşaatın tamamı ${fmtKisa(kaba.tl)}, evi oturulur hale getiren ince işler ${fmtKisa(ince.tl)}. Proje, ruhsat ve denetim gibi resmi işler ${fmtKisa(resmi.tl)}.</p>
+   <p class="note">${x.model==="kendi"?"Ustaları kendiniz tutarsanız müteahhit kârı (%15) kadar tasarruf edersiniz, ama işçilerin sigortası, şantiye şefi ve günlük takip sizin sorumluluğunuzda olur.":"Anahtar teslim müteahhit fiyatına %15 genel gider ve kâr eklendi; sözleşmeye teslim tarihi ve gecikme cezası yazdırın."} ${r.dep.ek>0.05?"Bulunduğunuz il deprem tehlikesi yüksek bir bölgede; demir ve beton miktarına %8 pay eklendi.":""}</p>`;
+}
+
+function chk(durum,baslik,gen,muh,eng){
+  const lab={ok:"✓ UYGUN",dk:"! DİKKAT",no:"✕ AŞIYOR",in:"i BİLGİ"}[durum];
+  return `<div class="chk"><span class="st ${durum}">${lab}</span><div><b>${baslik}</b><p>${eng?muh:gen}</p></div></div>`;
+}
+function renderKontroller(x,r,eng){
+  let h="";
+  if(x.arsa>0&&x.emsal>0){
+    const oran=r.emsalEsas/r.izinliEmsal;
+    h+=chk(oran<=1.0001?"ok":"no","Emsal (toplam inşaat hakkı)",
+      oran<=1?`Arsanız en fazla ${fmtN(r.izinliEmsal)} m² inşaata izin veriyor; planladığınız bina bunun %${Math.round(oran*100)}'ini kullanıyor.`:`Planladığınız bina imarın izin verdiğinden %${Math.round((oran-1)*100)} büyük. Belediye bu projeye ruhsat vermez; kat veya daire sayısını azaltın.`,
+      `Emsale esas alan ≈ ${fmtN(r.emsalEsas)} m² (konut brüt + ticari + ortak alanların %30 emsal harici sınırını aşan kısmı) / izinli ${fmtN(x.arsa)} × ${dk(x.emsal)} = ${fmtN(r.izinliEmsal)} m² → %${Math.round(oran*100)}. Bodrumlar bağımsız bölüm içermediği varsayıldı.`,eng);
+    const to=r.oturum/r.izinliTaban;
+    h+=chk(to<=1.0001?"ok":"no","TAKS (binanın oturduğu alan)",
+      to<=1?`Bina arsanın izin verilen taban alanına sığıyor (${fmtN(r.oturum)} / ${fmtN(r.izinliTaban)} m²).`:`Bina arsaya fazla geniş oturuyor. Bir kattaki daire sayısını azaltın veya daireleri küçültün.`,
+      `Kat oturumu ${fmtN(r.oturum)} m² ≤ ${fmtN(x.arsa)} × ${dk(x.taks)} = ${fmtN(r.izinliTaban)} m² (%${Math.round(to*100)}). 1 Temmuz 2026 değişikliğiyle ayrık/blok nizamda planda aksi yazmıyorsa TAKS en fazla 0,40'tır.`,eng);
+    h+=chk(r.katUst<=x.hkat?"ok":"no","Kat adedi",
+      r.katUst<=x.hkat?`${r.katUst} kat, imarın izin verdiği ${x.hkat} kat içinde.`:`İmar ${x.hkat} kata izin veriyor, siz ${r.katUst} kat planladınız.`,
+      `Zemin üstü ${r.katUst} kat / izinli ${x.hkat} (Hmax ≈ ${nf1.format(x.hkat*x.kh)} m). Bina yüksekliği ${nf1.format(r.h)} m.`,eng);
+  }
+  const ok=r.bodrumOtoKap>=r.otoparkGerek;
+  h+=chk(ok?"ok":"dk","Otopark",
+    ok?`Yönetmeliğe göre ${r.otoparkGerek} araçlık otopark gerekiyor; bodrumunuz yaklaşık ${r.bodrumOtoKap} araç alır.`:`Yönetmeliğe göre ${r.otoparkGerek} araçlık otopark gerekiyor${r.bodrumOtoKap?`, bodrum yaklaşık ${r.bodrumOtoKap} araç alıyor`:""}. Eksik kısım bahçede açık otoparkla karşılanır ya da belediyeye otopark bedeli ödenir.`,
+    `Otopark Yönetmeliği (25.03.2021) daire büyüklüğüne göre: <80 m² 3 daireye 1, 80–120 m² 2 daireye 1, 120–180 m² her daireye 1, >180 m² her daireye 2. Net ${nf1.format(r.net)} m² × ${r.units} daire → ${r.otoparkGerek}. Bodrum kapasitesi ≈ alan × 0,75 / 27 m² = ${r.bodrumOtoKap}. Dükkânlar ve alan tanımı için belediye otopark yönetmeliğine bakın.`,eng);
+  if(!r.tekEv){
+    h+=chk(r.siginakGerek?"dk":"ok","Sığınak",
+      r.siginakGerek?`10 veya daha fazla daireli binalarda sığınak zorunlu. Bodrumda yaklaşık ${fmtN(r.kisi)} m² net sığınak ayırmanız gerekir.`:`10 daireden az olduğu için sığınak zorunlu değil.`,
+      r.siginakGerek?`Sığınak Yönetmeliği (07.11.2025): kişi başı en az 1 m² net. ${r.units} daire × ${r.kisiD} kişi = ${r.kisi} kişi → ≥ ${r.kisi} m² net (WC, duş ve mutfak hariç).`:`Sadece konut kullanımlı ve 10'dan az bağımsız bölümlü yapılar muaf (07.11.2025 değişikliği). Karma yapıda emsale esas alan 1.500 m² altında kalmalı.`,eng);
+    h+=chk(r.asansorAdet?"in":"ok","Asansör",
+      r.asansorAdet?`Bodrum dahil ${r.durak} katlı binada asansör zorunlu; maliyete ${r.asansorAdet} adet eklendi.`:`Kat sayısı az olduğu için asansör zorunlu değil.`,
+      r.asansorAdet?`Bodrum dahil 4 ve üzeri katlı yapılarda asansör zorunlu; ${r.durak} durak, ${r.asansorAdet} adet. 1 Temmuz 2026 değişikliği: bağımsız bölüm, ortak alan veya eklenti bulunan bodrum katlara asansör inmeli.`:`Durak sayısı ${r.durak} < 4.`,eng);
+  }
+  $("checks").innerHTML=h;
+}
+
+const GENEL_AD={hafriyat:"Kazı, temel ve su yalıtımı",grobeton:"Kazı, temel ve su yalıtımı",yalitim:"Kazı, temel ve su yalıtımı",beton:"Betonarme iskelet (beton, demir, kalıp)",betonisc:"Betonarme iskelet (beton, demir, kalıp)",donati:"Betonarme iskelet (beton, demir, kalıp)",donatiisc:"Betonarme iskelet (beton, demir, kalıp)",kalip:"Betonarme iskelet (beton, demir, kalıp)",disduvar:"Duvarlar",icduvar:"Duvarlar",cati:"Çatı",iskele:"İskele",iyil:"Zemin iyileştirme",
+  mantolama:"Dış cephe ve pencereler",pencere:"Dış cephe ve pencereler",celikkapi:"Kapılar",ickapi:"Kapılar",siva:"Sıva, şap ve boya",sap:"Sıva, şap ve boya",boya:"Sıva, şap ve boya",seramik:"Seramik ve parke",parke:"Seramik ve parke",mutfak:"Mutfak ve banyolar",banyoset:"Mutfak ve banyolar",wcset:"Mutfak ve banyolar",sihhi:"Tesisat (su, ısıtma, elektrik)",isitma:"Tesisat (su, ısıtma, elektrik)",elektrik:"Tesisat (su, ısıtma, elektrik)",ortak:"Ortak alanlar, bodrum, dükkân",bodrumince:"Ortak alanlar, bodrum, dükkân",dukkanince:"Ortak alanlar, bodrum, dükkân",diger:"Diğer küçük işler"};
+function renderTablo(x,r,eng){
+  let rows=`<thead><tr><th>Kalem</th><th class="n only-eng">Miktar</th><th class="n only-eng">Birim fiyat</th><th class="n">Tutar</th><th class="n">Pay</th></tr></thead><tbody>`;
+  r.gruplar.forEach(g=>{
+    rows+=`<tr class="grp"><td><span class="sw" style="background:var(${g.renk})"></span>${esc(g.ad)}</td><td class="only-eng"></td><td class="only-eng"></td><td class="n">${fmtTL(g.tl)}</td><td class="n">%${nf1.format(g.tl/r.toplam*100)}</td></tr>`;
+    if(eng){ g.items.forEach(i=>{rows+=`<tr><td style="padding-left:28px">${esc(i.ad)}${i.not?`<div class="note">${esc(i.not)}</div>`:""}</td><td class="n">${i.qty!=null?fmtQ(i.qty)+" "+i.b:""}</td><td class="n">${i.up!=null?fmtTL(i.up):""}</td><td class="n">${fmtTL(i.tl)}</td><td class="n">%${nf1.format(i.tl/r.toplam*100)}</td></tr>`;}); }
+    else {
+      const agg=[]; g.items.forEach(i=>{ const ad=GENEL_AD[i.key]||i.ad; const a=agg.find(q=>q.ad===ad); if(a) a.tl+=i.tl; else agg.push({ad,tl:i.tl}); });
+      agg.forEach(i=>{rows+=`<tr><td style="padding-left:28px">${esc(i.ad)}</td><td class="n">${fmtTL(i.tl)}</td><td class="n">%${nf1.format(i.tl/r.toplam*100)}</td></tr>`;});
+    }
+  });
+  rows+=`<tr class="tot"><td>Toplam</td><td class="only-eng"></td><td class="only-eng"></td><td class="n">${fmtTL(r.toplam)}</td><td class="n">%100</td></tr></tbody>`;
+  $("tbl-cost").innerHTML=rows;
+}
+
+function renderSenaryo(x,r){
+  const sc=["eko","std","lux"].map(k=>({k,r:hesapla({...x,kalite:k})}));
+  const kendi=hesapla({...x,model:x.model==="kendi"?"muteahhit":"kendi"});
+  const row=(ad,f)=>`<tr><td>${ad}</td>${sc.map(s=>`<td class="n">${f(s.r)}</td>`).join("")}</tr>`;
+  $("tbl-senaryo").innerHTML=`<thead><tr><th></th>${sc.map(s=>`<th class="n">${KALITE[s.k].ad}${s.k===x.kalite?" ●":""}</th>`).join("")}</tr></thead><tbody>
+   ${row("Toplam (arsa hariç)",q=>fmtKisa(q.arsaHaric))}
+   ${row("Yapım m² başına, KDV hariç",q=>fmtTL(q.insaatKDVsiz/q.toplamAlan))}
+   ${r.units>1?row("Daire başına",q=>fmtKisa(q.arsaHaric/q.units)):""}
+   ${row("Seçiminize göre fark",q=>{const d=q.arsaHaric-r.arsaHaric;return Math.abs(d)<1?"—":(d>0?"+":"−")+fmtKisa(Math.abs(d));})}
+   </tbody><tfoot><tr><td colspan="4" class="note" style="border:0;padding-top:10px">${x.model==="kendi"?"Anahtar teslim müteahhide verseydiniz":"Ustaları kendiniz tutsaydınız"} seçili kalitede toplam ${fmtKisa(kendi.arsaHaric)} olurdu (${kendi.arsaHaric<r.arsaHaric?"−":"+"}${fmtKisa(Math.abs(kendi.arsaHaric-r.arsaHaric))}). Kalite seçimi kaba inşaatı neredeyse hiç değiştirmez; fark ince işlerden gelir.</td></tr></tfoot>`;
+}
+
+function renderMuhendis(x,r){
+  const tebligM2=r.YYA/r.toplamAlan, metrajM2=r.insaatKDVsiz/r.toplamAlan;
+  $("eng-class").innerHTML=`<h2>Resmi maliyet ile metraj karşılaştırması</h2>
+   <div class="tbl"><table><tbody>
+    <tr><td>Konut sınıfı (2026 tebliğ)</td><td class="n">${r.sK} · ${fmtTL(BM[r.sK])}/m²</td></tr>
+    ${r.sT?`<tr><td>Ticari sınıfı</td><td class="n">${r.sT} · ${fmtTL(BM[r.sT])}/m²</td></tr>`:""}
+    <tr><td>Resmi yaklaşık maliyet (harç, proje, denetim matrahı)</td><td class="n">${fmtTL(tebligM2)}/m²</td></tr>
+    <tr><td>Metraj sonucu: yapım + şantiye + ${x.model==="muteahhit"?"müteahhit kârı":"kâr yok"}</td><td class="n">${fmtTL(metrajM2)}/m²</td></tr>
+    <tr class="tot"><td>Fark</td><td class="n">%${Math.round((metrajM2/tebligM2-1)*100)}</td></tr>
+   </tbody></table></div>
+   <p class="note" style="margin-top:8px">Tebliğ birim maliyetleri KDV hariç, %15 genel gider ve %10 yüklenici kârı dahil "ortalama nitelikli" yapı içindir; harç, proje ve yapı denetim bedelleri yasal olarak buna göre hesaplanır. Maliyet tablosu ise metraj × piyasa birim fiyatıdır.</p>`;
+  $("eng-area").innerHTML=`<h2>Alan hesabı</h2>
+   <div class="tbl"><table><thead><tr><th>Bölüm</th><th class="n">Sınıf</th><th class="n">m²</th></tr></thead><tbody>
+   ${r.alanlar.map(a=>`<tr><td>${esc(a.ad)}</td><td class="n">${a.s}</td><td class="n">${fmtN(a.m2)}</td></tr>`).join("")}
+   <tr class="tot"><td>Toplam inşaat alanı</td><td></td><td class="n">${fmtN(r.toplamAlan)}</td></tr></tbody></table></div>
+   <p class="note" style="margin-top:8px">Daire net ${nf1.format(r.net)} m², brüt ${fmtN(r.unitBrut)} m² (× ${nf2.format(x.bn)}); kat oturumu ~${fmtN(r.oturum)} m² (${nf1.format(r.yap.Lx)} × ${nf1.format(r.yap.Ly)} m); yapı yüksekliği ${nf1.format(r.h)} m; cephe ${fmtN(r.cephe)} m², pencere ${fmtN(r.pencereT)} m².</p>`;
+}
+
+function renderFiyatlar(x,r,eng){
+  const ki=KALITE[x.kalite].i;
+  const kullan=new Set(r.K.map(k=>k.key));
+  const rows=Object.keys(FIYAT).filter(k=>kullan.has(k)).map(k=>{ const f=FIYAT[k]; const v=x.fiyatEl[k]!=null?x.fiyatEl[k]:f.f[ki];
+    return `<tr><td>${esc(f.ad)}<div class="note">${esc(f.k)}</div></td><td class="n">${f.b}</td><td class="n prc">${eng?`<input type="number" min="0" step="10" value="${Math.round(v)}" data-fiyat="${k}" aria-label="${esc(f.ad)} birim fiyatı">`:fmtTL(v)}</td><td class="n">${fmtTL(v*r.grup.fk)}</td></tr>`; }).join("");
+  const el=Object.keys(x.fiyatEl).length;
+  $("fiyatlar").innerHTML=`<h2>Birim fiyatlar · Ekim 2026, KDV hariç</h2>
+   <p>${eng?"Fiyatları kendi tekliflerinizle değiştirin; hesap anında güncellenir. Değiştirdiğiniz fiyat bütün kalite seçeneklerinde kullanılır.":"Hesapta kullanılan fiyatlar. Beton ve demir gibi kalemler güncel piyasa listelerinden alındı; geri kalanı bu uygulamanın varsayımıdır. Mühendis modunda fiyatlar değiştirilebilir."}</p>
+   <div class="tbl"><table><thead><tr><th>Kalem / kaynak</th><th class="n">Birim</th><th class="n">${KALITE[x.kalite].ad} fiyat</th><th class="n">${esc(x.il)} için</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <p class="note" style="margin-top:8px">${esc(x.il)} il katsayısı × ${nf2.format(r.grup.fk)} (nakliye ve işçilik farkı). ${el?`${el} fiyat elle değiştirildi. <button type="button" class="linkbtn" id="fiyat-sifirla">Varsayılanlara dön</button>`:""}</p>`;
+}
+document.addEventListener("change",e=>{ const el=e.target.closest("[data-fiyat]"); if(!el) return; const v=parseFloat(el.value); if(isFinite(v)&&v>=0){ st.fiyatEl[el.dataset.fiyat]=v; render(false);} });
+document.addEventListener("click",e=>{ if(e.target.id==="fiyat-sifirla"){ st.fiyatEl={}; render(false);} });
+
+// ---------- ön proje çizimleri ----------
+function antet(W,Hs,baslik,olcek){
+  const w=230,h=58,x0=W-w-8,y0=Hs-h-8;
+  return `<g><rect x="${x0}" y="${y0}" width="${w}" height="${h}" style="fill:var(--paper);stroke:var(--ink)"/>
+   <line x1="${x0}" x2="${x0+w}" y1="${y0+20}" y2="${y0+20}" style="stroke:var(--ink)"/>
+   <text x="${x0+6}" y="${y0+14}" font-size="10" style="font-weight:700">${baslik}</text>
+   <text x="${x0+6}" y="${y0+34}" font-size="9">ÖN TASARIM · UYGULAMA PROJESİ DEĞİLDİR</text>
+   <text x="${x0+6}" y="${y0+49}" font-size="9">Ölçek ${olcek} · Yapı Maliyet Rehberi</text></g>`;
+}
+function daireYerlesim(odalar){
+  const b=kutuSinir(odalar,true), e=kutuSinir(odalar,false);
+  const rel=o=>({o,x:o.x-b.x0,y:o.y-b.y0,w:o.w,h:o.h});
+  return {W:b.x1-b.x0,D:b.y1-b.y0,kutu:odalar.filter(o=>!ODA_TUR[o.tur].dis).map(rel),balK:odalar.filter(o=>ODA_TUR[o.tur].dis).map(rel),
+    ex0:e.x0-b.x0,ey0:e.y0-b.y0,ex1:e.x1-b.x0,ey1:e.y1-b.y0};
+}
+const DOLASIM=new Set(["antre","koridor","salon"]);
+function ortakKenar(a,b){ // a'nın b'ye bitişik kenarı: {kenar, s0, s1}
+  const t=0.06;
+  const ox=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x), oy=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+  if(ox>0.85&&Math.abs(a.y-(b.y+b.h))<t) return {k:"ust",s0:Math.max(a.x,b.x),s1:Math.min(a.x+a.w,b.x+b.w)};
+  if(ox>0.85&&Math.abs(a.y+a.h-b.y)<t) return {k:"alt",s0:Math.max(a.x,b.x),s1:Math.min(a.x+a.w,b.x+b.w)};
+  if(oy>0.85&&Math.abs(a.x-(b.x+b.w))<t) return {k:"sol",s0:Math.max(a.y,b.y),s1:Math.min(a.y+a.h,b.y+b.h)};
+  if(oy>0.85&&Math.abs(a.x+a.w-b.x)<t) return {k:"sag",s0:Math.max(a.y,b.y),s1:Math.min(a.y+a.h,b.y+b.h)};
+  return null;
+}
+function daireSVG(r,ox,oy,sc,ayna,etiket){
+  const L=daireYerlesim(r.x.odalar); const X=v=>ox+(ayna?(L.W-v):v)*sc, Y=v=>oy+v*sc;
+  const rx=(x,w)=>Math.min(X(x),X(x+w));
+  const say={}; let s="";
+  L.balK.forEach(k=>{ s+=`<rect x="${rx(k.x,k.w)}" y="${Y(k.y)}" width="${k.w*sc}" height="${k.h*sc}" style="fill:none;stroke:var(--muted)" stroke-dasharray="4 3"/>`;
+    if(etiket&&k.w*sc>60) s+=`<text x="${rx(k.x,k.w)+k.w*sc/2}" y="${Y(k.y+k.h/2)+3}" text-anchor="middle" font-size="9">Balkon ${nf1.format(k.o.m2)} m²</text>`; });
+  const kalin=Math.max(1,0.1*sc);
+  L.kutu.forEach(k=>{ const t=ODA_TUR[k.o.tur]; say[k.o.tur]=(say[k.o.tur]||0)+1; const x0=rx(k.x,k.w);
+    const fill=t.islak?"var(--accent-soft)":(t.bant==="orta"?"var(--sunk)":"var(--paper)");
+    s+=`<rect x="${x0}" y="${Y(k.y)}" width="${k.w*sc}" height="${k.h*sc}" style="fill:${fill};stroke:var(--ink)" stroke-width="${kalin}"/>`;
+    if(etiket&&k.w*sc>34&&k.h*sc>22){ const ad=t.ad.split(" /")[0]+(odalar_say(r.x.odalar,k.o.tur)>1?" "+say[k.o.tur]:"");
+      s+=`<text x="${x0+k.w*sc/2}" y="${Y(k.y+k.h/2)-2}" text-anchor="middle" font-size="${k.w*sc>70?10:8.5}" style="font-weight:600">${esc(ad)}</text><text x="${x0+k.w*sc/2}" y="${Y(k.y+k.h/2)+10}" text-anchor="middle" font-size="8.5">${nf1.format(k.o.m2)} m² · ${nf1.format(k.w)}×${nf1.format(k.h)}</text>`; }
+    // pencere: dış kenara bakan en uzun kenar
+    if(t.pen||t.kpen){ const t2=0.06, kenar=[];
+      if(k.y<t2) kenar.push(["ust",k.w]); if(Math.abs(k.y+k.h-L.D)<t2) kenar.push(["alt",k.w]); if(k.x<t2) kenar.push(["sol",k.h]); if(Math.abs(k.x+k.w-L.W)<t2) kenar.push(["sag",k.h]);
+      kenar.sort((a,b)=>b[1]-a[1]);
+      if(kenar.length){ const [kk,len]=kenar[0]; const pw=Math.min(len*0.5,t.kpen?0.6:1.6)*sc;
+        if(kk==="ust"||kk==="alt"){ const yy=kk==="ust"?Y(k.y):Y(k.y+k.h), cx=x0+k.w*sc/2; s+=`<line x1="${cx-pw/2}" x2="${cx+pw/2}" y1="${yy}" y2="${yy}" style="stroke:var(--s1)" stroke-width="4"/>`; }
+        else { const solMu=(kk==="sol")!==!!ayna; const xx=solMu?x0:x0+k.w*sc, cy=Y(k.y+k.h/2); s+=`<line x1="${xx}" x2="${xx}" y1="${cy-pw/2}" y2="${cy+pw/2}" style="stroke:var(--s1)" stroke-width="4"/>`; } } }
+    // kapı: bitişik dolaşım alanına
+    if(t.kapi&&!DOLASIM.has(k.o.tur)||k.o.tur==="salon"){
+      const kom=L.kutu.filter(q=>q!==k&&DOLASIM.has(q.o.tur)&&q.o.tur!==k.o.tur).map(q=>ortakKenar(k,q)).filter(Boolean)[0];
+      if(kom){ const d=0.85*sc;
+        if(kom.k==="ust"||kom.k==="alt"){ const yy=kom.k==="ust"?Y(k.y):Y(k.y+k.h), dir=kom.k==="ust"?1:-1; const xa=X(kom.s0+0.15), xb=X(kom.s0+0.15+0.85); const kx=Math.min(xa,xb);
+          s+=`<path d="M${kx} ${yy} L${kx} ${yy+dir*d} A${d} ${d} 0 0 ${dir>0?0:1} ${kx+d} ${yy}" style="fill:none;stroke:var(--muted)" stroke-width="0.8"/><line x1="${kx}" x2="${kx+d}" y1="${yy}" y2="${yy}" style="stroke:var(--paper)" stroke-width="${kalin+0.5}"/>`; }
+        else { const solMu=(kom.k==="sol")!==!!ayna; const xx=solMu?x0:x0+k.w*sc, dir=solMu?1:-1, ky=Y(kom.s0+0.15);
+          s+=`<path d="M${xx} ${ky} L${xx+dir*d} ${ky} A${d} ${d} 0 0 ${dir>0?1:0} ${xx} ${ky+d}" style="fill:none;stroke:var(--muted)" stroke-width="0.8"/><line x1="${xx}" x2="${xx}" y1="${ky}" y2="${ky+d}" style="stroke:var(--paper)" stroke-width="${kalin+0.5}"/>`; } } }
+  });
+  s+=`<rect x="${Math.min(X(0),X(L.W))}" y="${Y(0)}" width="${L.W*sc}" height="${L.D*sc}" style="fill:none;stroke:var(--ink)" stroke-width="${Math.max(2,0.25*sc)}"/>`;
+  return {s,W:L.W,D:L.D};
+}
+function odalar_say(od,t){ return od.filter(o=>o.tur===t).length; }
+
+function cizimDaire(r){
+  const L=daireYerlesim(r.x.odalar); const EW=L.ex1-L.ex0, ED=L.ey1-L.ey0;
+  const W=680; let sc=(W-90)/EW; if(ED*sc>440) sc=440/ED; const Hs=40+ED*sc+120;
+  const ox=(W-EW*sc)/2-L.ex0*sc, oy=40-L.ey0*sc;
+  const d=daireSVG(r,ox,oy,sc,false,true);
+  let s=`<svg viewBox="0 0 ${W} ${Hs}" role="img" aria-label="Daire yerleşim şeması">${d.s}`;
+  const yb=oy+L.ey1*sc+18;
+  s+=`<line x1="${ox}" x2="${ox+L.W*sc}" y1="${yb}" y2="${yb}" style="stroke:var(--ink)"/><text x="${ox+L.W*sc/2}" y="${yb+14}" text-anchor="middle" font-size="10">${nf2.format(L.W)} m</text>`;
+  const xl=ox+L.ex0*sc-18;
+  s+=`<line x1="${xl}" x2="${xl}" y1="${oy}" y2="${oy+L.D*sc}" style="stroke:var(--ink)"/><text x="${xl-4}" y="${oy+L.D*sc/2}" text-anchor="middle" font-size="10" transform="rotate(-90 ${xl-4} ${oy+L.D*sc/2})">${nf2.format(L.D)} m</text>`;
+  s+=antet(W,Hs,"DAİRE YERLEŞİM ŞEMASI · "+r.dm.yatak+"+1 · "+nf1.format(r.net)+" m² net","ekran")+`</svg>`;
+  return s;
+}
+function cizimKat(r){
+  const L=daireYerlesim(r.x.odalar); const kon=r.x.katlar.filter(k=>k.t==="konut"); const dpk=r.tekEv?1:Math.max(...kon.map(k=>k.d));
+  const EW=L.ex1-L.ex0, ED=L.ey1-L.ey0;
+  const cekW=2.8, cekD=Math.max(5.5,Math.min(L.D,8)*0.7);
+  const sag=dpk>1?Math.floor(dpk/2):0, sol=dpk-sag, rows=sol;
+  const W=700, totW=EW*(sag?2:1)+(r.tekEv?0:cekW), totD=rows*ED;
+  let sc=(W-80)/totW; if(totD*sc>480) sc=480/totD; const Hs=30+totD*sc+100;
+  const ox=(W-totW*sc)/2, oy=30;
+  let s=`<svg viewBox="0 0 ${W} ${Hs}" role="img" aria-label="Normal kat planı şeması">`;
+  let n=0;
+  for(let i=0;i<rows;i++){
+    const yy=oy+(i*ED-L.ey0)*sc;
+    if(n<dpk){ const x1=ox-L.ex0*sc; s+=daireSVG(r,x1,yy,sc,false,false).s; s+=`<text x="${x1+L.W*sc/2}" y="${yy+L.D*sc/2+4}" text-anchor="middle" font-size="12" style="font-weight:700">D${++n}</text>`; }
+    if(n<dpk&&sag){ const x2=ox+(EW+cekW)*sc+(L.ex1-L.W)*sc; s+=daireSVG(r,x2,yy,sc,true,false).s; s+=`<text x="${x2+L.W*sc/2}" y="${yy+L.D*sc/2+4}" text-anchor="middle" font-size="12" style="font-weight:700">D${++n}</text>`; }
+  }
+  if(!r.tekEv){ const cx=ox+EW*sc, cy=oy+(totD-cekD)/2*sc;
+    s+=`<rect x="${cx}" y="${cy}" width="${cekW*sc}" height="${cekD*sc}" style="fill:var(--sunk);stroke:var(--ink)" stroke-width="2"/>`;
+    for(let k=1;k<10;k++) s+=`<line x1="${cx}" x2="${cx+cekW*sc*0.55}" y1="${cy+k*cekD*sc*0.06}" y2="${cy+k*cekD*sc*0.06}" style="stroke:var(--muted)" stroke-width="0.8"/>`;
+    s+=`<rect x="${cx+cekW*sc*0.6}" y="${cy+4}" width="${cekW*sc*0.36}" height="${cekW*sc*0.36}" style="fill:none;stroke:var(--ink)"/><line x1="${cx+cekW*sc*0.6}" x2="${cx+cekW*sc*0.96}" y1="${cy+4}" y2="${cy+4+cekW*sc*0.36}" style="stroke:var(--ink)"/>`;
+    s+=`<text x="${cx+cekW*sc/2}" y="${cy+cekD*sc-8}" text-anchor="middle" font-size="9">Merdiven</text><text x="${cx+cekW*sc*0.78}" y="${cy+cekW*sc*0.36+16}" text-anchor="middle" font-size="8">Asansör</text>`; }
+  s+=antet(W,Hs,"NORMAL KAT PLANI ŞEMASI · "+dpk+" daire",`ekran`)+`</svg>`;
+  return s;
+}
+function cizimCephe(r){
+  const x=r.x, kat=[...x.katlar]; const W=700, Lx=r.yap.Lx;
+  const ust=kat.filter(k=>k.t!=="bodrum"), alt=kat.filter(k=>k.t==="bodrum");
+  const Htot=ust.length*x.kh+(r.dukkanK?1:0)+1.6+alt.length*x.kh;
+  let sc=(W-160)/Lx; if(Htot*sc>520) sc=520/Htot; const Hs=30+Htot*sc+100;
+  const ox=(W-Lx*sc)/2, zem=30+(1.6+ust.length*x.kh+(r.dukkanK?1:0))*sc;
+  let s=`<svg viewBox="0 0 ${W} ${Hs}" role="img" aria-label="Ön cephe görünüşü şeması">`;
+  // çatı
+  const topY=zem-(ust.length*x.kh+(r.dukkanK?1:0))*sc;
+  s+=`<polygon points="${ox-0.6*sc},${topY} ${ox+Lx*sc/2},${topY-1.5*sc} ${ox+Lx*sc+0.6*sc},${topY}" style="fill:var(--sunk);stroke:var(--ink)"/>`;
+  let y=zem;
+  ust.forEach((k,i)=>{ const hh=(k.t==="dukkan"?x.kh+1:x.kh)*sc; y-=hh;
+    s+=`<rect x="${ox}" y="${y}" width="${Lx*sc}" height="${hh}" style="fill:var(--paper);stroke:var(--ink)"/>`;
+    if(k.t==="dukkan"){ s+=`<rect x="${ox+0.6*sc}" y="${y+0.5*sc}" width="${Lx*sc-1.2*sc}" height="${hh-0.8*sc}" style="fill:var(--accent-soft);stroke:var(--ink)"/><text x="${ox+Lx*sc/2}" y="${y+hh/2+4}" text-anchor="middle" font-size="10">Dükkân vitrini</text>`; }
+    else { const nw=Math.max(2,Math.round(Lx/3.2)); for(let w=0;w<nw;w++){ const wx=ox+(w+0.5)*Lx*sc/nw-0.65*sc; s+=`<rect x="${wx}" y="${y+0.9*sc}" width="${1.3*sc}" height="${1.45*sc}" style="fill:var(--accent-soft);stroke:var(--ink)" stroke-width="0.8"/>`; } }
+    const kot=(zem-y)/sc; s+=`<text x="${ox+Lx*sc+8}" y="${y+4}" font-size="9">+${nf2.format(kot)}</text>`;
+  });
+  s+=`<line x1="${ox-40}" x2="${ox+Lx*sc+40}" y1="${zem}" y2="${zem}" style="stroke:var(--ink)" stroke-width="2"/><text x="${ox-44}" y="${zem+4}" text-anchor="end" font-size="9">±0,00</text>`;
+  let yb=zem; alt.forEach(()=>{ s+=`<rect x="${ox}" y="${yb}" width="${Lx*sc}" height="${x.kh*sc}" style="fill:none;stroke:var(--muted)" stroke-dasharray="5 4"/>`; yb+=x.kh*sc; s+=`<text x="${ox+Lx*sc+8}" y="${yb+4}" font-size="9">−${nf2.format((yb-zem)/sc)}</text>`; });
+  if(alt.length) s+=`<text x="${ox+Lx*sc/2}" y="${zem+alt.length*x.kh*sc/2+4}" text-anchor="middle" font-size="9">Bodrum (toprak altı)</text>`;
+  s+=antet(W,Hs,"ÖN CEPHE GÖRÜNÜŞÜ · "+r.katUst+" kat, H="+nf1.format(r.h)+" m","ekran")+`</svg>`;
+  return s;
+}
+function cizimKalip(r){
+  const y=r.yap, W=720; let sc=(W-120)/y.Lx; if(y.Ly*sc>520) sc=520/y.Ly; const Hs=60+y.Ly*sc+150;
+  const ox=(W-y.Lx*sc)/2, oy=60, X=v=>ox+v*sc, Y=v=>oy+v*sc;
+  let s=`<svg viewBox="0 0 ${W} ${Hs}" role="img" aria-label="Kalıp planı ön boyutlandırma">`;
+  // akslar
+  for(let i=0;i<=y.nx;i++){ const xx=X(i*y.sx); s+=`<line x1="${xx}" x2="${xx}" y1="${oy-30}" y2="${Y(y.Ly)+10}" style="stroke:var(--muted)" stroke-dasharray="8 3 2 3" stroke-width="0.7"/><circle cx="${xx}" cy="${oy-38}" r="9" style="fill:var(--paper);stroke:var(--ink)"/><text x="${xx}" y="${oy-34}" text-anchor="middle" font-size="10">${i+1}</text>`;
+    if(i<y.nx) s+=`<text x="${X((i+0.5)*y.sx)}" y="${oy-16}" text-anchor="middle" font-size="9">${nf2.format(y.sx)}</text>`; }
+  for(let j=0;j<=y.ny;j++){ const yy=Y(j*y.sy); s+=`<line x1="${ox-30}" x2="${X(y.Lx)+10}" y1="${yy}" y2="${yy}" style="stroke:var(--muted)" stroke-dasharray="8 3 2 3" stroke-width="0.7"/><circle cx="${ox-38}" cy="${yy}" r="9" style="fill:var(--paper);stroke:var(--ink)"/><text x="${ox-38}" y="${yy+4}" text-anchor="middle" font-size="10">${String.fromCharCode(65+j)}</text>`;
+    if(j<y.ny) s+=`<text x="${ox-18}" y="${Y((j+0.5)*y.sy)+3}" text-anchor="middle" font-size="9" transform="rotate(-90 ${ox-18} ${Y((j+0.5)*y.sy)})">${nf2.format(y.sy)}</text>`; }
+  // döşeme etiketleri
+  let dn=0; for(let j=0;j<y.ny;j++) for(let i=0;i<y.nx;i++){ dn++; s+=`<text x="${X((i+0.5)*y.sx)}" y="${Y((j+0.5)*y.sy)+3}" text-anchor="middle" font-size="9">D${dn} h=${y.hd/10}</text>`; }
+  // kirişler
+  const kb=Math.max(2,y.kirisB/1000*sc);
+  for(let j=0;j<=y.ny;j++) s+=`<rect x="${X(0)}" y="${Y(j*y.sy)-kb/2}" width="${y.Lx*sc}" height="${kb}" style="fill:none;stroke:var(--ink)" stroke-width="0.8"/>`;
+  for(let i=0;i<=y.nx;i++) s+=`<rect x="${X(i*y.sx)-kb/2}" y="${Y(0)}" width="${kb}" height="${y.Ly*sc}" style="fill:none;stroke:var(--ink)" stroke-width="0.8"/>`;
+  // perdeler
+  y.perde.forEach((p,k)=>{ const t=y.perdeT*sc; if(p.yon==="x") s+=`<rect x="${X(p.x0)}" y="${Y(p.y0)-t/2}" width="${(p.x1-p.x0)*sc}" height="${t}" style="fill:var(--s2)"/>`; else s+=`<rect x="${X(p.x0)-t/2}" y="${Y(p.y0)}" width="${t}" height="${(p.y1-p.y0)*sc}" style="fill:var(--s2)"/>`; });
+  // kolonlar
+  y.kol.forEach((c,k)=>{ const bw=(c.yon==="x"?c.h:c.b)/1000*sc, bh=(c.yon==="x"?c.b:c.h)/1000*sc; s+=`<rect x="${X(c.i*y.sx)-bw/2}" y="${Y(c.j*y.sy)-bh/2}" width="${bw}" height="${bh}" style="fill:var(--ink)"/>`;
+    s+=`<text x="${X(c.i*y.sx)+bw/2+3}" y="${Y(c.j*y.sy)-bh/2-3}" font-size="8">S${k+1} ${c.b/10}/${c.h/10}</text>`; });
+  s+=`<text x="16" y="${Y(y.Ly)+34}" font-size="10">Kirişler ${y.kirisB/10}/${y.kirisH/10} cm · döşeme h=${y.hd/10} cm · perde t=${y.perdeT*100} cm (turuncu)</text><text x="16" y="${Y(y.Ly)+50}" font-size="10">Radye h=${y.radyeH} cm · beton C30/37 · donatı B420C · S: kolon b/h (cm)</text>`;
+  s+=antet(W,Hs,"KALIP PLANI · ÖN BOYUTLANDIRMA","ekran")+`</svg>`;
+  return s;
+}
+function renderProjeler(x,r,eng){
+  const y=r.yap;
+  $("proje-uyari").innerHTML=`<h2>Ön proje çizimleri</h2>
+   <p>${eng?"Aşağıdaki çizimler oda listesi ve kat düzeninden otomatik üretilen ön tasarım şemalarıdır: mimari yerleşim, normal kat, ön cephe ve TBDY 2018 kurallarıyla ön boyutlandırılmış kalıp planı. Taşıyıcı sistem ön boyutları maliyet metrajına doğrudan girer.":"Girdiğiniz odalar ve katlarla otomatik çizilen taslaklar. Evin kabaca nasıl yerleşeceğini, binanın dış görünüşünü ve taşıyıcı kolonların nereye geleceğini gösterir. Maliyet hesabındaki beton ve demir miktarları bu çizimlerden çıkarıldı."}</p>
+   <p class="verdict"><b>Bunlar ruhsata verilecek projeler değildir.</b> Türkiye'de mimari, statik, mekanik ve elektrik projeleri ancak meslek odasına kayıtlı mimar ve mühendislerce hazırlanıp imzalanır; statik proje deprem hesabı içeren analiz programlarıyla yapılır. Ayrıca 05.08.2026 tarihli yönetmelikle projelerin BIM tabanlı hazırlanıp IFC formatında teslimi 1 Eylül 2027'den itibaren aşamalı olarak zorunlu hale geliyor. Bu çizimleri mimarınızla ilk görüşmede fikir vermek ve teklifleri karşılaştırmak için kullanın.</p>
+   <p class="note">Her çizimin altındaki düğme, çizimi SVG koduyla panoya kopyalar; bir metin dosyasına yapıştırıp .svg uzantısıyla kaydederek Inkscape, Illustrator veya SVG içe aktarabilen CAD programlarında açabilirsiniz.</p>`;
+  const kart=(id,baslik,svg,aciklama)=>`<article class="card"><h2>${baslik}</h2><div class="draw"><div><div class="sheet" id="svg-${id}">${svg}</div><button type="button" class="btn" data-svgkopya="svg-${id}" style="margin-top:8px">SVG olarak kopyala</button></div><div>${aciklama}</div></div></article>`;
+  const kolTip={}; y.kol.forEach(c=>{ const k=c.tip; if(!kolTip[k]||c.b*c.h>kolTip[k].b*kolTip[k].h) kolTip[k]=c; });
+  const metrajT=`<div class="tbl"><table><thead><tr><th>Eleman</th><th class="n">Beton m³</th><th class="n">Donatı kg/m³</th><th class="n">Donatı t</th><th class="n">Kalıp m²</th></tr></thead><tbody>
+   ${y.satir.map(t=>`<tr><td>${t.ad}</td><td class="n">${fmtQ(t.v)}</td><td class="n">${t.oran}</td><td class="n">${fmtQ(t.ton)}</td><td class="n">${fmtN(t.kal)}</td></tr>`).join("")}
+   <tr class="tot"><td>Toplam${r.dep.ek?` (deprem payı hariç)`:""}</td><td class="n">${fmtN(y.betonT)}</td><td class="n">${fmtN(y.demirT/y.betonT*1000)}</td><td class="n">${fmtQ(y.demirT)}</td><td class="n">${fmtN(y.kalipT)}</td></tr></tbody></table></div>`;
+  let h="";
+  h+=kart("daire","Daire yerleşim şeması",cizimDaire(r),
+    `<ul class="plain-list"><li>Oda alanları sizin girdiğiniz değerlerdir; en-boy oranı oda türüne göre önerilmiştir.</li><li>Gündüz alanları (salon, mutfak) önde, yatak odaları ve banyolar arkada, antre ve koridor ortadadır.</li><li>Mavi çizgiler pencere, yaylar kapı açılışıdır. Islak hacimler renklidir.</li>${eng?`<li>Bu yerleşimden çıkan metraj (daire başı): parke ${fmtN(r.dm.parke)} m², seramik ${fmtN(r.dm.seramikZ+r.dm.seramikD)} m², boya ${fmtN(r.dm.boya)} m², pencere ${nf1.format(r.dm.pencere)} m², ${r.dm.kapi} iç kapı, ${nf1.format(r.dm.tezgah)} m tezgâh, iç duvar ${fmtN(r.dm.icDuvar)} m².</li>`:""}</ul>`);
+  h+=kart("kat","Normal kat planı şeması",cizimKat(r),
+    `<p>${r.tekEv?"Müstakil yapıda tek ev.":"Daireler merdiven ve asansör çekirdeğinin iki yanına yerleştirildi."} Kat oturumu ${fmtN(r.oturum)} m², ölçüler ~${nf1.format(y.Lx)} × ${nf1.format(y.Ly)} m.</p>${eng?`<p class="note">Çekirdek: tek kollu merdiven + 1 asansör kuyusu. Yangın Yönetmeliği'ne göre kaçış mesafeleri ve gerekirse ikinci kaçış merdiveni mimari projede kontrol edilmelidir.</p>`:""}`);
+  h+=kart("cephe","Ön cephe görünüşü",cizimCephe(r),
+    `<p>${r.katUst} zemin üstü kat${r.bodrum?`, ${r.bodrum} bodrum`:""}; kat yüksekliği ${nf2.format(x.kh)} m, bina yüksekliği ${nf1.format(r.h)} m. Pencere sayısı cephe genişliğine göre önerilmiştir.</p>${eng?`<p class="note">Cephe alanı ${fmtN(r.cephe)} m², pencere ${fmtN(r.pencereT)} m² (pencere/cephe %${Math.round(r.pencereT/r.cephe*100)}). Mantolama ve iskele metrajı bu değerlerden alınır.</p>`:""}`);
+  h+=kart("kalip","Statik: kalıp planı ön boyutlandırma",cizimKalip(r),
+    `<p>${eng?`Aks açıklıkları ≤ 5 m olacak şekilde ${y.nx+1}×${y.ny+1} aks; ${y.kol.length} kolon, 4 perde. Kolon ön boyutu TBDY 2018: kısa kenar ≥ 300 mm ve A<sub>c</sub> ≥ N<sub>dm</sub> / (0,40 f<sub>ck</sub>). N<sub>dm</sub> ≈ yük alanı × ${y.nKat} kat × ${y.q} kN/m² (kenar/köşe +%10), f<sub>ck</sub> = ${y.fck} MPa.`:"Siyah kutular kolonları, turuncu şeritler deprem yükünü taşıyan perde duvarları gösterir. Ölçüler binanın kat sayısına göre kabaca hesaplandı; kesin ölçüleri statik proje belirler."}</p>
+     <div class="tbl"><table><thead><tr><th>Eleman</th><th class="n">Ön boyut</th>${eng?`<th class="n">N<sub>dm</sub> kN</th>`:""}</tr></thead><tbody>
+     ${["Köşe","Kenar","İç"].filter(k=>kolTip[k]).map(k=>`<tr><td>${k} kolon</td><td class="n">${kolTip[k].b/10}×${kolTip[k].h/10} cm</td>${eng?`<td class="n">${fmtN(kolTip[k].N)}</td>`:""}</tr>`).join("")}
+     <tr><td>Kiriş</td><td class="n">${y.kirisB/10}×${y.kirisH/10} cm</td>${eng?"<td></td>":""}</tr>
+     <tr><td>Döşeme (kirişli plak)</td><td class="n">h = ${y.hd/10} cm</td>${eng?"<td></td>":""}</tr>
+     <tr><td>Perde duvar</td><td class="n">t = ${y.perdeT*100} cm</td>${eng?"<td></td>":""}</tr>
+     <tr><td>Radye temel</td><td class="n">h = ${y.radyeH} cm</td>${eng?"<td></td>":""}</tr></tbody></table></div>
+     ${eng?`<h3>Kaba yapı metrajı</h3>${metrajT}<p class="note">Kolonlar her katta temel seviyesindeki boyutla alınmıştır (güvenli tarafta). Gerçek projede üst katlarda kesitler küçülür, perde yerleşimi ve oranı deprem hesabıyla kesinleşir.</p>`:""}`);
+  $("cizimler").innerHTML=h;
+}
+document.addEventListener("click",async e=>{ const b=e.target.closest("[data-svgkopya]"); if(!b) return;
+  const svg=$(b.dataset.svgkopya).querySelector("svg"); const cs=getComputedStyle(document.documentElement);
+  let t=svg.outerHTML.replace(/var\(--([a-z0-9-]+)\)/g,(m,n)=>cs.getPropertyValue("--"+n).trim()||"#000");
+  t=t.replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" font-family="monospace" ');
+  try{ await navigator.clipboard.writeText(t); b.textContent="Kopyalandı"; }
+  catch(err){ const ta=document.createElement("textarea"); ta.value=t; ta.rows=6; ta.style.width="100%"; b.after(ta); ta.select(); b.textContent="Metni seçip kopyalayın"; }
+  setTimeout(()=>{b.textContent="SVG olarak kopyala";},2500);
+});
+
+// ---------- ödeme takvimi ----------
+function renderOdeme(x,r,T,eng){
+  const gIds=GRUPLAR.filter(g=>g.id!=="arsa"&&r.gruplar.some(q=>q.id===g.id));
+  const tot=T.ay.map(o=>gIds.reduce((t,g)=>t+o[g.id],0));
+  let maxM=1,maxV=0; for(let m=1;m<=T.N;m++) if(tot[m]>maxV){maxV=tot[m];maxM=m;}
+  const insaatAylik=(r.arsaHaric)/Math.max(1,T.N);
+  const artisFark=T.artisliToplam-r.toplam;
+  $("o-stats").innerHTML=`
+   <div><b>${fmtKisa(maxV)}</b><span>En yoğun ay (${maxM}. ay)</span></div>
+   <div><b>${fmtKisa(insaatAylik)}</b><span>Aylık ortalama (arsa hariç)</span></div>
+   <div><b>${fmtKisa(T.artisliToplam)}</b><span>Fiyat artışıyla toplam (+${fmtKisa(artisFark)})</span></div>
+   ${r.arsaBedel>0?`<div><b>${fmtKisa(r.arsaBedel+r.tapu)}</b><span>Başlangıçta arsa ödemesi</span></div>`:""}`;
+  const W=760,Hh=270,ml=58,mr=10,mt=12,mb=34, pw=W-ml-mr, ph=Hh-mt-mb;
+  const n=T.N, bw=pw/n;
+  const step=niceStep(maxV/4), ymax=Math.ceil(maxV/step)*step||1;
+  const y=v=>mt+ph-(v/ymax)*ph;
+  let s=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Aylık harcama grafiği">`;
+  for(let v=0;v<=ymax+1;v+=step){ s+=`<line x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${ml-6}" y="${y(v)+4}" text-anchor="end">${fmtEks(v)}</text>`; }
+  T.fazlar.forEach((f,i)=>{ const x0=ml+(f.a-1)*bw, x1=ml+f.b*bw; s+=`<text x="${(x0+x1)/2}" y="${Hh-4}" text-anchor="middle" style="font-weight:600">${["Hazırlık","Kaba","İnce","İskan"][i]}</text><line x1="${x1}" x2="${x1}" y1="${mt}" y2="${mt+ph}" stroke="var(--line)" stroke-dasharray="3 3"/>`; });
+  for(let m=1;m<=n;m++){
+    let acc=0; const x0=ml+(m-1)*bw+Math.min(2,bw*0.15), w=Math.max(1,bw-Math.min(4,bw*0.3));
+    gIds.forEach(g=>{ const v=T.ay[m][g.id]; if(v<=0) return; const y1=y(acc+v), y0=y(acc); s+=`<rect x="${x0}" y="${y1}" width="${w}" height="${Math.max(0,y0-y1-1)}" style="fill:var(${g.renk})"/>`; acc+=v; });
+    if(m%Math.max(1,Math.ceil(n/16))===0||m===1) s+=`<text x="${x0+w/2}" y="${mt+ph+13}" text-anchor="middle">${m}</text>`;
+    s+=`<rect x="${ml+(m-1)*bw}" y="${mt}" width="${bw}" height="${ph}" fill="transparent" data-m="${m}"/>`;
+  }
+  s+=`<line x1="${ml}" x2="${W-mr}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)"/></svg><div class="tip" id="o-tip" hidden></div>`;
+  $("o-chart").innerHTML=s;
+  $("o-legend").innerHTML=gIds.map(g=>`<span><i style="background:var(${g.renk})"></i>${esc(g.ad)}</span>`).join("");
+  const box=$("o-chart"), tip=$("o-tip");
+  box.onmousemove=e=>{ const t=e.target.closest("[data-m]"); if(!t){tip.hidden=true;return;} const m=+t.dataset.m;
+    tip.innerHTML=`<b>${m}. ay</b> · ${fmtKisa(tot[m])}<table>${gIds.filter(g=>T.ay[m][g.id]>0).map(g=>`<tr><td><i class="sw" style="background:var(${g.renk})"></i>${g.ad}</td><td class="n">${fmtEks(T.ay[m][g.id])}</td></tr>`).join("")}</table>`;
+    tip.hidden=false; const b=box.getBoundingClientRect(); let lx=e.clientX-b.left+box.scrollLeft+14; if(lx+210>box.scrollLeft+b.width) lx-=230; tip.style.left=lx+"px"; tip.style.top=(e.clientY-b.top+10)+"px"; };
+  box.onmouseleave=()=>{tip.hidden=true;};
+  $("o-note").textContent = eng
+    ? `Dağıtım varsayımı: proje 1–2. ay, ruhsat harcı ${T.H}. ay (%70) ve iskanda (%30); yapı denetim, şantiye gideri, müteahhit kârı ve beklenmeyen giderler yapım süresine eşit yayılır; kaba ${T.K} ay, ince ${T.I} ay; asansör son iki ince ay; KDV ilgili ayın vergili alımlarına göre. Fiyat artışı arsa dışındaki kalemlere aylık bileşik %${dk(x.artis)} uygulanır.`
+    : `Her çubuk bir ayı gösterir. Para en çok kaba inşaat sırasında gider; bu aylar için bütçenizi önceden hazırlayın. Fiyatlar ayda %${dk(x.artis)} artarsa toplam ${fmtKisa(artisFark)} daha fazla tutar.`;
+  let kum=0; const genelT=T.toplamlar.reduce((a,b)=>a+b,0)-T.toplamlar[0];
+  $("o-tbl").innerHTML=`<thead><tr><th>Aşama</th><th class="n">Aylar</th><th class="n">Bugünkü fiyatla</th><th class="n">Fiyat artışıyla</th><th class="n">Birikimli</th></tr></thead><tbody>`+
+    T.fazlar.map(f=>{let a=0,b=0; for(let m=f.a;m<=f.b;m++){a+=T.toplamlar[m];b+=T.artisli[m];} kum+=a; return `<tr><td>${f.ad}</td><td class="n">${f.a}–${f.b}</td><td class="n">${fmtKisa(a)}</td><td class="n">${fmtKisa(b)}</td><td class="n">%${Math.round(kum/genelT*100)}</td></tr>`;}).join("")+
+    `<tr class="tot"><td>Toplam (arsa hariç)</td><td class="n">${T.N} ay</td><td class="n">${fmtKisa(genelT)}</td><td class="n">${fmtKisa(T.artisliToplam-T.artisli[0])}</td><td></td></tr></tbody>`;
+}
+function niceStep(v){ if(v<=0) return 1; const p=Math.pow(10,Math.floor(Math.log10(v))); const f=v/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p; }
+
+// ---------- süreç ----------
+const ADIMLAR = [
+ {t:"Arsa ve imar durumunu öğrenin",sure:"1–3 hafta",belge:"imar",
+  g:"Arsada ne kadar büyük ve kaç katlı bina yapabileceğinizi belediye söyler. Belediyeden (çoğu yerde e-Devlet'ten) imar durum belgesi alınır. Tapunun hisseli olup olmadığını, üzerinde haciz veya şerh olup olmadığını da kontrol edin.",
+  m:"İmar durumunda TAKS, KAKS/emsal, kat adedi veya Hmax, ön/yan/arka bahçe çekme mesafeleri, yapı nizamı (ayrık, bitişik, blok) ve plan notları yer alır. 1 Temmuz 2026 değişikliğiyle ayrık/blok nizamda planda belirtilmemişse TAKS en fazla 0,40; emsal harici alanlar toplamı emsalin %30'unu geçemez (pergole ve bahçe alanının %20'sini aşmayan süs havuzu artık emsal dışı). İfraz/tevhit, yola terk ve DOP gerekiyorsa ruhsat öncesi tamamlanmalıdır.",
+  liste:["Tapu kaydı (TAKBİS)","İmar durum belgesi","Plan notları, kot-kesit","Yol kotu"]},
+ {t:"Harita ve zemin etüdü",sure:"2–4 hafta",belge:"kroki",belge2:"zemin",
+  g:"Lisanslı harita mühendisi arsanın sınırlarını ve eğimini ölçer. Jeoloji ve jeofizik mühendisleri sondaj yaparak toprağın sağlamlığını inceler. Bu rapor temelin nasıl olacağını belirler.",
+  m:"Halihazır harita, aplikasyon krokisi ve röperli kroki hazırlanır. Zemin ve temel etüt raporunda sondaj sayısı/derinliği, SPT değerleri, yeraltı suyu, TBDY 2018 yerel zemin sınıfı (ZA–ZF), sıvılaşma ve şişme potansiyeli verilir. ZE/ZF zeminlerde sahaya özel analiz ve zemin iyileştirme (jet-grout, fore kazık, taş kolon) gerekebilir.",
+  liste:["Aplikasyon krokisi","Zemin ve temel etüt raporu (onaylı)"]},
+ {t:"Projeleri çizdirin",sure:"1–3 ay",
+  g:"Mimar evin planını çizer. Ardından inşaat mühendisi binanın taşıyıcı sistemini (statik proje), makine ve elektrik mühendisleri tesisatı tasarlar. Projeler ilgili meslek odalarına onaylatılır.",
+  m:"Mimari (vaziyet, kat planları, kesit, görünüş, sistem detayları), statik (TBDY 2018, TS 500; deprem tasarım sınıfı ve bina yükseklik sınıfına göre), mekanik (sıhhi, ısıtma, havalandırma, yangın), elektrik (iç tesisat, topraklama, paratoner, zayıf akım), peyzaj ve BEP-TR enerji kimlik hesabı. Yangın Yönetmeliği'ne göre kaçış yolları; Otopark ve Sığınak yönetmeliklerine göre bodrum düzeni kontrol edilir. Proje müellifleri e-imza ile yükler.",
+  liste:["Mimari, statik, mekanik, elektrik projeler","Isı yalıtım (TS 825) ve BEP hesabı","Otopark ve sığınak hesabı","Oda vize/tescil"]},
+ {t:"Yapı denetim firması ve müteahhit",sure:"1–2 hafta",belge:"sozlesme",
+  g:"Devlet, binanın doğru yapılıp yapılmadığını kontrol etmesi için bir yapı denetim firması atar. Ücreti siz ödersiniz ama firma bağımsızdır. Müteahhidinizin yetki belgesi olmalı; kat karşılığı yapacaksanız sözleşmeyi noterde yapın.",
+  m:"Yapı denetim kuruluşu Yapı Denetim Sistemi üzerinden elektronik görevlendirme ile atanır; 500 m²'ye kadar işlerde yapı sahibi seçebilir. Hizmet bedeli yapı yaklaşık maliyetinin en az %1,5'idir ve il muhasebe birimindeki emanet hesaba yatırılır; yapım süresi 2 yılı aşarsa oran her yıl %5 artar, kısalırsa azalır. Müteahhidin YAMBİS kaydı ve yetki belgesi grubu iş büyüklüğüne uygun olmalıdır; şantiye şefi atanır.",
+  liste:["Yapı denetim hizmet sözleşmesi","Müteahhit yetki belgesi","Şantiye şefi taahhütnamesi","Arsa payı karşılığı inşaat sözleşmesi (varsa)"]},
+ {t:"Yapı ruhsatını alın",sure:"30 gün (kanuni süre)",belge:"ruhsat",zorunlu:"Yasal zorunluluk",
+  g:"Bütün belgeler belediyeye verilir, harçlar ödenir ve inşaata başlama izni olan yapı ruhsatı alınır. Ruhsat olmadan tek kürek toprak kazmak yasa dışıdır ve yıkım cezası riski vardır.",
+  m:"İmar Kanunu md. 22'ye göre eksiksiz başvuru 30 gün içinde sonuçlandırılır. Bina inşaat harcı, ruhsat ve proje onay ücretleri, gerekiyorsa otopark bedeli ödenir. Ruhsat tarihinden itibaren 2 yıl içinde başlanmalı, başlandıktan sonra 5 yıl içinde bitirilmelidir; aksi halde ruhsat yenilenir. Ruhsat sonrası SGK'ya işyeri bildirimi yapılır.",
+  liste:["Başvuru dilekçesi","Tapu ve imar durumu","Onaylı projeler, zemin etüdü","Yapı denetim sözleşmesi","Müteahhit ve şantiye şefi belgeleri","Harç makbuzları"]},
+ {t:"Şantiyeyi kurun ve kazıya başlayın",sure:"2–6 hafta",belge:"tabela",
+  g:"Arsa çevrilir, şantiye tabelası asılır, geçici elektrik ve su çekilir. Ardından temel için kazı yapılır. Komşu binalara zarar vermemek için gerekirse iksa (kazı desteği) yapılır.",
+  m:"Şantiye bilgi tabelası (ruhsat, yapı denetim, müteahhit, şantiye şefi, müellif bilgileri), iş güvenliği planı ve risk değerlendirmesi, İSG uzmanı. Derin kazılarda iksa projesi (fore kazık, ankraj, palplanş), komşu yapı tespit tutanağı, hafriyat döküm izni. Grobeton, temel altı su yalıtımı ve drenaj.",
+  liste:["İksa projesi (gerekiyorsa)","Hafriyat döküm belgesi","Komşu tespit tutanağı"]},
+ {t:"Temel ve kaba inşaat",sure:"Kat başına 2–4 hafta",belge:"beton",belge2:"seviye",
+  g:"Önce temel, sonra her kat sırayla kalıp kurulur, demir bağlanır ve beton dökülür. Her betondan önce yapı denetim gelip demirleri kontrol eder ve betondan numune alır. Binanın deprem güvenliği bu aşamada belirlenir.",
+  m:"Her döküm öncesi donatı ve kalıp kontrolü, yapı denetim onayıyla beton dökümü; her döküm için TS EN 206'ya göre numune alımı ve laboratuvar sonuçları. Temel vizesi ve kat seviye tespitleri belediyeye bildirilir; hakedişler seviyeye göre ödenir. Kür süresi, kalıp alma süreleri, soğuk havada beton önlemleri. Kaba duvar, çatı ve su yalıtımı.",
+  liste:["Beton numune deney raporları","Donatı kontrol tutanakları","Temel vizesi","Seviye tespit tutanakları"]},
+ {t:"Tesisat, dış cephe ve pencereler",sure:"1–3 ay",
+  g:"Elektrik kabloları, su ve doğalgaz boruları duvarlara döşenir. Dış cephe yalıtım levhalarıyla kaplanır, pencereler takılır. Doğalgaz projesi gaz şirketine ayrıca onaylatılır.",
+  m:"Mekanik ve elektrik tesisatının proje uygunluğu, basınç testleri, topraklama ölçümü. Mantolama TS 825 ve BEP hesabındaki kalınlıklarla uygulanır; ısı köprülerine dikkat. Doğalgaz iç tesisat projesi dağıtım şirketinin onayı ve gaz açma testi. Asansör montajı ve uygunluk belgesi.",
+  liste:["Doğalgaz proje onayı","Elektrik tesisat uygunluk","Asansör uygunluk belgesi"]},
+ {t:"İnce işler",sure:"2–4 ay",
+  g:"Sıva, şap, seramik, parke, boya, iç kapılar, mutfak ve banyo yapılır. Kalitenin gözle görülen kısmı burasıdır ve fiyat en çok burada oynar.",
+  m:"İç sıva/alçı, şap ve kat arası darbe sesi yalıtımı, ıslak hacim su yalıtımı, seramik, parke, boya, iç kapılar, vitrifiye ve armatürler, mutfak dolabı. Erişilebilirlik ve ortak alan yangın önlemleri tamamlanır.",
+  liste:["Malzeme TSE/CE belgeleri","Islak hacim su testi"]},
+ {t:"İskan (yapı kullanma izni)",sure:"1–2 ay",belge:"iskan",zorunlu:"Oturmak için şart",
+  g:"Bina bitince belediye ve yapı denetim son kontrolü yapar ve oturma izni olan iskanı verir. İskan olmadan kalıcı elektrik, su ve doğalgaz aboneliği açılamaz, daireler kat mülkiyetli tapuya geçemez ve konut kredisi zorlaşır.",
+  m:"Yapı denetim iş bitirme tutanağı, SGK ilişiksizlik belgesi (asgari işçilik kontrolü), enerji kimlik belgesi, sığınak ve otopark uygunluğu, itfaiye raporu (gerekiyorsa), asansör tescili, DASK. Yapı kullanma izin harcı ödenir. Mevzuatın izin verdiği hallerde tamamlanan bloklar için kısmi iskan alınabilir.",
+  liste:["İş bitirme tutanağı","SGK ilişiksizlik belgesi","Enerji kimlik belgesi","İtfaiye raporu","DASK poliçesi"]},
+ {t:"Kat mülkiyeti ve tapu",sure:"2–6 hafta",
+  g:"Her daire için ayrı tapu çıkarılır. Kat karşılığı yaptıysanız daireler sözleşmedeki paylaşıma göre sahiplerine geçer.",
+  m:"Kat irtifakından kat mülkiyetine geçiş tapu müdürlüğünde yapılır: yönetim planı, mimari proje, bağımsız bölüm listesi ve arsa payı cetveli. Kat karşılığı sözleşmesindeki bağımsız bölüm dağıtımı burada tescil edilir.",
+  liste:["Yönetim planı","Arsa payı cetveli","İskan belgesi"]}
+];
+
+function renderSurec(x,r,T,eng){
+  const yapilan=ADIMLAR.filter((a,i)=>tamam[i]).length, pct=Math.round(yapilan/ADIMLAR.length*100);
+  $("timeline-head").innerHTML=`<h2>Yolculuğun tamamı: yaklaşık ${T.N} ay</h2>
+   <p>${eng?`Ruhsat öncesi hazırlık ~${T.H} ay, yapım ~${r.sureAy} ay (kaba ${T.K}, ince ${T.I}; ${r.katUst} kat${x.bodrum?", "+x.bodrum+" bodrum":""}), iskan ve tapu ~${T.S} ay. Hava koşulları, kür süreleri ve hakediş akışı süreyi uzatabilir.`:`Önce kâğıt işleri (arsa, proje, ruhsat) gelir, sonra inşaat, en sonda oturma izni ve tapu. Kâğıt işleri genelde düşünülenden uzun sürer; inşaat sizin bina için yaklaşık ${r.sureAy} ay.`}</p>
+   <p class="note" style="margin:0">Tamamladığınız adımları işaretleyin: ${yapilan} / ${ADIMLAR.length} adım (%${pct})</p>
+   <div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>`;
+  $("steps").innerHTML=ADIMLAR.map((a,i)=>`<li class="step${tamam[i]?" done":""}"><div class="no"><b>${i+1}</b></div><div class="body">
+    <h3>${a.t}</h3><div class="meta"><span class="pill">${a.sure}</span>${a.zorunlu?`<span class="pill warn">${a.zorunlu}</span>`:""}</div>
+    <p>${eng?a.m:a.g}</p>
+    ${eng?`<details open><summary>Gerekli belgeler</summary><ul class="plain-list">${a.liste.map(b=>`<li>${b}</li>`).join("")}</ul></details>`:`<details><summary>Teknik ayrıntıyı göster</summary><p class="note">${a.m}</p></details>`}
+    <div class="acts">
+      <label class="check"><input type="checkbox" id="adim-${i}" data-adim="${i}" ${tamam[i]?"checked":""}> Tamamlandı</label>
+      ${a.belge?`<button type="button" class="linkbtn" data-belge="${a.belge}">${BELGE_AD[a.belge]} örneğini gör</button>`:""}
+      ${a.belge2?`<button type="button" class="linkbtn" data-belge="${a.belge2}">${BELGE_AD[a.belge2]} örneğini gör</button>`:""}
+    </div>
+  </div></li>`).join("");
+}
+document.addEventListener("change",e=>{ const c=e.target.closest("[data-adim]"); if(!c) return; tamam[c.dataset.adim]=c.checked; try{localStorage.setItem("ymr-adim",JSON.stringify(tamam));}catch(err){} render(); });
+
+// ---------- belgeler ----------
+const BELGE_AD={imar:"İmar durum belgesi",kroki:"Aplikasyon / vaziyet krokisi",zemin:"Zemin etüdü sondaj logu",ruhsat:"Yapı ruhsatı",tabela:"Şantiye bilgi tabelası",beton:"Beton numune deney raporu",seviye:"Seviye tespit tutanağı",iskan:"Yapı kullanma izin belgesi",sozlesme:"Kat karşılığı sözleşmesi"};
+const A=n=>`<span class="ann">${n}</span>`;
+const F=(lbl,val,n)=>`<div><span>${lbl}${n?A(n):""}</span><b>${val}</b></div>`;
+
+function belgeKart(id,kagit,notlar,eng){
+  return `<article class="card" id="doc-${id}"><h2>${BELGE_AD[id]}</h2><div class="doc"><div>${kagit}</div>
+   <div><h3 style="margin-top:0">${eng?"Kontrol edilecekler":"Bu belgede neye bakmalısınız?"}</h3><ol class="annlist">${notlar.map((nt,i)=>`<li>${A(i+1)}<span>${eng?nt[1]:nt[0]}</span></li>`).join("")}</ol></div></div></article>`;
+}
+
+function renderBelgeler(x,r,T,eng){
+  $("belge-intro").textContent = eng
+    ? "Aşağıdaki belgeler projenizin değerleriyle doldurulmuş temsili örneklerdir. Numaralı işaretler, belge üzerinde teknik olarak kontrol etmeniz gereken alanları gösterir."
+    : "Bu belgeleri inşaat sürecinde göreceksiniz. Örnekler sizin girdiğiniz bilgilerle dolduruldu; sarı numaralar belgenin hangi kısmının ne anlama geldiğini açıklar. Kişi ve firma adları uydurmadır.";
+  $("doclist").innerHTML=Object.keys(BELGE_AD).map(k=>`<button type="button" class="btn" data-belge="${k}">${BELGE_AD[k]}</button>`).join("");
+  const adres=`${esc(x.il)} / Merkez · Örnek Mah.`, ada="1234", parsel="5";
+  const ruhsatNo="2026/0418", kats=`${x.bodrum} bodrum + ${r.katUst} zemin üstü`;
+  const bbs=r.units+(r.ticari>0?" konut + 1 dükkan":" konut");
+  let h="";
+
+  // 1 İmar durumu
+  const svgImar=krokiSVG(x,r,true);
+  h+=belgeKart("imar",`<div class="paper"><div class="ph"><h4>İmar Durum Belgesi</h4><small>Belge no: İD-2026-0772<br>Örnek Belediyesi İmar Müdürlüğü</small></div>
+    <div class="ff">${F("İl / İlçe / Mahalle",adres)}${F("Ada / Parsel",ada+" / "+parsel,1)}${F("Parsel alanı",fmtN(x.arsa)+" m²")}${F("Plan","1/1000 Uygulama İmar Planı")}</div>
+    <div class="sec">Yapılaşma koşulları</div>
+    <div class="ff">${F("Kullanım kararı",r.dukkanK?"Ticaret + konut":"Konut alanı",2)}${F("Yapı nizamı","Ayrık")}${F("TAKS",dk(x.taks),3)}${F("KAKS / Emsal",dk(x.emsal),3)}${F("Kat adedi / Hmax",x.hkat+" kat / "+nf1.format(x.hkat*x.kh)+" m",4)}</div>
+    <div class="sec">Çekme mesafeleri</div>
+    <div class="ff">${F("Ön bahçe",x.on+" m",5)}${F("Yan bahçe",x.yan+" m",5)}${F("Arka bahçe","H/2 (en az 3 m)",5)}${F("Kot alınacak nokta","Parsel cephe ortası, yol kotu")}</div>
+    <div class="sec">Plan notları</div><p style="margin:6px 0 10px" class="note">Bodrum katlarda iskan edilebilir bağımsız bölüm yapılamaz. Otopark ihtiyacı parsel içinde karşılanacaktır. ${A(6)}</p>
+    ${svgImar}</div>`,
+   [["Arsanızın tapudaki adres numarası. Tapunuzdakiyle aynı olmalı.","Ada/parsel tapu ve TAKBİS ile aynı mı? İfraz/tevhit veya yola terk şerhi var mı?"],
+    ["Arsaya ne tür bina yapılabileceği: konut, ticaret, sanayi gibi.","Kullanım kararı planla uyumlu mu; karma kullanımda konut oranı sınırı var mı?"],
+    [`Arsaya ne kadar büyük bina yapılabileceğini belirleyen iki sayı. Sizin arsanızda toplam ${fmtN(r.izinliEmsal)} m², tabanda ${fmtN(r.izinliTaban)} m².`,`Emsal ${dk(x.emsal)} → ${fmtN(r.izinliEmsal)} m²; TAKS ${dk(x.taks)} → ${fmtN(r.izinliTaban)} m². Ayrık nizamda planda yazmıyorsa TAKS ≤ 0,40 (01.07.2026). Emsal harici alanlar ≤ %30.`],
+    ["Binanın en fazla kaç kat ve kaç metre olabileceği.","Hmax ve kat adedi birlikte verilmişse ikisi de sağlanmalı; saçak seviyesi ve su basman kotu tanımına dikkat."],
+    ["Binanın yola ve komşulara ne kadar uzak durması gerektiği. Çizimdeki taralı alanın dışına bina yapılamaz.","Arka bahçe H/2 kuralı yüksek binada taban alanını daraltır; köşe parselde iki ön cephe olabilir."],
+    ["Bu arsaya özel ek kurallar. Mutlaka okuyun; bazen kat sayısını veya kullanımı sınırlar.","Plan notları yönetmeliğe göre önceliklidir; ihtilaf halinde belediyeden yazılı görüş alın."]],eng);
+
+  // 2 Kroki
+  h+=belgeKart("kroki",`<div class="paper"><div class="ph"><h4>Aplikasyon / Vaziyet Krokisi</h4><small>Ölçek ≈ 1/500<br>Lisanslı Harita Bürosu (örnek)</small></div>${krokiSVG(x,r,false)}
+    <div class="ff">${F("Parsel köşe koordinatları","ITRF96 / 3° dilim",1)}${F("Bina oturumu",fmtN(r.oturum)+" m²",2)}${F("Röper noktaları","R1, R2, R3",3)}</div></div>`,
+   [["Arsanın köşe noktaları uydu tabanlı koordinatlarla işaretlenir; sınır anlaşmazlığını önler.","Köşe koordinatları kadastro ile uyumlu mu; tecviz sınırları içinde mi?"],
+    ["Binanın arsaya oturacağı yer. Çekme çizgilerinin içinde kalmalı.","Bina köşeleri ruhsat projesindeki vaziyet planıyla aynı mı; aplikasyon tutanağı yapı denetimce imzalandı mı?"],
+    ["Sabit referans noktaları; kazıdan sonra binanın yerini tekrar bulmak için kullanılır.","Röperli kroki temel vizesinden önce belediyeye verilir; kot farkları kontrol edilir."]],eng);
+
+  // 3 Zemin
+  h+=belgeKart("zemin",`<div class="paper"><div class="ph"><h4>Sondaj Logu · SK-1</h4><small>Zemin ve Temel Etüt Raporu eki<br>Derinlik 15,0 m</small></div>${zeminSVG(x)}</div>`,
+   [["Toprağın katmanları: yukarıdan aşağı neyle karşılaşılacağı.","Katman tanımları USCS sınıflamasıyla verilmiş mi; numune derinlikleri ve laboratuvar deneyleri yeterli mi?"],
+    ["Darbe sayısı (SPT). Sayı büyüdükçe zemin daha sağlamdır.",`SPT-N düzeltmeleri (N60, (N1)60) yapılmış mı? İlk 30 m için Vs30 ile birlikte TBDY 2018 zemin sınıfı: ${ZEMIN[x.zemin].sinif}.`],
+    ["Yeraltı suyunun seviyesi. Yüksekse bodrumda su yalıtımı ve drenaj pahalılaşır.","Yeraltı su seviyesi mevsimsel değişimi; temel altı drenaj ve perde su yalıtım detayı; sıvılaşma analizi (gevşek kum + yüksek su)."],
+    ["Raporun sonucu: zemin sınıfı ve temele dair öneri. Statik proje buna göre çizilir.","Önerilen temel tipi, emniyetli taşıma gücü, yatak katsayısı ve oturma hesapları statik projeye doğru aktarılmış mı?"]],eng);
+
+  // 4 Ruhsat
+  h+=belgeKart("ruhsat",`<div class="paper"><div class="ph"><h4>Yapı Ruhsatı</h4><small>Ruhsat no: ${ruhsatNo}<br>Örnek Belediyesi</small></div>
+    <div class="sec">Yapının yeri</div><div class="ff">${F("Adres",adres)}${F("Ada / Parsel",ada+" / "+parsel)}${F("Yapı sahibi","Ad Soyad (yapı sahibi)",1)}</div>
+    <div class="sec">Yapının özellikleri</div><div class="ff">${F("Ruhsat türü","Yeni yapı",2)}${F("Yapı sınıfı / grubu",r.sK,3)}${F("Toplam inşaat alanı",fmtN(r.toplamAlan)+" m²",4)}${F("Yapı yaklaşık maliyeti",fmtTL(r.YYA),4)}${F("Kat adedi",kats)}${F("Bağımsız bölüm",bbs)}${F("Yapı yüksekliği",nf1.format(r.h)+" m")}${F("Taşıyıcı sistem","Betonarme karkas")}${F("Isıtma","Bireysel doğalgaz kombi")}</div>
+    <div class="sec">Sorumlular</div><div class="ff">${F("Mimar","Mimar Ad Soyad · oda sicil",5)}${F("İnşaat müh. (statik)","Ad Soyad · oda sicil",5)}${F("Makine müh.","Ad Soyad")}${F("Elektrik müh.","Ad Soyad")}${F("Yapı denetim kuruluşu","Örnek Yapı Denetim A.Ş.",6)}${F("Yapı müteahhidi","Örnek İnşaat Ltd. · YAMBİS no",6)}${F("Şantiye şefi","İnş. Müh. Ad Soyad",6)}</div>
+    <div class="ff" style="margin-top:10px">${F("Ruhsat tarihi","…/…/2026",7)}${F("Başlama son tarihi","Ruhsattan itibaren 2 yıl",7)}${F("Onay","İmar Müdürü (imza)")}</div></div>`,
+   [["Ruhsat kimin adına düzenlendi. Kat karşılığında genelde arsa sahipleri adına çıkar.","Tüm hissedarlar ve vekaletler doğru mu; kat karşılığında arsa sahipleri yapı sahibi sıfatıyla yer alır."],
+    ["Yeni yapı mı, tadilat mı, ek kat mı olduğu.","Ruhsat türü ile harç ve yapı denetim bedeli hesabı uyumlu olmalı."],
+    ["Bakanlığın bina türüne verdiği sınıf; proje ve denetim ücretleri buna göre hesaplanır.",`Tebliğ 2026: ${r.sK} = ${fmtTL(BM[r.sK])}/m². Yanlış sınıf, proje ve denetim bedelini doğrudan değiştirir.`],
+    ["Binanın resmi büyüklüğü ve resmi maliyeti. Bu maliyet piyasa fiyatı değildir; harç ve ücretlerin hesabında kullanılır.",`${fmtN(r.toplamAlan)} m² × birim maliyet = ${fmtKisa(r.YYA)}. Yapı denetim bedeli bunun en az %1,5'i (${fmtKisa(r.denetim)}).`],
+    ["Projeleri çizen ve imzalayan mühendisler.","Müelliflerin oda kayıtları güncel mi; statik müellifi bina yükseklik sınıfına göre yetkili mi?"],
+    ["İnşaatı yapan ve denetleyen taraflar. Her birinin imzası ve sorumluluğu ayrıdır.","Müteahhidin yetki belgesi grubu iş tutarını karşılıyor mu; şantiye şefi aynı anda kaç şantiyede görevli?"],
+    ["Ruhsat aldıktan sonra 2 yıl içinde inşaata başlamazsanız ruhsat geçersiz olur.","2 yılda başlanmalı, başlandıktan sonra 5 yılda bitirilmeli; aksi halde yenileme ve güncel mevzuata uyum gerekir."]],eng);
+
+  // 5 Tabela
+  h+=belgeKart("tabela",`<div class="sign"><h4>Yapı Bilgi Tabelası</h4><dl>
+    <dt>İşin adı ${A(1)}</dt><dd>${r.units} daireli ${esc(r.tipAd)} inşaatı</dd>
+    <dt>Ada / Parsel</dt><dd>${ada} / ${parsel}</dd>
+    <dt>Ruhsat tarih / no ${A(2)}</dt><dd>…/…/2026 · ${ruhsatNo}</dd>
+    <dt>İnşaat alanı / kat</dt><dd>${fmtN(r.toplamAlan)} m² · ${kats}</dd>
+    <dt>Yapı sahibi</dt><dd>Ad Soyad</dd>
+    <dt>Müteahhit ${A(3)}</dt><dd>Örnek İnşaat Ltd. · tel</dd>
+    <dt>Yapı denetim ${A(3)}</dt><dd>Örnek Yapı Denetim A.Ş. · izin belge no</dd>
+    <dt>Şantiye şefi</dt><dd>İnş. Müh. Ad Soyad</dd>
+    <dt>Proje müellifleri</dt><dd>Mimar · İnş. · Mak. · Elk. Müh.</dd></dl>
+    <div class="pictos" aria-label="İş güvenliği işaretleri">${A(4)}<span>BARET<br>ZORUNLU</span><span>YELEK<br>ZORUNLU</span><span>İŞ<br>AYAKKABISI</span><span class="dng">YETKİSİZ<br>GİRİLMEZ</span></div></div>`,
+   [["Şantiyenin girişinde ne yapıldığını herkesin görebileceği tabela. Yasal zorunluluktur.","Tabela ruhsatla birlikte şantiye girişinde, okunur boyutta asılı olmalı; yoksa yapı tatil tutanağı riski."],
+    ["Ruhsat numarası. Komşular ve belediye bu numarayla inşaatın yasal olduğunu kontrol eder.","Ruhsat no ve tarih e-Devlet / belediye sorgusuyla eşleşmeli; tadilat ruhsatı varsa o da yazılmalı."],
+    ["Sorun olduğunda arayacağınız kişiler.","Yapı denetim kuruluşu izin belge numarası ve denetçi mühendisler; şikâyet hattı."],
+    ["İş güvenliği işaretleri. Şantiyeye girerken baret ve yelek takın.","6331 sayılı İSG Kanunu kapsamında risk değerlendirmesi, acil durum planı ve işaretler; iskele ve kenar korumaları."]],eng);
+
+  // 6 Beton
+  const k28=[42.6,44.1,40.8], k7=[29.3,30.8,28.6], fcm=(k28[0]+k28[1]+k28[2])/3;
+  h+=belgeKart("beton",`<div class="paper"><div class="ph"><h4>Beton Basınç Dayanımı Deney Raporu</h4><small>Örnek Yapı Malzemeleri Lab.<br>Rapor: BT-26-1187</small></div>
+    <div class="ff">${F("Döküm yeri",(r.katUst>=2?"2. normal kat":"Zemin kat")+" döşeme + kiriş",1)}${F("Beton sınıfı","C30/37",2)}${F("Döküm miktarı",fmtN(r.oturum*0.32)+" m³")}${F("Numune","15 cm küp, 6 adet")}</div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Numune</th><th class="n">Yaş (gün)</th><th class="n">Yük (kN)</th><th class="n">Dayanım (MPa)</th></tr></thead><tbody>
+    ${k7.map((v,i)=>`<tr><td>K-${i+1}</td><td class="n">7</td><td class="n">${nf1.format(v*22.5)}</td><td class="n">${nf1.format(v)}</td></tr>`).join("")}
+    ${k28.map((v,i)=>`<tr><td>K-${i+4}</td><td class="n">28</td><td class="n">${nf1.format(v*22.5)}</td><td class="n">${nf1.format(v)}</td></tr>`).join("")}
+    <tr class="tot"><td>28 gün ortalama ${A(3)}</td><td></td><td></td><td class="n">${nf1.format(fcm)}</td></tr></tbody></table></div>
+    <p style="margin:8px 0 0"><b>Sonuç: UYGUN</b> ${A(4)}</p></div>`,
+   [["Betonun binanın hangi bölümüne döküldüğü. Her kat ve temel için ayrı rapor olur.","Döküm yeri ve miktarı irsaliye ve beton döküm tutanağıyla eşleşmeli; her 100–150 m³ veya her döküm için numune."],
+    ["Projede istenen beton dayanımı. C30/37, deprem bölgelerinde yaygın kullanılan sınıftır.","Proje beton sınıfı TBDY 2018 asgarisinin (C25) üstünde olmalı; irsaliyede sınıf, su/çimento oranı ve kıvam kontrol edilir."],
+    ["Laboratuvarda 28 gün sonra kırılan küplerin ortalama dayanımı.",`TS EN 206 ilk üretim kriteri (n=3, küp): fcm ≥ fck,küp + 4 = 41 MPa ve her sonuç ≥ fck,küp − 4 = 33 MPa. Ortalama ${nf1.format(fcm)} MPa, en düşük ${nf1.format(Math.min(...k28))} MPa.`],
+    ["Uygun değilse bina için ek inceleme (karot) yapılır ve gerekirse güçlendirme istenir.","Uygunsuzlukta yapı denetim karot alır; sonuç yetersizse statik yeniden değerlendirme ve güçlendirme projesi."]],eng);
+
+  // 7 Seviye
+  const sev=[["Temel üst kotu",8],["Bodrum ve zemin kat karkası",18],["Kaba karkas tamamlandı",35],["Duvar ve çatı",45],["Tesisat, sıva, doğrama",65],["İnce işler",85],["İş bitimi / iskan",100]];
+  h+=belgeKart("seviye",`<div class="paper"><div class="ph"><h4>Seviye Tespit Tutanağı</h4><small>Yapı Denetim Sistemi (örnek)<br>Ruhsat ${ruhsatNo}</small></div>
+    <div class="tbl"><table><thead><tr><th>Seviye ${A(1)}</th><th class="n">Tamamlanma ${A(2)}</th><th class="n">Hakediş tutarı ${A(3)}</th></tr></thead><tbody>
+    ${sev.map(([a,p],i)=>`<tr><td>${a}</td><td class="n">%${p}</td><td class="n">${fmtKisa(r.arsaHaric*(p-(i?sev[i-1][1]:0))/100)}</td></tr>`).join("")}
+    </tbody></table></div><p class="note" style="margin:8px 0 0">İmzalar: Yapı sahibi · Müteahhit · Şantiye şefi · Yapı denetim ${A(4)}</p></div>`,
+   [["İnşaatın ulaştığı aşama. Her aşamada yapı denetim gelip kontrol eder.","Seviyeler Yapı Denetim Sistemi'ne işlenir; temel vizesi ve kat seviyeleri belediyeye bildirilir."],
+    ["İşin yüzde kaçının bittiği.","Yüzdeler yapı denetim hakediş oranlarıyla örtüşmeli; burada örnek amaçlı maliyet payına göre verildi."],
+    ["Bu aşamada ödenecek tutar (örnek). Parayı işi görmeden peşin vermeyin.","Müteahhit hakedişi seviye tespitine bağlanmalı; kat karşılığında tapu devri de aşamalara bağlanır."],
+    ["Dört tarafın imzası olmadan aşama kabul edilmez.","Seviye tespitinde eksik iş listesi eklenmeli; anlaşmazlıkta tutanak şerhli imzalanır."]],eng);
+
+  // 8 İskan
+  h+=belgeKart("iskan",`<div class="paper"><div class="ph"><h4>Yapı Kullanma İzin Belgesi</h4><small>Belge no: YKİ-2027-…<br>Örnek Belediyesi</small></div>
+    <div class="sec">Adres</div><div class="ff">${F("İl / İlçe / Mahalle",adres)}${F("Cadde / Sokak / Dış kapı no","Örnek Sok. No: 12",1)}${F("Ada / Parsel",ada+" / "+parsel)}</div>
+    <div class="sec">Ruhsat bilgisi</div><div class="ff">${F("İlk ruhsat tarih / no","…/…/2026 · "+ruhsatNo)}${F("Son ruhsat","—")}</div>
+    <div class="sec">Yapı bilgileri</div><div class="ff">${F("Toplam inşaat alanı",fmtN(r.toplamAlan)+" m²",2)}${F("Yol altı / yol üstü kat",x.bodrum+" / "+r.katUst)}${F("Yapı sınıfı",r.sK)}${F("Taşıyıcı sistem","Betonarme")}${F("Duvar dolgu","Gazbeton / tuğla")}${F("Isıtma / sıcak su","Doğalgaz / kombi")}${F("Su / atık su","Şebeke / kanalizasyon")}</div>
+    <div class="sec">Bağımsız bölümler</div><div class="ff">${F("Konut",r.units+" adet · "+r.dm.yatak+"+1",3)}${F("İşyeri",r.ticari>0?"1 adet":"—")}${F("Otopark",r.otoparkGerek+" araç",3)}</div>
+    <div class="ff" style="margin-top:10px">${F("Yapı denetim iş bitirme","Tutanak no",4)}${F("SGK ilişiksizlik","Belge tarihi",4)}${F("Onay kodu","Belge doğrulama",5)}</div></div>`,
+   [["Binanın resmi adresi. Elektrik, su, doğalgaz aboneliği ve ikametgâh bu adresle açılır.","Adres kodu (UAVT) Nüfus ve Vatandaşlık İşleri'nin adres sistemine işlenmiş olmalı."],
+    ["Bitmiş binanın ölçülen alanı. Ruhsattakiyle aynı olmalı.","Ruhsat ile uygulama arasında alan farkı varsa tadilat ruhsatı gerekir; aksi halde iskan verilmez."],
+    ["Dairelerin ve otoparkın kayıtlı sayısı. Tapular bu sayıya göre çıkar.","Bağımsız bölüm listesi yönetim planı ve arsa payı cetveliyle uyumlu olmalı."],
+    ["İskanın ön şartları: yapı denetimin işi bitirdiğini ve işçilerin sigortasının tam ödendiğini gösterir.",`SGK asgari işçilik kontrolü; eksik bildirimde fark prim çıkar${x.model==="kendi"?` (bu projede ≈ ${fmtKisa(r.gruplar.find(g=>g.id==="resmi").items.find(i=>i.key==="sgk")?.tl||0)})`:""}.`],
+    ["Belgenin sahte olmadığını doğrulamak için kod.","Belgeyi e-Devlet / belediye doğrulama hizmetinden kontrol edin."]],eng);
+
+  // 9 Sözleşme
+  const aD=r.units*x.pay;
+  h+=belgeKart("sozlesme",`<div class="paper"><div class="ph"><h4>Arsa Payı Karşılığı İnşaat Sözleşmesi</h4><small>Noter düzenleme şeklinde<br>Madde başlıkları (örnek)</small></div>
+    <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+     <li><b>Taraflar</b> · arsa sahipleri ve yüklenici (müteahhit)</li>
+     <li><b>Arsanın tanımı</b> · ${ada} ada ${parsel} parsel, ${fmtN(x.arsa)} m²</li>
+     <li><b>Paylaşım</b> · arsa sahibi %${Math.round(x.pay*100)} (${nf1.format(aD)} daire), yüklenici %${Math.round((1-x.pay)*100)} ${A(1)}</li>
+     <li><b>Bağımsız bölüm listesi</b> · hangi kat, hangi cephe kime ${A(2)}</li>
+     <li><b>Teknik şartname</b> · ${KALITE[x.kalite].ad.toLowerCase()} kalite; malzeme marka ve modelleri ${A(3)}</li>
+     <li><b>Süre</b> · ruhsattan itibaren ${r.sureAy+3} ay; gecikme cezası aylık kira bedeli ${A(4)}</li>
+     <li><b>Tapu devri</b> · yüklenici paylarının seviyeye bağlı devri ${A(5)}</li>
+     <li><b>Teminat</b> · banka teminat mektubu veya ipotek</li>
+     <li><b>Masraflar</b> · ruhsat, proje, yapı denetim, iskan, abonelik kimde</li>
+     <li><b>Fesih ve uyuşmazlık</b> · yetkili mahkeme, bilirkişi</li></ol></div>`,
+   [["Dairelerin ne oranda paylaşılacağı. Kat karşılığı sekmesinde bu oranın adil olup olmadığını hesaplayabilirsiniz.","Pay oranı alan bazında mı, adet bazında mı? Dükkan ve otopark paylaşımı ayrıca yazılmalı."],
+    ["Hangi dairenin kime kalacağı. Kat ve cephe farkı değeri değiştirir; kura veya liste ile netleştirin.","Bağımsız bölüm numaraları mimari projeye atıfla yazılmalı; proje değişirse dağıtım kuralı belirlenmeli."],
+    ["Kullanılacak malzemelerin listesi. Yazılmayan her şey en ucuzuyla yapılabilir.","Teknik şartnamede mantolama kalınlığı, doğrama sistemi, beton sınıfı, asansör, kombi markası net olmalı."],
+    ["Teslim tarihi ve gecikirse ödenecek ceza. Bu madde sizi korur.","Gecikme cezası ve arsa sahibine ödenecek kira yardımı; mücbir sebep tanımı dar tutulmalı."],
+    ["Müteahhide tapu, iş ilerledikçe parça parça verilmeli. Hepsini başta vermek en büyük risktir.","Örnek: temel %10, karkas %40, iskan %50 gibi seviye bağlı devir; teminat iade şartları."]],eng);
+
+  $("docs").innerHTML=h;
+}
+
+function krokiSVG(x,r,mini){
+  const A0=Math.max(x.arsa, r.oturum*1.5, 100);
+  const pw=Math.sqrt(A0/1.5), pd=pw*1.5; // genişlik × derinlik
+  const on=x.on, yan=x.yan, arka=Math.max(3,r.h/2);
+  const bwMax=Math.max(0,pw-2*yan), bdMax=Math.max(0,pd-on-arka);
+  let bw=Math.min(bwMax*0.95,Math.sqrt(r.oturum*0.8)), bd=r.oturum/Math.max(bw,1);
+  if(bd>bdMax*0.98 && bwMax>bw){ bw=Math.min(bwMax, r.oturum/Math.max(bdMax*0.98,1)); bd=r.oturum/bw; }
+  const sigmaz = bw>bwMax+0.01 || bd>bdMax+0.01;
+  const W=mini?440:480, Hs=mini?300:400, m=40;
+  const sc=Math.min((W-2*m)/pw,(Hs-2*m-22)/pd);
+  const ox=(W-pw*sc)/2, oy=m+22, X=v=>ox+v*sc, Y=v=>oy+v*sc;
+  const bx=(pw-bw)/2, by=on;
+  let s=`<svg class="docsvg" viewBox="0 0 ${W} ${Hs}" role="img" aria-label="Parsel ve bina oturumu krokisi">
+   <defs><pattern id="hatch${mini?"m":"k"}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" style="stroke:var(--line)" stroke-width="2"/></pattern></defs>
+   <rect x="${X(-4)}" y="${oy-22}" width="${(pw+8)*sc}" height="18" style="fill:var(--sunk)"/><text x="${W/2}" y="${oy-9}" text-anchor="middle" font-size="11">YOL (cephe)</text>
+   <rect x="${X(0)}" y="${Y(0)}" width="${pw*sc}" height="${pd*sc}" fill="url(#hatch${mini?"m":"k"})" style="stroke:var(--ink)" stroke-width="2"/>
+   <rect x="${X(yan)}" y="${Y(on)}" width="${bwMax*sc}" height="${bdMax*sc}" style="fill:var(--paper);stroke:var(--accent)" stroke-dasharray="5 4" stroke-width="1.5"/>
+   <rect x="${X(bx)}" y="${Y(by)}" width="${bw*sc}" height="${bd*sc}" style="fill:${sigmaz?"var(--bad)":"var(--accent)"};opacity:.85"/>
+   <text x="${X(bx+bw/2)}" y="${Y(by+bd/2)+4}" text-anchor="middle" font-size="11" style="fill:var(--accent-ink);font-weight:600">BİNA ${fmtN(r.oturum)} m²</text>
+   <text x="${X(pw/2)}" y="${Y(on/2)+4}" text-anchor="middle" font-size="10">ön ${on} m</text>
+   <text x="${X(yan/2)}" y="${Y(pd/2)}" text-anchor="middle" font-size="10" transform="rotate(-90 ${X(yan/2)} ${Y(pd/2)})">yan ${yan} m</text>
+   <text x="${X(pw/2)}" y="${Y(pd-arka/2)+4}" text-anchor="middle" font-size="10">arka ${nf1.format(arka)} m</text>
+   <text x="${X(pw/2)}" y="${Y(pd)+16}" text-anchor="middle" font-size="10">${nf1.format(pw)} m × ${nf1.format(pd)} m ≈ ${fmtN(pw*pd)} m²</text>
+   <g transform="translate(${W-24},${Hs-40})"><polygon points="0,-14 6,6 0,2 -6,6" style="fill:var(--ink)"/><text x="0" y="20" text-anchor="middle" font-size="10">K</text></g>`;
+  if(!mini){ [[0,0],[pw,0],[pw,pd],[0,pd]].forEach(([a,b],i)=>{ s+=`<circle cx="${X(a)}" cy="${Y(b)}" r="4" style="fill:var(--mark);stroke:var(--ink)"/><text x="${X(a)+(a?8:-8)}" y="${Y(b)+(b?12:-6)}" text-anchor="${a?"start":"end"}" font-size="10">P${i+1}</text>`; });
+    s+=`<g><circle cx="${X(-2)}" cy="${Y(pd*0.6)}" r="4" style="fill:var(--surface);stroke:var(--ink)"/><text x="${X(-2)-6}" y="${Y(pd*0.6)+4}" text-anchor="end" font-size="10">R1</text></g>`; }
+  s+=`</svg>`;
+  if(sigmaz) s+=`<p class="note" style="color:var(--bad);margin:6px 0 0">Bina oturumu çekme mesafeleri içine sığmıyor; arsa ölçüleri veya daire düzeni gözden geçirilmeli.</p>`;
+  return s;
+}
+
+function zeminSVG(x){
+  const L={
+    iyi:[[0,1.0,"Bitkisel toprak / dolgu","dolgu"],[1.0,4.5,"Sıkı kumlu çakıl (GW)","cakil"],[4.5,15,"Ayrışmış kireçtaşı (kaya)","kaya"]],
+    orta:[[0,1.5,"Dolgu","dolgu"],[1.5,6.0,"Katı siltli kil (CL)","kil"],[6.0,15,"Sıkı kum-çakıl (SW-GW)","cakil"]],
+    zayif:[[0,2.5,"Dolgu (moloz karışık)","dolgu"],[2.5,9.0,"Yumuşak kil (CH)","kil"],[9.0,15,"Orta sıkı siltli kum (SM)","kum"]]}[x.zemin];
+  const spt={iyi:[8,38,45,50,"R","R","R","R","R"],orta:[6,14,18,22,26,34,40,44,48],zayif:[3,4,5,6,7,8,14,18,22]}[x.zemin];
+  const yass={iyi:null,orta:6.5,zayif:2.0}[x.zemin];
+  const W=480,Hs=440,top=36,ph=380,dx=82,lw=70,y=d=>top+d/15*ph;
+  let s=`<svg class="docsvg" viewBox="0 0 ${W} ${Hs}" role="img" aria-label="Sondaj logu">
+   <defs>
+    <pattern id="p-dolgu" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" style="fill:var(--sunk)"/><path d="M1 8 L4 3 L7 8" style="fill:none;stroke:var(--muted)" stroke-width="1"/></pattern>
+    <pattern id="p-kil" width="10" height="6" patternUnits="userSpaceOnUse"><rect width="10" height="6" style="fill:var(--accent-soft)"/><line x1="0" y1="3" x2="10" y2="3" style="stroke:var(--accent)" stroke-width="1"/></pattern>
+    <pattern id="p-kum" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" style="fill:var(--paper)"/><circle cx="2" cy="2" r="1" style="fill:var(--muted)"/><circle cx="6" cy="6" r="1" style="fill:var(--muted)"/></pattern>
+    <pattern id="p-cakil" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" style="fill:var(--paper)"/><circle cx="4" cy="4" r="2.6" style="fill:none;stroke:var(--muted)"/><circle cx="9.5" cy="9" r="1.6" style="fill:none;stroke:var(--muted)"/></pattern>
+    <pattern id="p-kaya" width="14" height="10" patternUnits="userSpaceOnUse"><rect width="14" height="10" style="fill:var(--sunk)"/><path d="M0 0 H14 M0 5 H14 M4 0 V5 M11 5 V10" style="stroke:var(--muted)" stroke-width="1"/></pattern>
+   </defs>
+   <text x="${dx-10}" y="${top-14}" font-size="10" text-anchor="end" style="font-weight:700">DERİNLİK (m)</text><text x="${dx+lw/2}" y="${top-14}" font-size="10" text-anchor="middle" style="font-weight:700">LOG ①</text><text x="${dx+lw+10}" y="${top-14}" font-size="10" style="font-weight:700">TANIM</text><text x="${W-62}" y="${top-14}" font-size="10" text-anchor="middle" style="font-weight:700">SPT-N ②</text>`;
+  for(let d=0;d<=15;d+=1.5){ s+=`<line x1="${dx-6}" x2="${dx}" y1="${y(d)}" y2="${y(d)}" style="stroke:var(--ink)"/><text x="${dx-10}" y="${y(d)+4}" font-size="10" text-anchor="end">${nf1.format(d)}</text>`; }
+  L.forEach(([a,b,ad,p])=>{ s+=`<rect x="${dx}" y="${y(a)}" width="${lw}" height="${y(b)-y(a)}" fill="url(#p-${p})" style="stroke:var(--ink)"/><text x="${dx+lw+10}" y="${(y(a)+y(b))/2+4}" font-size="11">${ad}</text>`; });
+  spt.forEach((v,i)=>{ const d=1.5*(i+1)-0.5; s+=`<circle cx="${W-80}" cy="${y(d)}" r="3" style="fill:var(--ink)"/><text x="${W-70}" y="${y(d)+4}" font-size="11">${v}</text>`; });
+  if(yass!==null) s+=`<line x1="${dx-12}" x2="${dx+lw+150}" y1="${y(yass)}" y2="${y(yass)}" style="stroke:var(--s1)" stroke-width="2" stroke-dasharray="6 4"/><text x="${dx+lw+152}" y="${y(yass)+4}" font-size="10" style="fill:var(--s1);font-weight:700">YASS ${nf1.format(yass)} m ③</text>`;
+  else s+=`<text x="${dx+lw+10}" y="${y(14.2)}" font-size="10" style="fill:var(--s1)">Yeraltı suyuna rastlanmadı ③</text>`;
+  s+=`<text x="${dx}" y="${Hs-8}" font-size="11" style="font-weight:700">Yerel zemin sınıfı (TBDY 2018): ${ZEMIN[x.zemin].sinif} ④</text></svg>`;
+  return s;
+}
+
+// ---------- kat karşılığı ----------
+function renderKK(x,r,eng){
+  const pay=x.pay, net=r.netSatilabilir, fiyat=x.satis;
+  const arsaDaire = r.units*pay, mutDaire=r.units-arsaDaire;
+  const maliyet = r.arsaHaric;
+  const hasilat = net*(1-pay)*fiyat;
+  const kar = hasilat-maliyet, marj = maliyet>0?kar/maliyet:0;
+  const basaBas = net*(1-pay)>0 ? maliyet/(net*(1-pay)) : 0;
+  const kritik = fiyat>0 ? Math.max(0,1-maliyet/(net*fiyat)) : 0;
+  const maxPay = fiyat>0 ? Math.max(0,1-maliyet*1.25/(net*fiyat)) : 0;
+  const arsaSahibiDeger = net*pay*fiyat;
+  let yorum;
+  if(r.units<2) yorum="Tek konutlu yapılarda kat karşılığı pek uygulanmaz; bu hesap yalnızca fikir vermek içindir.";
+  else if(marj<0) yorum="Bu oranla müteahhit zarar eder. Ya arsa sahibinin payı düşmeli ya da bölgedeki satış fiyatları daha yüksek olmalı.";
+  else if(marj<0.2) yorum="Müteahhit için kâr düşük ve riskli; ciddi müteahhitler bu oranla girmek istemeyebilir veya kaliteden kısabilir.";
+  else if(marj<0.45) yorum="Her iki taraf için makul bir anlaşma görünüyor.";
+  else yorum="Müteahhit için çok kârlı görünüyor; arsa sahibi olarak daha yüksek pay isteyebilirsiniz.";
+  $("kk").innerHTML=`<h2>Kat karşılığı hesabı</h2>
+   <p>${eng?"Arsa sahibi arsayı, müteahhit yapım maliyetini koyar; bağımsız bölümler sözleşmedeki orana göre paylaşılır. Müteahhit maliyetine arsa bedeli girmez; proje, ruhsat, denetim ve KDV girer.":"Arsa sahibi arsasını verir, müteahhit binayı kendi parasıyla yapar, daireler aralarında paylaşılır. Aşağıda bu anlaşmanın iki taraf için ne anlama geldiğini görebilirsiniz."}</p>
+   <div class="tbl"><table><tbody>
+    <tr><td>Toplam satılabilir net alan</td><td class="n">${fmtN(net)} m²</td></tr>
+    <tr><td>Arsa sahibine kalan daire</td><td class="n">${nf1.format(arsaDaire)} daire (%${Math.round(pay*100)})</td></tr>
+    <tr><td>Müteahhide kalan daire</td><td class="n">${nf1.format(mutDaire)} daire</td></tr>
+    <tr><td>Arsa sahibinin eline geçen konutların değeri</td><td class="n">${fmtKisa(arsaSahibiDeger)}</td></tr>
+    <tr class="grp"><td>Müteahhit</td><td></td></tr>
+    <tr><td>Yapım maliyeti (arsa hariç)</td><td class="n">${fmtKisa(maliyet)}</td></tr>
+    <tr><td>Satış geliri (${fmtTL(fiyat)}/m²)</td><td class="n">${fmtKisa(hasilat)}</td></tr>
+    <tr class="tot"><td>Müteahhit kârı</td><td class="n" style="color:var(${kar<0?"--bad":"--good"})">${kar<0?"✕ ":"✓ "}${fmtKisa(kar)} (%${Math.round(marj*100)})</td></tr>
+    <tr><td>Kritik oran: müteahhidin zarar etmediği en yüksek arsa payı</td><td class="n">%${Math.round(kritik*100)}</td></tr>
+    <tr class="only-eng"><td>Müteahhit başa baş satış fiyatı</td><td class="n">${fmtTL(basaBas)}/m²</td></tr>
+    <tr class="only-eng"><td>%25 kâr hedefiyle verilebilecek en yüksek arsa payı</td><td class="n">%${Math.round(maxPay*100)}</td></tr>
+   </tbody></table></div>
+   <p class="verdict" style="margin-top:12px">${yorum}</p>
+   <p class="note">${eng?"Satış KDV'si, emlak komisyonu, finansman maliyeti (inşaat süresince bağlanan sermaye) ve satış süresi bu tabloda yok; nakit akışı için Ödeme takvimi sekmesine bakın.":"Sözleşmeyi noterde düzenleme şeklinde \"arsa payı karşılığı inşaat sözleşmesi\" olarak yapın; teslim tarihi, gecikme cezası, hangi dairenin kime kalacağı ve malzeme listesi yazsın."} <button type="button" class="linkbtn" data-belge="sozlesme">Sözleşme örneğini gör</button></p>`;
+}
+
+// ---------- özet kopyala ----------
+$("kopyala").addEventListener("click",async()=>{
+  const r=sonR,x=r.x,T=sonT;
+  const satir=[`Yapı Maliyet Rehberi · ${x.il} · ${r.units} daireli ${r.tipAd} (${r.dm.yatak}+1, net ${nf1.format(r.net)} m², ${KALITE[x.kalite].ad})`,
+    `İnşaat alanı: ${fmtN(r.toplamAlan)} m² · süre ~${r.sureAy} ay (başlangıçtan tapuya ~${T.N} ay)`,
+    ...r.gruplar.map(g=>`${g.ad}: ${fmtTL(g.tl)}`),
+    `TOPLAM: ${fmtTL(r.toplam)} (arsa hariç ${fmtTL(r.arsaHaric)}; m² başına ${fmtTL(r.arsaHaric/r.toplamAlan)})`,
+    `Aylık %${dk(x.artis)} fiyat artışıyla: ${fmtTL(T.artisliToplam)}`,
+    `Not: Ekim 2026 fiyat seviyesinde tahmindir; teklif ve resmi kurum teyidi gerekir.`].join("\n");
+  const b=$("kopyala");
+  try{ await navigator.clipboard.writeText(satir); b.textContent="Özet kopyalandı"; }
+  catch(e){ const ta=document.createElement("textarea"); ta.value=satir; ta.style.width="100%"; ta.rows=8; b.after(ta); ta.select(); b.textContent="Metni seçip kopyalayın"; }
+  setTimeout(()=>{b.textContent="Özeti kopyala";},2500);
+});
+
+// ---------- sözlük ----------
+const SOZLUK=[["Net alan","Evin içinde kullandığınız alan. Duvarlar ve ortak alanlar dahil değildir."],["Brüt alan","Net alana duvarlar ve dairenizin ortak alanlardaki payı eklenmiş hali. Fiyatlar çoğunlukla brüt m² üzerinden konuşulur."],["Kaba inşaat","Binanın iskeleti: temel, kolonlar, kirişler, döşemeler, duvarlar ve çatı."],["İnce inşaat","Evi oturulur yapan işler: sıva, boya, seramik, parke, mutfak, banyo, kapılar."],["İmar durumu","Belediyenin arsanıza ne büyüklükte ve kaç katlı bina yapılabileceğini gösteren belgesi."],["Emsal (KAKS)","Arsa alanıyla çarpılınca yapabileceğiniz toplam inşaat alanını veren sayı. 600 m² arsa × 1,5 emsal = 900 m²."],["TAKS","Binanın arsada kaplayabileceği taban alanının oranı. 0,35 ise 600 m² arsada taban en fazla 210 m²."],["Emsal harici alan","Merdiven, asansör, otopark, sığınak gibi emsale sayılmayan alanlar. Toplamı emsalin %30'unu geçemez."],["Çekme mesafesi","Binanın yola ve komşu parsellere bırakması gereken boşluk: ön, yan ve arka bahçe."],["Yapı ruhsatı","İnşaata başlama izni. Belediyeden alınır, olmadan inşaat yapılamaz."],["Yapı denetim","Binanın projeye ve yönetmeliğe uygun yapılıp yapılmadığını kontrol eden bağımsız firma."],["Seviye tespiti","İnşaatın hangi aşamaya geldiğinin yapı denetimce tutanakla kaydedilmesi. Ödemeler buna bağlanır."],["İskan","Yapı kullanma izni. Bina bitince alınır; olmadan kalıcı abonelik ve kat mülkiyeti olmaz."],["Kat irtifakı / kat mülkiyeti","İnşaat sürerken dairelerin tapusu kat irtifakıdır, iskan sonrası kat mülkiyetine geçer."],["Mantolama","Dış cepheye yapılan ısı yalıtımı. Kışın ısıtma faturasını belirgin düşürür."],["Hakediş","Müteahhide ya da ustaya yapılan iş kadar, aşama aşama yapılan ödeme."],["Kat karşılığı","Arsa sahibinin arsasını verip karşılığında yeni binadan daire aldığı anlaşma."],["Kritik oran","Kat karşılığında müteahhidin zarar etmeden verebileceği en yüksek arsa sahibi payı."],["Zemin etüdü","Toprağın sağlamlığını ölçen sondajlı inceleme. Temel tipini belirler."],["SPT","Sondajda zemine yapılan darbe deneyi. Sayı büyüdükçe zemin sağlamdır."],["Statik proje","Binanın taşıyıcı sistemini ve deprem güvenliğini hesaplayan mühendislik projesi."],["Otopark bedeli","Parsel içinde yeterli otopark yapılamazsa belediyeye ödenen para."],["Sığınak","10 ve üzeri daireli binalarda bodrumda ayrılması gereken korunma alanı."]];
+$("gloss").innerHTML=SOZLUK.map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join("");
+
+// ---------- plan tasarımı (görsel düzenleyici) ----------
+const ODA_RENK={salon:"var(--paper)",mutfak:"var(--paper)",yatak:"var(--paper)",calisma:"var(--paper)",giyinme:"var(--paper)",banyo:"var(--accent-soft)",wc:"var(--accent-soft)",antre:"var(--sunk)",koridor:"var(--sunk)",kiler:"var(--sunk)",balkon:"var(--surface)"};
+const VARS_M2={salon:25,mutfak:10,yatak:12,calisma:9,giyinme:5,banyo:5,wc:2.5,antre:5,koridor:6,kiler:3,balkon:6};
+function tasVB(){ const e=kutuSinir(st.odalar,false); const w=Math.max(12,e.x1-e.x0+4), h=Math.max(9,e.y1-e.y0+4);
+  return {x:Math.floor(e.x0-2),y:Math.floor(e.y0-2),w:Math.ceil(w),h:Math.ceil(h)}; }
+function cakisma(){ const L=st.odalar, out=new Set(), ciftler=[];
+  for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){ const a=L[i],b=L[j];
+    const ox=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x), oy=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+    if(ox>0.05&&oy>0.05){ out.add(a.id); out.add(b.id); ciftler.push([a,b,ox*oy]); } }
+  return {out,ciftler}; }
+function odaAdi(o){ const t=ODA_TUR[o.tur]; const ayni=st.odalar.filter(q=>q.tur===o.tur); return t.ad.split(" /")[0]+(ayni.length>1?" "+(ayni.indexOf(o)+1):""); }
+function tasarimCiz(){
+  if(!tas.drag||!tas.vb) tas.vb=tasVB();
+  const vb=tas.vb, svg=$("plan-svg"), c=cakisma();
+  svg.setAttribute("viewBox",`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  let s=`<rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" style="fill:var(--paper)" data-bos="1"/>`;
+  for(let x=Math.ceil(vb.x*2)/2;x<=vb.x+vb.w;x+=0.5) s+=`<line x1="${x}" x2="${x}" y1="${vb.y}" y2="${vb.y+vb.h}" style="stroke:var(--line)" stroke-width="${Number.isInteger(x)?0.025:0.01}"/>`;
+  for(let y=Math.ceil(vb.y*2)/2;y<=vb.y+vb.h;y+=0.5) s+=`<line x1="${vb.x}" x2="${vb.x+vb.w}" y1="${y}" y2="${y}" style="stroke:var(--line)" stroke-width="${Number.isInteger(y)?0.025:0.01}"/>`;
+  // ölçek çubuğu
+  s+=`<g><line x1="${vb.x+0.5}" x2="${vb.x+1.5}" y1="${vb.y+vb.h-0.45}" y2="${vb.y+vb.h-0.45}" style="stroke:var(--ink)" stroke-width="0.06"/><text x="${vb.x+1.65}" y="${vb.y+vb.h-0.33}" font-size="0.32">1 m</text></g>`;
+  // dış ölçü
+  const b=kutuSinir(st.odalar,true);
+  s+=`<rect x="${b.x0}" y="${b.y0}" width="${b.x1-b.x0}" height="${b.y1-b.y0}" style="fill:none;stroke:var(--ink)" stroke-width="0.1" stroke-dasharray="0.25 0.15" pointer-events="none"/>`;
+  s+=`<text x="${(b.x0+b.x1)/2}" y="${b.y1+0.55}" text-anchor="middle" font-size="0.32">${nf2.format(b.x1-b.x0)} m</text><text x="${b.x1+0.45}" y="${(b.y0+b.y1)/2}" font-size="0.32" transform="rotate(90 ${b.x1+0.45} ${(b.y0+b.y1)/2})" text-anchor="middle">${nf2.format(b.y1-b.y0)} m</text>`;
+  st.odalar.forEach(o=>{ const t=ODA_TUR[o.tur], sel=tas.sel===o.id, ck=c.out.has(o.id);
+    const dik=o.w<2.1&&o.h>o.w*1.3; const uz=dik?o.h:o.w, kis=dik?o.w:o.h;
+    const fs=Math.max(0.16,Math.min(0.36,uz/7,kis/3.2)); const cx=o.x+o.w/2, cy=o.y+o.h/2; const rot=dik?` transform="rotate(-90 ${cx} ${cy})"`:"";
+    s+=`<g class="room${sel?" sel":""}" data-rid="${o.id}">
+      <rect class="body" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" style="fill:${ODA_RENK[o.tur]};stroke:${ck?"var(--bad)":"var(--ink)"}" stroke-width="${sel?0.08:0.05}" ${t.dis?'stroke-dasharray="0.2 0.12"':""}/>
+      <text x="${cx}" y="${cy-fs*0.2}" text-anchor="middle" font-size="${fs}" style="font-weight:700"${rot}>${esc(odaAdi(o))}</text>
+      <text x="${cx}" y="${cy+fs*1.05}" text-anchor="middle" font-size="${fs*0.85}"${rot}>${nf1.format(o.w*o.h)} m²${uz>2.6?` · ${nf2.format(o.w)}×${nf2.format(o.h)}`:""}</text>
+      ${sel?`<rect class="hnd" data-hnd="1" x="${o.x+o.w-0.38}" y="${o.y+o.h-0.38}" width="0.38" height="0.38" rx="0.05"/>`:`<path d="M${o.x+o.w-0.3} ${o.y+o.h-0.06} L${o.x+o.w-0.06} ${o.y+o.h-0.3}" style="stroke:var(--muted)" stroke-width="0.04" data-hnd="1"/>`}
+    </g>`; });
+  svg.innerHTML=s;
+}
+function tasarimPanel(){
+  const o=st.odalar.find(q=>q.id===tas.sel), c=cakisma();
+  $("plan-palet").innerHTML=Object.keys(ODA_TUR).map(k=>`<button type="button" data-palet="${k}"><i style="background:${ODA_RENK[k]}"></i>+ ${ODA_TUR[k].ad.split(" /")[0]}</button>`).join("");
+  $("plan-secili").innerHTML = o ? `<h3 style="margin:0 0 8px">${esc(odaAdi(o))}</h3>
+    <div class="field"><label for="ps-tur">Oda türü</label><select id="ps-tur">${Object.keys(ODA_TUR).map(k=>`<option value="${k}"${k===o.tur?" selected":""}>${ODA_TUR[k].ad}</option>`).join("")}</select></div>
+    <div class="row2" style="margin-top:8px"><div class="field"><label for="ps-w">En (m)</label><input id="ps-w" type="number" min="0.8" max="20" step="0.05" value="${o.w}"></div><div class="field"><label for="ps-h">Boy (m)</label><input id="ps-h" type="number" min="0.8" max="20" step="0.05" value="${o.h}"></div></div>
+    <p class="note" style="margin:6px 0 8px">Alan: <b>${nf2.format(o.w*o.h)} m²</b></p>
+    <div class="edadd"><button type="button" class="btn" id="ps-dondur">Döndür</button><button type="button" class="btn" id="ps-kopya">Çoğalt</button><button type="button" class="btn" id="ps-sil">Sil</button></div>`
+    : `<p class="note" style="margin:0">Düzenlemek için bir odaya dokunun. Yukarıdaki düğmelerle yeni oda ekleyin.</p>`;
+  const b=kutuSinir(st.odalar,true), net=st.odalar.reduce((t,q)=>t+q.w*q.h,0), ic=st.odalar.filter(q=>!ODA_TUR[q.tur].dis).reduce((t,q)=>t+q.w*q.h,0);
+  const dolu=ic/((b.x1-b.x0)*(b.y1-b.y0));
+  $("plan-ozet").innerHTML=`<table><tbody>
+    <tr><td>Net alan</td><td class="n">${nf1.format(net)} m²</td></tr>
+    <tr><td>Dış ölçü</td><td class="n">${nf1.format(b.x1-b.x0)} × ${nf1.format(b.y1-b.y0)} m</td></tr>
+    <tr><td>Doluluk</td><td class="n">%${Math.round(dolu*100)}</td></tr>
+    <tr><td>Oda sayısı</td><td class="n">${st.odalar.filter(q=>ODA_TUR[q.tur].yatak).length}+1</td></tr></tbody></table>
+    ${c.ciftler.length?`<p class="ovl">✕ ${c.ciftler.map(([a,b2])=>esc(odaAdi(a))+" ile "+esc(odaAdi(b2))).join(", ")} üst üste biniyor.</p>`:""}
+    ${dolu<0.9?`<p class="note">Dış çerçevede boşluk var (%${Math.round((1-dolu)*100)}). Boşluklar duvar ve maliyete sayılmaz; odaları bitiştirirseniz plan gerçeğe yaklaşır.</p>`:""}`;
+}
+function svgNokta(e){ const svg=$("plan-svg"); const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; const q=p.matrixTransform(svg.getScreenCTM().inverse()); return {x:q.x,y:q.y}; }
+const snap=v=>Math.round(v*10)/10;
+$("plan-svg").addEventListener("pointerdown",e=>{
+  const g=e.target.closest("[data-rid]"); if(!g){ if(tas.sel!=null){ tas.sel=null; tasarimCiz(); tasarimPanel(); } return; }
+  const o=st.odalar.find(q=>q.id==g.dataset.rid); if(!o) return;
+  e.preventDefault(); $("plan-svg").focus({preventScroll:true});
+  const p=svgNokta(e); tas.sel=o.id;
+  tas.drag={id:o.id,mod:e.target.closest("[data-hnd]")?"boy":"tasi",px:p.x,py:p.y,ox:o.x,oy:o.y,ow:o.w,oh:o.h,oynadi:false};
+  $("plan-svg").setPointerCapture(e.pointerId); tasarimCiz(); tasarimPanel();
+});
+$("plan-svg").addEventListener("pointermove",e=>{
+  const d=tas.drag; if(!d) return; const o=st.odalar.find(q=>q.id===d.id); if(!o) return;
+  const p=svgNokta(e), dx=p.x-d.px, dy=p.y-d.py; if(Math.abs(dx)+Math.abs(dy)>0.05) d.oynadi=true;
+  if(d.mod==="tasi"){ o.x=snap(d.ox+dx); o.y=snap(d.oy+dy); }
+  else { o.w=Math.max(0.8,snap(d.ow+dx)); o.h=Math.max(0.8,snap(d.oh+dy)); }
+  tasarimCiz();
+});
+function tasBitir(){ const d=tas.drag; if(!d) return; tas.drag=null; const o=st.odalar.find(q=>q.id===d.id); if(o) o.m2=Math.round(o.w*o.h*100)/100; if(d.oynadi) render(); else { tasarimCiz(); tasarimPanel(); } }
+$("plan-svg").addEventListener("pointerup",tasBitir);
+$("plan-svg").addEventListener("pointercancel",tasBitir);
+$("plan-svg").addEventListener("keydown",e=>{
+  const o=st.odalar.find(q=>q.id===tas.sel);
+  if(!o){ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Tab"].includes(e.key)&&e.key!=="Tab"&&st.odalar.length){ tas.sel=st.odalar[0].id; tasarimCiz(); tasarimPanel(); e.preventDefault(); } return; }
+  const adim=0.1, m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if(m){ e.preventDefault(); if(e.shiftKey){ o.w=Math.max(0.8,snap(o.w+m[0]*adim)); o.h=Math.max(0.8,snap(o.h+m[1]*adim)); } else { o.x=snap(o.x+m[0]*adim); o.y=snap(o.y+m[1]*adim); } o.m2=Math.round(o.w*o.h*100)/100; render(); }
+  else if(e.key==="Delete"||e.key==="Backspace"){ e.preventDefault(); if(st.odalar.length>2){ st.odalar=st.odalar.filter(q=>q.id!==o.id); tas.sel=null; render(); } }
+  else if(e.key==="n"||e.key==="N"){ const i=st.odalar.indexOf(o); tas.sel=st.odalar[(i+1)%st.odalar.length].id; tasarimCiz(); tasarimPanel(); }
+});
+document.addEventListener("click",e=>{
+  const pb=e.target.closest("[data-palet]");
+  if(pb){ const t=pb.dataset.palet, m2=VARS_M2[t]||8, r=ODA_TUR[t].r; const w=r2(Math.sqrt(m2*r)), h=r2(m2/w); const yer=bosYer(st.odalar,w,h);
+    const o={id:uid++,tur:t,x:yer.x,y:yer.y,w,h,m2:Math.round(w*h*100)/100}; st.odalar.push(o); tas.sel=o.id; tas.vb=null; render(); return; }
+  const o=st.odalar.find(q=>q.id===tas.sel);
+  if(e.target.id==="ps-dondur"&&o){ [o.w,o.h]=[o.h,o.w]; render(); }
+  else if(e.target.id==="ps-kopya"&&o){ const k={...o,id:uid++,x:r2(o.x+o.w+0.3)}; st.odalar.push(k); tas.sel=k.id; render(); }
+  else if(e.target.id==="ps-sil"&&o){ if(st.odalar.length>2){ st.odalar=st.odalar.filter(q=>q.id!==o.id); tas.sel=null; render(); } }
+  else if(e.target.id==="plan-oto"){ yerlesimOtomatik(st.odalar); tas.vb=null; render(); }
+});
+document.addEventListener("change",e=>{
+  const o=st.odalar.find(q=>q.id===tas.sel); if(!o) return;
+  if(e.target.id==="ps-tur"){ o.tur=e.target.value; render(); }
+  else if(e.target.id==="ps-w"||e.target.id==="ps-h"){ const v=parseFloat(e.target.value); if(isFinite(v)&&v>=0.8&&v<=20){ if(e.target.id==="ps-w") o.w=r2(v); else o.h=r2(v); o.m2=Math.round(o.w*o.h*100)/100; render(); } }
+});
+
+// ---------- PDF raporu ----------
+function scriptYukle(src){ return new Promise((ok,hata)=>{ if(document.querySelector(`script[src="${src}"]`)){ ok(); return; } const s=document.createElement("script"); s.src=src; s.onload=()=>ok(); s.onerror=()=>hata(new Error("yüklenemedi")); document.head.appendChild(s); }); }
+const asciiAd=s=>s.replace(/[çÇ]/g,"c").replace(/[ğĞ]/g,"g").replace(/[ıİ]/g,"i").replace(/[öÖ]/g,"o").replace(/[şŞ]/g,"s").replace(/[üÜ]/g,"u").replace(/[^A-Za-z0-9-]/g,"-");
+function pdfDurum(t){ $("pdf-durum").textContent=t; }
+function kapakHTML(x,r,T){
+  const katlar=katAdlari().map((a,i)=>[a,x.katlar[i]]).reverse().map(([a,k])=>`${a}: ${k.t==="bodrum"?"bodrum":k.t==="dukkan"?"dükkân":(r.tekEv?"konut":k.d+" daire")}`).join(" · ");
+  const odalar=x.odalar.map(o=>`${odaAdi(o)} ${nf1.format(o.w*o.h)} m² (${nf2.format(o.w)}×${nf2.format(o.h)})`).join(", ");
+  const tarih=new Date().toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"});
+  return `<div class="pdfkapak"><h1>Yapı Maliyet Rehberi · Proje Raporu</h1><div class="meta">${tarih} · ${esc(x.il)} · ${r.units} daireli ${esc(r.tipAd)} · Ekim 2026 fiyat seviyesi</div>
+   <table><tbody>
+    <tr><td><b>Yapı türü</b></td><td>${esc(r.tipAd)}, ${KALITE[x.kalite].ad.toLowerCase()} kalite, ${x.model==="kendi"?"yapı sahibi kendisi yaptırıyor":"anahtar teslim müteahhit"}</td></tr>
+    <tr><td><b>Konum</b></td><td>${esc(x.il)} (${esc(r.grup.ad)}), deprem tehlikesi ${r.dep.ad.toLowerCase()}, zemin ${ZEMIN[x.zemin].ad.toLowerCase()}</td></tr>
+    <tr><td><b>Arsa ve imar</b></td><td>${fmtN(x.arsa)} m²${x.arsaFiyat?`, ${fmtTL(x.arsaFiyat)}/m²`:""}; emsal ${dk(x.emsal)}, TAKS ${dk(x.taks)}, izinli ${x.hkat} kat</td></tr>
+    <tr><td><b>Katlar</b></td><td>${katlar}</td></tr>
+    <tr><td><b>Daire planı</b></td><td>${r.dm.yatak}+1, net ${nf1.format(r.net)} m², brüt ≈ ${fmtN(r.unitBrut)} m²: ${odalar}</td></tr>
+    <tr><td><b>İnşaat alanı</b></td><td>${fmtN(r.toplamAlan)} m² (kat oturumu ${fmtN(r.oturum)} m², bina yüksekliği ${nf1.format(r.h)} m)</td></tr>
+    <tr><td><b>Toplam maliyet</b></td><td><b>${fmtTL(r.toplam)}</b> (arsa hariç ${fmtTL(r.arsaHaric)}${r.units>1?`, daire başına ${fmtTL(r.arsaHaric/r.units)}`:""})</td></tr>
+    <tr><td><b>Fiyat artışıyla</b></td><td>${fmtTL(T.artisliToplam)} (aylık %${dk(x.artis)})</td></tr>
+    <tr><td><b>Süre</b></td><td>İnşaat ~${r.sureAy} ay; başlangıçtan tapuya ~${T.N} ay</td></tr>
+   </tbody></table>
+   <p class="note" style="margin-top:12px">Bu rapor ön tahmin ve bilgilendirme amaçlıdır. Tutarlar Ekim 2026 piyasa fiyatlarıyla yapılan metraj tahminidir; teklif ve sözleşme yerine geçmez. Çizimler ön tasarım şemasıdır, ruhsata esas proje değildir. Belge örnekleri temsilidir, resmi belge değildir.</p></div>`;
+}
+function bosSatir(ctx,w,y){ const d=ctx.getImageData(0,y,w,1).data; let n=0; for(let i=0;i<d.length;i+=4){ if(d[i]<235||d[i+1]<235||d[i+2]<235) n++; } return n<w*0.02; }
+$("pdf-indir").addEventListener("click",async()=>{
+  const btn=$("pdf-indir"); if(btn.disabled) return;
+  let dl=null; try{ dl=window.claude&&window.claude.use?await Promise.race([window.claude.use("downloads"),new Promise(r=>setTimeout(()=>r(null),1500))]):null; }catch(e){ dl=null; }
+  if(!dl){ dl={save:async({filename,data})=>{ const u=URL.createObjectURL(data); const a=document.createElement("a"); a.href=u; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); return {status:"saved"}; }}; }
+  btn.disabled=true; pdfDurum("PDF hazırlanıyor…");
+  const eskiMod=mode, kok=document.createElement("div");
+  try{
+    await scriptYukle("/assets/vendor/pdf/html2canvas.min.js");
+    await scriptYukle("/assets/vendor/pdf/jspdf.umd.min.js");
+    if(mode!=="eng"){ mode="eng"; document.body.classList.add("eng"); render(); }
+    const r=sonR, x=r.x, T=sonT;
+    kok.className="pdf-root";
+    const bloklar=[];
+    const kapak=document.createElement("div"); kapak.innerHTML=kapakHTML(x,r,T); bloklar.push(kapak);
+    const ozet=document.querySelector(".summary").cloneNode(true); ozet.querySelectorAll(".sumbtns,.pdfdurum").forEach(n=>n.remove()); bloklar.push(ozet);
+    const BOLUM=[["Maliyet","p-maliyet"],["Ön proje çizimleri","p-proje"],["Ödeme takvimi","p-odeme"],["Süreç ve ruhsat","p-surec"],["Belge örnekleri","p-belge"],["Kat karşılığı","p-kk"],["Sözlük","p-sozluk"]];
+    BOLUM.forEach(([ad,id],bi)=>{
+      const kartlar=[...$(id).children].filter(c=>!c.hidden);
+      kartlar.forEach((c,ci)=>{
+        let k=c.cloneNode(true);
+        if(id==="p-belge"&&ci===0){ k.querySelectorAll(".doclist").forEach(n=>n.remove()); }
+        if(id==="p-belge"&&k.id==="docs"){ [...k.children].forEach((d,di)=>{ const dd=d.cloneNode(true); bloklar.push(dd); }); return; }
+        if(id==="p-proje"&&k.id==="cizimler"){ [...k.children].forEach(d=>bloklar.push(d.cloneNode(true))); return; }
+        if(ci===0){ const w=document.createElement("div"); w.innerHTML=`<h1 class="pdfsec">${bi+1}. ${ad}</h1>`; w.appendChild(k); k=w; }
+        bloklar.push(k);
+      });
+    });
+    bloklar.forEach(b=>kok.appendChild(b));
+    // etkileşimli öğeleri metne çevir
+    kok.querySelectorAll("input").forEach(i=>{ const sp=document.createElement("span"); sp.textContent=i.type==="checkbox"?(i.checked?"☑ ":"☐ "):i.value; i.replaceWith(sp); });
+    kok.querySelectorAll("select").forEach(i=>{ const sp=document.createElement("span"); sp.textContent=i.options[i.selectedIndex]?.text||""; i.replaceWith(sp); });
+    kok.querySelectorAll("button,.tip,[data-svgkopya]").forEach(n=>n.remove());
+    kok.querySelectorAll("details").forEach(d=>d.open=true);
+    kok.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));
+    document.body.appendChild(kok);
+    const cs=getComputedStyle(kok);
+    kok.querySelectorAll("svg").forEach(sv=>{ const w=sv.getBoundingClientRect().width;
+      let t=sv.outerHTML.replace(/var\(--([a-z0-9-]+)\)/g,(m,n)=>cs.getPropertyValue("--"+n).trim()||"#000");
+      t=t.replace("<svg ",`<svg xmlns="http://www.w3.org/2000/svg" font-family="JetBrains Mono, monospace" width="${Math.round(w)}" `);
+      const tmp=document.createElement("div"); tmp.innerHTML=t; const yeni=tmp.firstElementChild; yeni.style.width="100%"; yeni.style.height="auto"; yeni.style.display="block"; sv.replaceWith(yeni); });
+    if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+    await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+    const {jsPDF}=window.jspdf; const pdf=new jsPDF({unit:"mm",format:"a4",compress:true});
+    const M=12, CW=210-2*M, UST=M, ALT=297-16; const PH=ALT-UST;
+    let y=UST, ilk=true;
+    const ekle=(cv,sy,sh)=>{ const t=document.createElement("canvas"); t.width=cv.width; t.height=sh; t.getContext("2d").drawImage(cv,0,sy,cv.width,sh,0,0,cv.width,sh); const mm=sh*CW/cv.width; pdf.addImage(t.toDataURL("image/jpeg",0.86),"JPEG",M,y,CW,mm); y+=mm+4; };
+    const kids=[...kok.children];
+    for(let i=0;i<kids.length;i++){
+      pdfDurum(`PDF hazırlanıyor… ${i+1} / ${kids.length}`);
+      const cv=await window.html2canvas(kids[i],{scale:1.7,backgroundColor:"#ffffff",logging:false,useCORS:true});
+      const oran=CW/cv.width, hmm=cv.height*oran;
+      if(i===1&&!ilk){ }
+      if(hmm<=ALT-y){ ekle(cv,0,cv.height); }
+      else if(hmm<=PH){ pdf.addPage(); y=UST; ekle(cv,0,cv.height); }
+      else {
+        if(ALT-y<70){ pdf.addPage(); y=UST; }
+        const ctx=cv.getContext("2d"); let bas=0;
+        while(bas<cv.height){
+          const kalanPx=Math.floor((ALT-y)/oran);
+          if(cv.height-bas<=kalanPx){ ekle(cv,bas,cv.height-bas); break; }
+          let kes=bas+kalanPx; for(let k=0;k<320&&kes>bas+80;k++,kes--){ if(bosSatir(ctx,cv.width,kes)) break; }
+          ekle(cv,bas,kes-bas); bas=kes; pdf.addPage(); y=UST;
+        }
+      }
+      ilk=false;
+    }
+    const n=pdf.getNumberOfPages();
+    for(let p=1;p<=n;p++){ pdf.setPage(p); pdf.setFontSize(8); pdf.setTextColor(110); pdf.text("Yapi Maliyet Rehberi - "+asciiAd(x.il)+" - on tahmin raporu",M,297-8); pdf.text(`Sayfa ${p} / ${n}`,210-M,297-8,{align:"right"}); }
+    const blob=pdf.output("blob");
+    pdfDurum("PDF hazır, kaydetme onayı bekleniyor…");
+    await dl.save({filename:`Yapi-Maliyet-Raporu-${asciiAd(x.il)}.pdf`,data:blob});
+    pdfDurum(`PDF kaydedildi (${n} sayfa).`);
+  }catch(err){
+    const kod=err&&err.code;
+    pdfDurum(kod==="declined"?"Kaydetme iptal edildi.":kod==="rate_limited"?"Zaten açık bir kaydetme penceresi var; onu kapatıp tekrar deneyin.":kod?"Dosya bu görünümde kaydedilemedi.":"PDF oluşturulamadı: "+(err&&err.message||"bilinmeyen hata"));
+  }finally{
+    kok.remove(); btn.disabled=false;
+    if(eskiMod!==mode){ mode=eskiMod; document.body.classList.toggle("eng",mode==="eng"); render(); }
+  }
+});
+
+// başlat
+$("satis").value=GRUP[IL.find(i=>i.n===ilSel.value).g].satis;
+setMode(mode);
+})();
+</script>
+
+</body></html>
