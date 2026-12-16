@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612161542">
+<link rel="stylesheet" href="style.css?v=202612161547">
 </head>
 <body>
 <header class="top">
@@ -108,6 +108,7 @@
         <label class="check inline"><input type="checkbox" id="yazilar" checked> Yazı ve ölçüleri göster</label>
       </div>
       <p class="hint" id="aracNot"></p>
+      <div class="taslakbar hidden" id="taslakBar"><span id="taslakBilgi"></span> <button type="button" class="btn small" id="taslakGeri">Son noktayı geri al</button> <button type="button" class="btn small primary" id="taslakBitir">Bitir</button> <button type="button" class="btn small" id="taslakVazgec">Vazgeç</button></div>
       <div id="plan" class="plan"></div>
       <h3>Elle ölçümler</h3>
       <div id="elleListe"></div>
@@ -168,10 +169,10 @@
   <p>Hesaplar yaklaşıktır ve çizimin doğruluğuna bağlıdır; ihale ve hakediş öncesi kontrol edin. DWG okuma <a href="https://github.com/mlightcad/libredwg-web">libredwg-web</a> (LibreDWG, GPL-3.0) ile yapılır.</p>
 </footer>
 
-<script src="dxf.js?v=202612161542"></script>
-<script src="core.js?v=202612161542"></script>
-<script src="engine.js?v=202612161542"></script>
-<script src="xlsx.js?v=202612161542"></script>
-<script src="app.js?v=202612161542"></script>
+<script src="dxf.js?v=202612161547"></script>
+<script src="core.js?v=202612161547"></script>
+<script src="engine.js?v=202612161547"></script>
+<script src="xlsx.js?v=202612161547"></script>
+<script src="app.js?v=202612161547"></script>
 </body>
 </html>

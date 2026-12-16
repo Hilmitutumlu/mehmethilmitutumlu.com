@@ -714,8 +714,8 @@
 
   // ---------------- elle ölçüm (uzunluk, alan, adet) ----------------
   const TOOL_TXT = {
-    pan: 'Sürükleyerek kaydırın, tekerlekle yakınlaşın. Odaya tıklayınca metrajına gider.',
-    len: 'Uzunluk: noktalara tıklayın, bitirmek için çift tıklayın ya da Enter. Geri al: Backspace, vazgeç: Esc.',
+    pan: 'Sürükleyerek kaydırın, tekerlekle ya da telefonda iki parmakla yakınlaşın. Odaya tıklayınca metrajına gider.',
+    len: 'Uzunluk: noktalara tıklayın, bitirmek için çift tıklayın, Enter ya da Bitir. Geri al: Backspace, vazgeç: Esc.',
     area: 'Alan: köşelere tıklayın, kapatmak için çift tıklayın ya da Enter. Boşluk düşmek için ölçümü listede "düş" yapın.',
     count: 'Adet: saymak istediğiniz her şeye tıklayın, bitince Enter. Aynı ada sahip sayımlar toplanır.'
   };
@@ -744,7 +744,18 @@
     S.manual.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tip: d.tip, ad: `${TIP_AD[d.tip]} ${n}`, pts: d.pts, dus: false });
     save(); renderManual(); renderManualOnPlan(); applyView(); renderTotals(); renderCost();
   }
+  function updateDraftBar() {
+    const bar = $('#taslakBar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', !draft);
+    if (!draft) return;
+    const n = draft.pts.length, need = draft.tip === 'len' ? 2 : draft.tip === 'area' ? 3 : 1;
+    const v = n >= need ? mVal({ tip: draft.tip, pts: draft.pts }) : null;
+    $('#taslakBilgi').textContent = `${TIP_AD[draft.tip]}: ${n} nokta${v !== null ? ' · ' + (draft.tip === 'count' ? v : fmt(v)) + ' ' + BIRIM[draft.tip] : ''}`;
+    $('#taslakGeri').disabled = !n; $('#taslakBitir').disabled = n < need;
+  }
   function drawDraft(hover) {
+    updateDraftBar();
     const g = planEl.querySelector('#cizgiTaslak');
     if (!g) return;
     g.innerHTML = '';
@@ -807,6 +818,9 @@
     S.view = { cx: (b.x0 + b.x1) / 2, cy: -(b.y0 + b.y1) / 2, s: Math.max(w / W, h / H) * 1.6 };
     applyView();
   }
+  $('#taslakGeri').addEventListener('click', () => { if (draft) { draft.pts.pop(); drawDraft(null); } });
+  $('#taslakBitir').addEventListener('click', () => finishDraft());
+  $('#taslakVazgec').addEventListener('click', () => { draft = null; drawDraft(null); });
   document.addEventListener('keydown', e => {
     if (!draft || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
     if (e.key === 'Enter') { e.preventDefault(); finishDraft(); }
@@ -827,10 +841,35 @@
     S.view = { cx: v.cx + px * v.s * (1 - z), cy: v.cy + py * v.s * (1 - z), s: v.s * z };
     applyView();
   }, { passive: false });
-  let drag = null, lastClick = 0;
-  planEl.addEventListener('pointerdown', e => { if (!S.view) return; drag = { x: e.clientX, y: e.clientY, v: Object.assign({}, S.view), moved: false }; planEl.setPointerCapture(e.pointerId); });
+  let drag = null, lastClick = 0, pinch = null;
+  const touches = new Map();
+  // iki parmak: yakınlaştır ve kaydır (parmakların arasındaki nokta yerinde kalır)
+  function startPinch() {
+    const [a, b] = [...touches.values()], { W, H, r } = planSize(), v = S.view;
+    const mx = (a.x + b.x) / 2 - r.left - W / 2, my = (a.y + b.y) / 2 - r.top - H / 2;
+    pinch = { d0: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), wx: v.cx + mx * v.s, wy: v.cy + my * v.s, s0: v.s };
+    if (drag) drag.moved = true;
+  }
+  planEl.addEventListener('pointerdown', e => {
+    if (!S.view) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    planEl.setPointerCapture(e.pointerId);
+    if (touches.size === 2) { startPinch(); return; }
+    if (touches.size > 2) return;
+    drag = { x: e.clientX, y: e.clientY, v: Object.assign({}, S.view), moved: false };
+  });
   let hoverQueued = null;
   planEl.addEventListener('pointermove', e => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size >= 2) {
+      const [a, b] = [...touches.values()], { W, H, r } = planSize();
+      const s = Math.min(Math.max(pinch.s0 * pinch.d0 / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 1e-5), 1e5);
+      const mx = (a.x + b.x) / 2 - r.left - W / 2, my = (a.y + b.y) / 2 - r.top - H / 2;
+      interact();
+      S.view = { cx: pinch.wx - mx * s, cy: pinch.wy - my * s, s };
+      applyView();
+      return;
+    }
     if (drag) {
       if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) { drag.moved = true; planEl.classList.add('drag'); }
       if (drag.moved) {
@@ -847,6 +886,14 @@
     }
   });
   const endDrag = e => {
+    touches.delete(e.pointerId);
+    if (pinch) {
+      if (touches.size < 2) pinch = null;
+      if (touches.size === 1) { const [t] = [...touches.values()]; drag = { x: t.x, y: t.y, v: Object.assign({}, S.view), moved: true }; }
+      else drag = null;
+      planEl.classList.remove('drag');
+      return;
+    }
     if (!drag) return;
     const moved = drag.moved; drag = null; planEl.classList.remove('drag');
     if (moved || e.type !== 'pointerup') return;
