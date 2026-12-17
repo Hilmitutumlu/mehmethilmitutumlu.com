@@ -37,7 +37,7 @@
     areaLayer: /SERAMIK|PARKE|SAP|LAMINE|MERMER|GRANIT|HALI|DOSEME|ZEMIN|TAVAN|ASMA|BETON ZEMIN|EPOKSI|TARAMA|HATCH|KAROLAJ|TAS|CATI|MEMBRAN|SERILIM/
   };
 
-  const OPEN_RX = /^([A-Z]{1,5}\d{0,2}'?)\s*[\/ -]?\s*(\d{2,3})\s*[\/X*]\s*(\d{2,3})/;
+  const OPEN_RX = /^([A-Z]{1,5}\d{0,2}'?)\s*[\/ :-]?\s*(\d{2,3})\s*[\/X*]\s*(\d{2,3})/;
   const CODE_RX = /^(?!T[Iİ]P\b)(?:[A-Z0-9]{1,3}|[A-Z0-9]{1,2}(?:\.[A-Z0-9]{1,2}){1,2}\.?)\s*[-.]\s*\d{1,3}[A-Z]?$/; // TİP-1 malzeme etiketidir, mahal no değil
   const ROOM_WORDS = /SALON|OTURMA|YATAK|MUTFAK|BANYO|(^|[^A-Z])WC([^A-Z]|$)|TUVALET|ANTRE|GIRIS|HOL|KORIDOR|BALKON|(^|[^A-Z])ODA|COCUK|EBEVEYN|DEPO|KILER|GIYINME|CAMASIR|TERAS|MERDIVEN|OFIS|BURO|YEMEK|VESTIYER|LOBI|SIGINAK|DUS|LAVABO|HAMAM|SAUNA|KAZAN|OTOPARK|GARAJ|BEKLEME|TOPLANTI|MUDUR|SEKRETER|ARSIV|SINIF|LABORATUVAR|REVIR|KANTIN|ATOLYE|SERVIS|ASANSOR|SAHANLIK|KOMBI|HAVALANDIRMA|MESCIT|KUTUPHANE|CALISMA|MISAFIR|AILE|KIS BAHCESI|BAHCE|GALERI|ASMA KAT|PATIO|LIVING|BEDROOM|KITCHEN|BATH|TOILET|CORRIDOR|STORAGE|OFFICE|HALL|LOBBY|ENTRANCE|DINING|LAUNDRY|CLOSET/;
 
@@ -1633,7 +1633,45 @@
         d.rooms = pick;
       }
     }
+    // --- blok olmadan, pencere katmanında çizgiyle çizilmiş pencereler ---
+    // Duvar boşluğunda, iki ucu boşluğun yanaklarına (duvara dik kısa duvar çizgisi) değen pencere çizgisi bir penceredir.
+    // Aynı boşluktaki çerçeve ve cam çizgileri tek pencere sayılır. (3B kontrolde bulundu: bu pencereler hiç sayılmıyordu.)
+    {
+      const wl = [], jam = [];
+      const edges = (p, out) => {
+        if (p.t === 'seg') out.push([p.a, p.b]);
+        else if (p.t === 'poly' && p.pts && p.pts.length > 1) { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) out.push([p.pts[i], p.pts[i + 1]]); if (p.closed) out.push([p.pts[n - 1], p.pts[0]]); }
+      };
+      for (const p of prims) {
+        if (p.ins) continue; // bloktaki pencereler yukarıda sayıldı
+        const r = roleOf(p.layer);
+        if (r === 'window') edges(p, wl);
+        else if (r === 'wall' || r === 'column') { const e = []; edges(p, e); for (const s of e) { const L = Math.hypot(s[1].x - s[0].x, s[1].y - s[0].y); if (L >= 0.05 && L <= 0.8) jam.push(s); } }
+      }
+      if (wl.length && jam.length && wl.length < 20000) {
+        const cell = 1, grid = new Map(), key = (x, y) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
+        jam.forEach((s, i) => { const xs = [s[0].x, s[1].x], ys = [s[0].y, s[1].y]; for (let gx = Math.floor(Math.min(...xs) / cell); gx <= Math.floor(Math.max(...xs) / cell); gx++) for (let gy = Math.floor(Math.min(...ys) / cell); gy <= Math.floor(Math.max(...ys) / cell); gy++) { const kk = gx + ',' + gy; if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(i); } });
+        const jambAt = (q, ux, uy) => (grid.get(key(q.x, q.y)) || []).some(i => { const [a, b] = jam[i], L = Math.hypot(b.x - a.x, b.y - a.y); return Math.abs(((b.x - a.x) * ux + (b.y - a.y) * uy) / L) < 0.1 && distSeg(q, a, b) < 0.02; });
+        const cand = [];
+        for (const [a, b] of wl) {
+          const L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.3 || L > 6) continue;
+          const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+          if (!jambAt(a, ux, uy) || !jambAt(b, ux, uy)) continue;
+          cand.push({ a, b, L, ux, uy, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } });
+        }
+        cand.sort((p, q) => q.L - p.L);
+        const kept = [];
+        for (const c of cand) {
+          const dup = kept.some(o => Math.abs(o.ux * c.uy - o.uy * c.ux) < 0.1 && Math.abs((c.mid.x - o.mid.x) * o.ux + (c.mid.y - o.mid.y) * o.uy) < 0.2 * o.L && Math.abs((c.mid.x - o.mid.x) * -o.uy + (c.mid.y - o.mid.y) * o.ux) < 0.8);
+          if (dup) continue;
+          if (windows.some(w => w.mid && Math.hypot(w.mid.x - c.mid.x, w.mid.y - c.mid.y) < Math.max(0.5, c.L / 2))) continue;
+          kept.push(c);
+        }
+        for (const c of kept) windows.push({ w: c.L, mid: c.mid, layer: 'çizgi', src: 'çizgi' });
+      }
+    }
     assignOpenings(windows, 0.45);
+    for (let i = windows.length - 1; i >= 0; i--) if (windows[i].src === 'çizgi' && !windows[i].rooms.length) windows.splice(i, 1);
 
     // --- açıklık etiketleri: "LK1 100/220", "ALP1 180/240 H:60CM" (genişlik/yükseklik cm) ---
     const roomByKey = {}; rooms.forEach(r => { roomByKey[r.key] = r; });
@@ -1660,7 +1698,7 @@
       if (!near.length) continue; // kesit/görünüş paftasındaki etiketler
       openLabels.push({ code: m[1].replace(/'$/, ''), kind, w, h, sill: sm ? +sm[1] / 100 : null, p: cp, near, text: String(t.text).split('\n')[0].trim() });
     }
-    const usedDoor = new Set();
+    const usedDoor = new Set(), usedWin = new Set();
     for (const L of openLabels) {
       if (L.kind === 'door') {
         let best = null, bd = 1.6;
@@ -1675,7 +1713,14 @@
           doors.push({ w: L.w, h: L.h, code: L.code, label: L.text, mid: L.p, src: 'etiket', noArc: true, rooms: L.near.filter(x => x.d <= 0.45).slice(0, 2).map(x => x.r.key) });
         }
       } else {
-        windows.push({ w: L.w, h: L.h, sill: L.sill, code: L.code, label: L.text, mid: L.p, src: 'etiket', rooms: [L.near[0].r.key] });
+        // çizimde blok ya da çizgi olarak bulunmuş pencere varsa etiket ona yazılır (aynı pencere iki kez sayılmaz)
+        let best = null, bd = 1.6;
+        windows.forEach((w, i) => { if (usedWin.has(i) || w.src === 'etiket' || !w.mid) return; const dd = Math.hypot(w.mid.x - L.p.x, w.mid.y - L.p.y); if (dd < bd && Math.abs(w.w - L.w) < 0.6) { bd = dd; best = i; } });
+        if (best !== null) {
+          const w = windows[best]; usedWin.add(best);
+          if (Math.abs(w.w - L.w) > 0.25) w.wDrawn = w.w;
+          w.w = L.w; w.h = L.h; w.sill = L.sill; w.code = L.code; w.label = L.text;
+        } else windows.push({ w: L.w, h: L.h, sill: L.sill, code: L.code, label: L.text, mid: L.p, src: 'etiket', rooms: [L.near[0].r.key] });
       }
     }
     for (let i = doors.length - 1; i >= 0; i--) if (!doors[i].rooms || !doors[i].rooms.length) { if (doors[i].src === 'etiket') doors.splice(i, 1); }
@@ -2915,7 +2960,9 @@
         const nt = [dW ? `çevre − kapı genişlikleri (${fmt(dW)} m)` : '', supH ? `m² = mtül × ${fmt(supH)} m süpürgelik yüksekliği; Bayındırlık döşeme kaplaması tariflerinde süpürgelik kaplama alanına eklenir` : ''].filter(Boolean).join(' · ');
         rows.push({ kalem: 'Süpürgelik', mtul: sL, m2: supH ? sL * supH : undefined, group: 'oda', not: nt });
       }
-      if (wins.length) rows.push({ kalem: 'Denizlik', mtul: wins.reduce((s2, w) => s2 + w.w, 0), group: 'oda' });
+      // denizlik: parapeti (h) 0 yazan pencere-kapının (balkon kapısı) denizliği yoktur
+      const sw = wins.filter(w => w.sill !== 0);
+      if (sw.length) rows.push({ kalem: 'Denizlik', mtul: sw.reduce((s2, w) => s2 + w.w, 0), group: 'oda', not: sw.length < wins.length ? 'parapeti 0 olan pencere-kapı denizliğe girmedi' : undefined });
       if (doors.length) rows.push({ kalem: 'Kapı', adet: doors.length, objs: doors, group: 'oda', not: lst(doors) });
       if (wins.length) rows.push({ kalem: 'Pencere', adet: wins.length, objs: wins, group: 'oda', not: lst(wins) });
       rows.push({ kalem: 'Hacim (bilgi)', m3: r.area * h, group: 'oda' });
