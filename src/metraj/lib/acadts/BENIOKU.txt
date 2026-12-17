@@ -1,0 +1,8 @@
+Bu klasördeki acad-ts.min.js, @node-projects/acad-ts 3.10.0 paketinin dist/index-min.js dosyasıdır (değiştirilmeden kopyalandı).
+acad-ts, C# ACadSharp kütüphanesinin TypeScript sürümüdür; DWG dosyalarını okuyup DXF yazar.
+Lisans: MIT (LICENSE dosyası). Kaynak: https://github.com/node-projects/acad-ts
+
+dwg2dxf.js bizim yazdığımız küçük sarmalayıcıdır. LibreDWG bir DWG'yi okuyamadığında yedek okuyucu olarak kullanılır.
+Düzeltme: paketteki readModularChar / readSignedModularChar 32 bitlik işlemle taştığı için tutamak numarası
+4.294.967.295'i aşan çizimlerde (ör. STA4-CAD'in kaydettiği DWG'ler) tutamak tablosu bozuluyor ve modelde neredeyse
+hiç öğe kalmıyordu. dwg2dxf.js bu iki işlevi çarpmayla hesaplayan sürümle değiştirir.

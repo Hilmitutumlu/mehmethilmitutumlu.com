@@ -24,6 +24,17 @@ async function dwgConvert(bytes, progress) {
   return out;
 }
 
+// yedek okuyucu: LibreDWG okuyamadığında ya da eksik okuduğunda (ör. ST4 DWG'leri)
+let altLib = null;
+dwgConvert.alt = async function (bytes, progress) {
+  if (!altLib) {
+    progress({ stage: 'dwglib2' });
+    altLib = await import(new URL('lib/acadts/dwg2dxf.js' + Q, self.location.href).href);
+  }
+  progress({ stage: 'dwg2' });
+  return altLib.dwgToDxf(bytes);
+};
+
 self.onmessage = async ev => {
   const m = ev.data || {};
   const progress = p => self.postMessage({ id: m.id, type: 'progress', p });

@@ -105,28 +105,48 @@
     st.doc = st.prep = st.model = null;
     let doc;
     const size = req.size || (req.file && req.file.size) || (req.bytes && req.bytes.byteLength) || 0;
+    const tooFew = (n, geo) => (size > 300000 && n < size / 3000) || (n && !geo);
+    let prep, n = 0, geo = 0;
+    const check = () => {
+      progress({ stage: 'prepare' });
+      prep = C.prepare(doc);
+      // ham varlıklar artık gerekmiyor: belleği boşalt
+      doc.entities = []; doc.blocks = {};
+      n = prep.fl.prims.length; geo = 0;
+      for (const p of prep.fl.prims) if (p.t !== 'text') geo++;
+    };
     if (req.ext === 'dwg') {
       progress({ stage: 'read', pct: 0 });
       const bytes = req.bytes ? new Uint8Array(req.bytes) : new Uint8Array(await req.file.arrayBuffer());
       const head = new TextDecoder('latin1').decode(bytes.subarray(0, 6));
       if (!/^AC10\d\d/.test(head)) throw new Error('Bu dosya DWG gibi görünmüyor.');
-      const dxf = await dwgConvert(bytes, progress);
-      progress({ stage: 'parse', pct: 0 });
-      doc = DXF.parseBytes(dxf, f => progress({ stage: 'parse', pct: Math.floor(f * 100) }));
-    } else if (req.file && typeof req.file.stream === 'function') {
-      doc = await streamParse(req.file, progress);
+      // önce LibreDWG; okuyamazsa ya da eksik okursa yedek okuyucu (acad-ts)
+      const readers = [dwgConvert];
+      if (dwgConvert && dwgConvert.alt) readers.push(dwgConvert.alt);
+      let lastErr = null, best = null;
+      for (const conv of readers) {
+        let dxf;
+        try { dxf = await conv(bytes, progress); } catch (e) { lastErr = e; continue; }
+        progress({ stage: 'parse', pct: 0 });
+        try { doc = DXF.parseBytes(dxf, f => progress({ stage: 'parse', pct: Math.floor(f * 100) })); } catch (e) { lastErr = e; continue; }
+        dxf = null;
+        check();
+        if (!best || n > best.n) best = { doc, prep, n, geo };
+        if (!tooFew(n, geo)) break;
+      }
+      if (!best) throw lastErr || new Error('Bu DWG dosyası okunamadı.');
+      ({ doc, prep, n, geo } = best);
+      if (tooFew(n, geo)) {
+        throw new Error(`Bu DWG dosyası tarayıcıdaki okuyucularla tam açılamadı: ${(size / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB dosyadan yalnız ${n.toLocaleString('tr-TR')} öğe${geo ? '' : ' (hiç çizgi yok)'} okunabildi. Dosyayı AutoCAD'de açıp Farklı Kaydet (SAVEAS) ile "AutoCAD 2013 DXF" olarak kaydedin ya da çizim programından doğrudan DXF alın, sonra onu yükleyin.`);
+      }
     } else {
-      const u8 = new Uint8Array(req.bytes || (req.file && await req.file.arrayBuffer()));
-      doc = DXF.parseBytes(u8, f => progress({ stage: 'read', pct: Math.floor(f * 100) }));
-    }
-    progress({ stage: 'prepare' });
-    const prep = C.prepare(doc);
-    // ham varlıklar artık gerekmiyor: belleği boşalt
-    doc.entities = []; doc.blocks = {};
-    const n = prep.fl.prims.length;
-    let geo = 0; for (const p of prep.fl.prims) if (p.t !== 'text') geo++;
-    if (req.ext === 'dwg' && ((size > 300000 && n < size / 3000) || (n && !geo))) {
-      throw new Error(`Bu DWG dosyası tarayıcıdaki okuyucuyla tam açılamadı: ${(size / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB dosyadan yalnız ${n.toLocaleString('tr-TR')} öğe${geo ? '' : ' (hiç çizgi yok)'} okunabildi. Bu durum çoğunlukla ST4, ideCAD, Probina gibi programların kaydettiği DWG'lerde olur. Dosyayı AutoCAD'de açıp Farklı Kaydet (SAVEAS) ile "AutoCAD 2013 DXF" olarak kaydedin ya da statik programından doğrudan DXF alın, sonra onu yükleyin.`);
+      if (req.file && typeof req.file.stream === 'function') {
+        doc = await streamParse(req.file, progress);
+      } else {
+        const u8 = new Uint8Array(req.bytes || (req.file && await req.file.arrayBuffer()));
+        doc = DXF.parseBytes(u8, f => progress({ stage: 'read', pct: Math.floor(f * 100) }));
+      }
+      check();
     }
     if (!n) throw new Error('Çizimin model alanında okunabilir çizgi bulunamadı.');
     st.doc = doc; st.prep = prep;

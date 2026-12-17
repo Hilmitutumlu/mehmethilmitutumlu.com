@@ -117,7 +117,7 @@
 
   // meşgul göstergesi
   const busyEl = $('#mesgul');
-  const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', pdflib: 'PDF okuyucu yükleniyor (ilk seferde yaklaşık 2 MB)', pdf: 'PDF çizgileri ölçeğe göre çevriliyor', build: 'Odalar ve kalemler çıkarılıyor' };
+  const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', dwglib2: 'İkinci DWG okuyucu yükleniyor (ilk seferde yaklaşık 1,3 MB)', dwg2: 'DWG ikinci okuyucuyla çözülüyor', pdflib: 'PDF okuyucu yükleniyor (ilk seferde yaklaşık 2 MB)', pdf: 'PDF çizgileri ölçeğe göre çevriliyor', build: 'Odalar ve kalemler çıkarılıyor' };
   // kalan süre: aşama başladığından beri geçen süre ve yüzdeye göre; yüzde yoksa geçen süre
   const BZ = { stage: null, t0: 0, last: null, timer: null, size: 0, all0: 0, pc: null };
   const sure = sn => sn < 60 ? `${Math.max(1, Math.round(sn))} sn` : `${Math.floor(sn / 60)} dk ${String(Math.round(sn % 60)).padStart(2, '0')} sn`;
@@ -162,9 +162,18 @@
     }
     busy(true, { stage: 'dwg' });
     await new Promise(r => setTimeout(r, 30));
-    const out = dwgLib.dwg_write_dxf(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-    if (!out || !out.length) throw new Error('Bu DWG dosyası okunamadı. AutoCAD\'de Farklı Kaydet (SAVEAS) ile DXF kaydedip onu yükleyin.');
+    let out = null;
+    try { out = dwgLib.dwg_write_dxf(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); } catch (e) { out = null; }
+    if (!out || !out.length) out = await dwgToDxfAlt(bytes);
     return out;
+  }
+  // yedek DWG okuyucu (acad-ts): LibreDWG'nin okuyamadığı DWG'ler için
+  let altLib = null;
+  async function dwgToDxfAlt(bytes) {
+    if (!altLib) { busy(true, { stage: 'dwglib2' }); altLib = await import('./lib/acadts/dwg2dxf.js' + VER); }
+    busy(true, { stage: 'dwg2' });
+    await new Promise(r => setTimeout(r, 30));
+    return altLib.dwgToDxf(bytes);
   }
 
   // PDF: çizgiler ve yazılar pafta ölçeğiyle gerçek ölçüye çevrilip DXF gibi okunur
