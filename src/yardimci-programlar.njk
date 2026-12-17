@@ -7,14 +7,5 @@ description: Mühendislikle ilgili hesaplayıcılar, çizim aracı, ihale ve AYK
 <section class="kap bolum">
   <h1>Yardımcı Programlar</h1>
   <p class="sessiz">Mühendislikle ilgili hesap araçları ve takip programları.</p>
-  <ul class="arac-liste">
-    {%- for a in araclar %}
-    <li>
-      <a href="{{ a.url }}">
-        <span class="arac-ad">{{ a.ad }}</span>
-        <span class="arac-tanim">{{ a.tanim }}</span>
-      </a>
-    </li>
-    {%- endfor %}
-  </ul>
+  {% include "arac-liste.njk" %}
 </section>

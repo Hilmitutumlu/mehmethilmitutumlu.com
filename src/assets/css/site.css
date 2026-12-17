@@ -837,3 +837,26 @@ body.uc3b-tam .uc3b .u-panel { position: static; height: 100vh; height: 100dvh; 
   .ayk-lejant { grid-template-columns: 1fr; }
   .ayk-bilgi-izgara { grid-template-columns: 1fr; }
 }
+
+/* Araç görselleri ve GSAP canlandırmaları (animasyon.js) */
+.arac-liste a { grid-template-columns: 3.5rem minmax(0, 18rem) minmax(0, 1fr) 9.6rem; }
+.arac-gorsel { align-self: center; justify-self: end; width: 9.6rem; color: var(--murekkep); }
+.ana .arac-gorsel { height: calc(3 * var(--s)); }
+.arac-gorsel .ikon { display: block; width: 100%; height: 100%; overflow: visible; }
+.arac-gorsel text { font-family: var(--sans); }
+.arac-gorsel path.v, .arac-gorsel circle.v { stroke: var(--okra); }
+.arac-liste a:hover .arac-gorsel { color: var(--okra); }
+@media (max-width: 900px) {
+  .arac-liste a { grid-template-columns: 2.6rem minmax(0, 1fr) 6.4rem; }
+  .arac-liste .arac-tanim { grid-column: 2; }
+  .arac-gorsel { grid-column: 3; grid-row: 1 / span 2; width: 6.4rem; }
+}
+@media (max-width: 480px) {
+  .arac-liste a { grid-template-columns: 2.2rem minmax(0, 1fr); }
+  .arac-gorsel { grid-column: 2; grid-row: auto; justify-self: start; width: 8rem; margin-top: .4rem; }
+  .ana .arac-gorsel { height: auto; }
+}
+
+.okuma-cubugu { position: fixed; left: 0; top: 0; height: 3px; width: 100%; background: var(--okra); transform: scaleX(0); transform-origin: 0 50%; z-index: 40; pointer-events: none; }
+.olcu-bas { border-bottom-color: transparent !important; background: linear-gradient(var(--murekkep), var(--murekkep)) 0 100% / var(--cz, 100%) 1px no-repeat; }
+.olcu-sayi { font-family: var(--sans); font-size: .9rem; font-weight: 500; color: var(--okra); margin-left: .7rem; font-variant-numeric: tabular-nums; vertical-align: .35em; }

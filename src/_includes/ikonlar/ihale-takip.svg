@@ -1,0 +1,11 @@
+<svg class="ikon" viewBox="0 0 160 100" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<path class="c" d="M14 60H146" opacity=".5"/>
+<path class="c v" d="M24 60H112" stroke-width="3"/>
+<g class="n"><circle cx="24" cy="60" r="4" fill="var(--okra)" stroke="var(--okra)"/></g>
+<g class="n"><circle cx="54" cy="60" r="4" fill="var(--okra)" stroke="var(--okra)"/></g>
+<g class="n"><circle cx="84" cy="60" r="4" fill="var(--okra)" stroke="var(--okra)"/></g>
+<g class="n"><circle cx="112" cy="60" r="4" fill="var(--okra)" stroke="var(--okra)"/></g>
+<g class="n"><circle cx="138" cy="60" r="4" fill="var(--kirec)"/></g>
+<g class="n"><path d="M24 50V30h18v8H24M54 70v14h18v-8H54M84 50V30h18v8H84M112 70v14h18v-8h-18"/></g>
+<g class="n"><path d="M126 22h24v22h-24zM126 29h24M132 18v7M144 18v7" /></g>
+</svg>

@@ -28,16 +28,7 @@ scripts:
     <h2>Yardımcı programlar</h2>
     <p><a class="bag" href="/yardimci-programlar/">Tümü</a></p>
   </div>
-  <ul class="arac-liste">
-    {%- for a in araclar %}
-    <li>
-      <a href="{{ a.url }}">
-        <span class="arac-ad">{{ a.ad }}</span>
-        <span class="arac-tanim">{{ a.tanim }}</span>
-      </a>
-    </li>
-    {%- endfor %}
-  </ul>
+  {% include "arac-liste.njk" %}
 </section>
 
 <section class="kap bolum">

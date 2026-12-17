@@ -1,0 +1,11 @@
+<svg class="ikon" viewBox="0 0 160 100" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<path class="c" d="M20 12H140V74H20Z"/>
+<path class="c" d="M76 12V40M76 52V74M76 44H140"/>
+<path class="c" d="M20 44H50"/>
+<path class="c v" d="M20 88H140M20 84V92M76 84V92M140 84V92"/>
+<text class="n" x="48" y="32" text-anchor="middle" stroke="none" fill="currentColor" font-size="9" font-family="var(--sans)">24,6 m²</text>
+<text class="n" x="108" y="32" text-anchor="middle" stroke="none" fill="currentColor" font-size="9" font-family="var(--sans)">16,2 m²</text>
+<text class="n" x="108" y="63" text-anchor="middle" stroke="none" fill="currentColor" font-size="9" font-family="var(--sans)">12,8 m²</text>
+<text class="n v" x="48" y="98" text-anchor="middle" stroke="none" fill="var(--okra)" font-size="8" font-family="var(--sans)">5,60</text>
+<text class="n v" x="108" y="98" text-anchor="middle" stroke="none" fill="var(--okra)" font-size="8" font-family="var(--sans)">6,40</text>
+</svg>

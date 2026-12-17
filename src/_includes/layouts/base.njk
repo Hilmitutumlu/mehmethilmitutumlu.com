@@ -20,6 +20,7 @@
   {% endfor %}{% endif %}
 </head>
 <body class="{{ bodyClass or '' }}">
+  <script>document.documentElement.classList.add("js")</script>
   <a class="atla" href="#icerik">İçeriğe geç</a>
   <header class="ust">
     <div class="kap ust-ic">
@@ -72,6 +73,9 @@
       </div>
     </div>
   </footer>
+  <script src="/assets/vendor/gsap/gsap.min.js?v={{ surum }}"></script>
+  <script src="/assets/vendor/gsap/ScrollTrigger.min.js?v={{ surum }}"></script>
+  <script src="/assets/js/animasyon.js?v={{ surum }}"></script>
   {% if scripts %}{% for s in scripts %}<script src="{{ s }}?v={{ surum }}"></script>
   {% endfor %}{% endif %}
 </body>

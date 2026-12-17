@@ -1,0 +1,8 @@
+<svg class="ikon" viewBox="0 0 160 100" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<path class="c" d="M8 24H152M8 56H152M8 84H152M30 6V96M78 6V96M124 6V96" opacity=".25"/>
+<path class="c v rota" d="M30 84V56H78V24H124V56" stroke-width="2.5"/>
+<g transform="translate(30 84)"><g class="dus"><path d="M0 0C-2-6-8-10-8-16a8 8 0 1 1 16 0C8-10 2-6 0 0Z" fill="var(--kirec)"/><circle cy="-16" r="2.6"/></g></g>
+<g transform="translate(78 56)"><g class="dus"><path d="M0 0C-2-6-8-10-8-16a8 8 0 1 1 16 0C8-10 2-6 0 0Z" fill="var(--kirec)"/><circle cy="-16" r="2.6"/></g></g>
+<g transform="translate(124 56)"><g class="dus"><path d="M0 0C-2-6-8-10-8-16a8 8 0 1 1 16 0C8-10 2-6 0 0Z" fill="var(--kirec)"/><circle cy="-16" r="2.6"/></g></g>
+<g class="arac-nokta"><circle r="4.5" fill="var(--murekkep)" stroke="var(--kirec)" stroke-width="2"/></g>
+</svg>

@@ -1,0 +1,11 @@
+<svg class="ikon" viewBox="0 0 160 100" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<path class="c zemin" d="M80 90L120 67M80 90L40 67" opacity=".35"/>
+<path class="c" d="M80 86L106 71L80 56L54 71Z"/>
+<g class="yuksel">
+<path d="M54 71V41L80 26L106 41V71M80 86V56M54 41L80 56L106 41" />
+<path d="M80 56V86" />
+</g>
+<path class="c v" d="M118 71V41M114 71h8M114 41h8"/>
+<text class="n v" x="128" y="59" stroke="none" fill="var(--okra)" font-size="8" font-family="var(--sans)">40</text>
+<g class="n"><rect x="14" y="18" width="22" height="12" rx="2" fill="var(--kirec)"/><text x="25" y="27" text-anchor="middle" stroke="none" fill="currentColor" font-size="7" font-family="var(--sans)">STL</text></g>
+</svg>

@@ -1,0 +1,12 @@
+<ul class="arac-liste">
+  {%- for a in araclar %}
+  {%- set ikon = a.url | replace("/", "") %}
+  <li>
+    <a href="{{ a.url }}">
+      <span class="arac-ad">{{ a.ad }}</span>
+      <span class="arac-tanim">{{ a.tanim }}</span>
+      <span class="arac-gorsel" data-ikon="{{ ikon }}">{% include "ikonlar/" + ikon + ".svg" ignore missing %}</span>
+    </a>
+  </li>
+  {%- endfor %}
+</ul>

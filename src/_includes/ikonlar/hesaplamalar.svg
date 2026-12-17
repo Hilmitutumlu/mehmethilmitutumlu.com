@@ -1,0 +1,8 @@
+<svg class="ikon" viewBox="0 0 160 100" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<path class="c zemin" d="M12 86H148"/>
+<path class="c" d="M30.0 86.0 L52.0 78.5 L36.7 61.0 M36.7 61.0 L59.5 65.5 L55.0 42.7 M55.0 42.7 L72.5 58.0 L80.0 36.0 M80.0 36.0 L87.5 58.0 L105.0 42.7 M105.0 42.7 L100.5 65.5 L123.3 61.0 M123.3 61.0 L108.0 78.5 L130.0 86.0 M52.0 78.5 L59.5 65.5 L72.5 58.0 L87.5 58.0 L100.5 65.5 L108.0 78.5 M59.5 65.5 L80.0 72.0 M72.5 58.0 L80.0 72.0 M87.5 58.0 L80.0 72.0 M100.5 65.5 L80.0 72.0"/>
+<path class="c" d="M30 86A50 50 0 0 1 130 86"/>
+<path class="c v" d="M80 86L130 86M80 86L80 36"/>
+<text class="n v" x="104" y="96" text-anchor="middle" stroke="none" fill="var(--okra)" font-size="8" font-family="var(--sans)">r = 5,00 m</text>
+<g class="n"><circle cx="80" cy="36" r="2.2" fill="var(--okra)" stroke="none"/><circle cx="55" cy="42.7" r="2.2" fill="currentColor" stroke="none"/><circle cx="105" cy="42.7" r="2.2" fill="currentColor" stroke="none"/><circle cx="36.7" cy="61" r="2.2" fill="currentColor" stroke="none"/><circle cx="123.3" cy="61" r="2.2" fill="currentColor" stroke="none"/></g>
+</svg>
