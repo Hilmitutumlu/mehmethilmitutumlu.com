@@ -572,7 +572,10 @@
     out.thresholds = []; const __fail = [];
     doors.forEach((d, di) => { if (!d.c) return;
       const a = faceClose(d.c, d.s, d.e), b = faceClose(d.c, d.e, d.s);
-      const best = a && b ? (a.score >= b.score ? a : b) : (a || b);
+      // iki yön de eşik verirse: boşluk genişliği kanat boyuna (yarıçapa) uyan yön kapalı kanattır; yakınsa duvar çizgisi sayısı belirler
+      const fit = (x, q) => x ? Math.abs(x.w - Math.hypot(q.x - d.c.x, q.y - d.c.y)) : 9;
+      const fa = fit(a, d.s), fb = fit(b, d.e);
+      const best = a && b && d.leafEnd ? (d.leafEnd === 's' ? b : a) : a && b ? (Math.abs(fa - fb) > 0.1 || a.score === b.score ? (fa <= fb ? a : b) : (a.score > b.score ? a : b)) : (a || b);
       if (best) { for (const sg of best.segs) { sg.door = di; out.push(sg); } out.thresholds.push({ door: d, di, quad: best.quad, w: best.w, depth: best.depth }); }
       else { const x1 = extend(d.c, d.s), x2 = extend(d.c, d.e); x1.door = di; x2.door = di; out.push(x1, x2); __fail.push(d); }
     });
@@ -1017,6 +1020,21 @@
         if (p.ins) doorArcIns.add(p.ins.id);
       }
     }
+    // tarama / mobilya / dolap katmanındaki yay kapı değildir (dolap kapağı, yatak, sandalye); çizimde başka kapılar varken atılır
+    { const isRealDoor = d => d.src !== 'yay' || roleOf(d.layer) === 'door' || /KAP|DOOR/i.test(norm(d.layer || ''));
+      if (doors.filter(isRealDoor).length >= 3) for (let i = doors.length - 1; i >= 0; i--) { const d = doors[i];
+        if (!isRealDoor(d) && /TARAMA|HATCH|TEFRIS|MOBILYA|ESYA|FURN|DOLAP|BITKI/.test(norm(d.layer || ''))) { droppedArcs.push(d); doors.splice(i, 1); } } }
+    // kanat çizgisi: menteşeden yay uçlarından birine giden çizgi açık kanattır; öbür uç kapalı konumdur (eşik o yönde)
+    if (doors.length) {
+      const dl = new Set(doors.map(d => d.layer)), lsegs = [];
+      for (const p of prims) { if (!dl.has(p.layer)) continue;
+        if (p.t === 'seg') lsegs.push([p.a, p.b]);
+        else if (p.t !== 'arc' && p.t !== 'circle' && p.pts && p.pts.length > 1) { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) lsegs.push([p.pts[i], p.pts[i + 1]]); if (p.closed) lsegs.push([p.pts[n - 1], p.pts[0]]); } }
+      const on = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy; if (L2 < 1e-9) return 9; const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / L2)); return Math.hypot(a.x + dx * t - q.x, a.y + dy * t - q.y); };
+      for (const d of doors) { if (!d.c) continue; const tol = Math.max(0.02, d.w * 0.04);
+        const hit = q => lsegs.some(([a, b]) => { const L = Math.hypot(b.x - a.x, b.y - a.y); return L > d.w * 0.6 && L < d.w * 1.15 && on(d.c, a, b) < tol && on(q, a, b) < tol; });
+        const hs = hit(d.s), he = hit(d.e); if (hs !== he) d.leafEnd = hs ? 's' : 'e'; }
+    }
     for (const ins of fl.inserts) {
       const nm = norm(ins.name), lr = roleOf(ins.layer);
       const own = prims.slice(ins.prims[0], ins.prims[1]).filter(p => p.t !== 'text');
@@ -1197,11 +1215,17 @@
           const inside = (f, t) => { const b = f.bb || (f.bb = bbox(f.pts)); return t.p.x >= b.x0 && t.p.x <= b.x1 && t.p.y >= b.y0 && t.p.y <= b.y1 && inPoly(t.p, f.pts); };
           const smallestAt = (res, t) => { let best = null; for (const f of res.faces) { if (f.area < 0.8 || f.area > 1500) continue; if (inside(f, t) && (!best || f.area < best.area)) best = f; } return best; };
           const named = new Map();
+          const thrQ = (doorSegs.thresholds || []).map(t => ({ x: t.quad.reduce((a, q) => a + q.x, 0) / 4, y: t.quad.reduce((a, q) => a + q.y, 0) / 4 }));
           for (const t of labels) {
-            const la = labelArea(t);
+            let la = labelArea(t);
             const cands = [];
             for (const v of variants) { const f = smallestAt(v.res, t); if (f) cands.push({ f, pri: v.pri, others: labels.filter(o => o !== t && inside(f, o) && norm(o.text) !== norm(t.text)).length }); }
             if (!cands.length) continue;
+            // alan yazısı hiçbir yorumla %8 içinde tutmuyorsa yazı güvenilmez (başka odadan kopyalanmış, eski): seçimde kullanılmaz
+            if (la && Math.min(...cands.map(c => Math.abs(c.f.area - la) / la)) > 0.08) la = null;
+            // aynı alan yazısı başka bir odada da var ve orada %1 içinde tutuyorsa, burada tutmuyorsa yazı oradan kopyalanmıştır
+            if (la && Math.min(...cands.map(c => Math.abs(c.f.area - la) / la)) > 0.01 && labels.some(o => { if (o === t) return false; const lo = labelArea(o); if (!lo || Math.abs(lo - la) > 0.006) return false;
+              return variants.some(v => { const f = smallestAt(v.res, o); return f && !inside(f, t) && Math.abs(f.area - lo) / lo <= 0.01; }); })) la = null;
             const minOthers = Math.min(...cands.map(c => c.others));
             const ok = cands.filter(c => c.others === minOthers);
             const err = c => la ? Math.abs(c.f.area - la) / la : 0;
@@ -1209,7 +1233,12 @@
             const pool = la ? cands : ok;
             const sc = c => la ? err(c) + 0.25 * c.others : 0;
             pool.sort((x, y) => (sc(x) - sc(y)) || (x.pri - y.pri));
-            const best = pool[0].f;
+            let best = pool[0].f;
+            // seçilen yüzey bir kapı eşiğini içine alıyorsa ve eşiksiz bir yorum da varsa: yazı ancak çok iyi tutuyorsa (eşiksizi %2'den kötü, eşiklisi %0,5 içinde) eşikli alınır
+            // aynı ilke pencere/kapı boşluğu kapatılmamış yorum için de geçerli: boşluk kapatılmış, daha küçük yüzey varsa o esas alınır
+            if (la) { const thrIn = f => thrQ.filter(q => inside(f, { p: q })).length, b0 = pool[0], tb = thrIn(b0.f);
+              const alt = pool.filter(c => c !== b0 && c.others === b0.others && c.f.area < b0.f.area * 0.997 && (thrIn(c.f) < tb || c.pri < b0.pri)).sort((x, y) => sc(x) - sc(y))[0];
+              if (alt && !(err(b0) < 0.005 && err(alt) > 0.02)) best = alt.f; }
             if (rooms.some(r => inPoly(interiorPoint(best.pts), r.pts) && Math.abs(r.area - best.area) < 0.05 * best.area)) continue;
             // aynı alanı kaplayan (başka yorumdan gelen) yüzey zaten seçildiyse onu kullan
             let key = best;
