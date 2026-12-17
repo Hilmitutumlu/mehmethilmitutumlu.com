@@ -38,6 +38,8 @@
     if (!s) return '';
     s = s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
     s = s.replace(/\\M\+[0-9A-Fa-f]([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    // STA4-CAD'in RomanSTA yazı tipi çap işaretini "ƒ" ve "‚" kod yerine çizer, "ÿ" (eski DOS boşluğu) dolgu olarak kullanılır.
+    s = s.replace(/[ƒ\u201a]/g, 'Ø').replace(/ÿ+/g, ' ').replace(/ +$/, '');
     s = s.replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%[uUoOkK]/g, '').replace(/%%%/g, '%');
     if (isMtext) {
       s = s.replace(/\\p[^;\\]*;/g, '').replace(/\\P/g, '\n').replace(/\\~/g, ' ')
