@@ -1705,6 +1705,14 @@
   }
 
   // ---------------- dışa aktarma ----------------
+  // Excel sayfalarının altına numaralı, sayfa genişliğine yayılan açıklama bloğu
+  function acikla(rows, ncol, items, title = 'Açıklamalar') {
+    items = items.filter(Boolean);
+    if (!items.length) return;
+    if (rows.length && rows[rows.length - 1].length) rows.push([]);
+    rows.push([{ v: title, s: 'b' }]);
+    items.forEach((t, i) => rows.push([{ v: (i + 1) + '. ' + t, s: 'w', span: ncol }]));
+  }
   function exportRows() {
     const res = S.res;
     const odaRows = [[{ v: 'Kat', s: 'h' }, { v: 'Oda', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Not', s: 'h' }]];
@@ -1718,6 +1726,22 @@
       odaRows.push([]);
     });
     if (res.outside.rows.length) res.outside.rows.forEach(row => odaRows.push(['', 'Oda dışı', row.kalem, num(row.m2, row.doubt), num(row.mtul, row.doubt), '', '', row.doubt ? { v: 'evet', s: 'dt' } : '', `${row.adet} parça${row.doubt ? ' · ' + row.why : ''}`]));
+    odaRows.filterEnd = odaRows.length;
+    if (odaRows.length > 1) acikla(odaRows, 9, [
+      `Her odanın ilk (kalın) satırında oda alanı, kat yüksekliği, bu yüksekliğin nereden alındığı (çizimdeki kat kotları ya da sizin girdiğiniz değer) ve duvar yüksekliği yazar. Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı (${fmt(S.t)} m). Oda alanı iç yüzden iç yüze net alandır; sıva payı düşülmez.`,
+      `Zemin alanı döşeme kaplaması (seramik, parke, şap, beton yüzey) için kullanılır. Tavan alanı zemin alanına eşit alınır ve tavan sıvası, boyası ya da asma tavan için kullanılır. Kirişli tavanda kiriş yanakları bu alana girmez; Kalıp planı sayfasındaki kiriş ölçülerinden ayrıca ekleyin.`,
+      `Oda çevresi, odanın iç kenarlarının toplam uzunluğudur (mtül). Duvar alanı, brüt = oda çevresi × duvar yüksekliği; kapı ve pencereler düşülmemiş alandır.`,
+      `Boşluk düşümü (−) odadaki kapı ve pencerelerin genişlik × yükseklik toplamıdır. Not sütununda hangi kapı ve pencerelerin (kod ve ölçüleriyle) düşüldüğü yazar. İki odaya açılan kapı iki odadan da düşülür, çünkü duvarın iki yüzü de ayrı ayrı sıvanır. Kapı yüksekliği etiketten okunamazsa ${fmt(S.doorH)} m, pencere yüksekliği okunamazsa ${fmt(S.winH)} m alınır.`,
+      `Boşluk yanakları (+) kapı ve pencere açıklıklarının iç yüzleridir; her boşlukta iki yan ve üst alınır (yanak alanı = (2 × yükseklik + genişlik) × derinlik). ` + (S.yanakDuvar ? `Derinlik çizimden ölçüldü: kapıda duvar kalınlığının yarısı (yanağın öbür yarısı komşu odaya düşer), pencerede oda yüzünden doğrama çizgisine kadar. Duvarı bulunamayan boşlukta ${fmt(S.yanak)} m alındı.` : `Derinlik bütün boşluklarda sabit ${fmt(S.yanak)} m alındı.`),
+      `Duvar sıvası (net) = brüt duvar − boşluk düşümü + boşluk yanakları. Duvar boyası aynı alandır. Islak hacimlerde (WC, banyo, duş, lavabo gibi adlardan ya da mahal listesindeki duvar tipinden anlaşılır) boya yerine "Duvar seramiği" satırı çıkar ve seramik tavana kadar kabul edilir; seramik belli bir yüksekliğe kadar yapılacaksa alanı o yükseklikle orantılayın.`,
+      `Su yalıtımı yalnız ıslak hacimlerde çıkar: zemin alanı + (oda çevresi − kapı genişlikleri) × 0,30 m duvara dönüş. Duş bölgesinde yalıtım duvarda daha yükseğe çıkacaksa farkı elle ekleyin.`,
+      `Süpürgelik = oda çevresi − kapı genişlikleri (mtül). Islak hacimde süpürgelik yazılmaz, çünkü duvar seramiği zemine kadar iner. Ayarlarda süpürgelik yüksekliği girildiyse m² karşılığı da verilir (mtül × yükseklik).`,
+      `Denizlik = odadaki pencere genişliklerinin toplamı (mtül). Parapeti 0 olan pencere-kapının (balkon kapısı gibi) denizliği yoktur, toplama girmez. Yanlara taşma payı (genelde her yana 2 ila 5 cm) eklenmemiştir.`,
+      `Kapı ve Pencere satırları odaya açılan doğramaların adedini gösterir. Doğrama metrajı için Doğrama sayfasını kullanın; orada iki odaya açılan kapı bir kez sayılır. Hacim satırı (taban alanı × duvar yüksekliği) yalnız bilgi içindir; ısıtma, havalandırma gibi hesaplarda işe yarar.`,
+      `Durum sütununda "evet" (sarı) yazan satır, çizimden m² mi mtül mü olduğu kesin anlaşılamayan kalemdir. Bu satır hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin. Bu satırlar Genel toplamda da ayrı durur ve ötekilerle toplanmaz.`,
+      `Not sütununda "… parça" yazan satırlar oda içinde kalan ve adını çizim katmanından alan çizgilerdir (korkuluk, tezgâh, asma tavan sınırı gibi). Kaç parça çizgiden oluştuğu ve şüpheliyse nedeni yazar. "Uyarı" satırları o odada elle bakılması gerekenleri anlatır (kat yüksekliği bulunamadı, oda sınırı tam kapanmıyor gibi). "Oda dışı" satırları hiçbir odanın içine düşmeyen çizgilerdir.`,
+      `Başlık satırındaki süzgeç oklarıyla kat, oda ya da kalem bazında süzebilirsiniz. İmalat imalat yerler ve ara toplamlar için "Metraj cetveli", projenin tamamı için "Genel toplam" sayfasına bakın.`
+    ]);
     const tot = [[{ v: 'Kalem', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'mtül', s: 'h' }, { v: 'm³', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Not', s: 'h' }]];
     const inc = res.rooms.filter(r => !r.off);
     if (inc.length) {
@@ -1741,9 +1765,18 @@
     const cizT = res.totals.filter(t => t.group !== 'oda');
     if (cizT.length) {
       tot.push([{ v: 'Çizim kalemleri toplamı', s: 'b' }]);
-      cizT.forEach(t => tot.push([t.kalem, num(t.m2, t.doubt), num(t.mtul, t.doubt), '', t.doubt ? { v: 'evet', s: 'dt' } : '', t.doubt ? 'iki birimde de hesaplandı' : '']));
+      cizT.forEach(t => tot.push([t.kalem, num(t.m2, t.doubt), num(t.mtul, t.doubt), '', t.doubt ? { v: 'evet', s: 'dt' } : '', t.doubt ? 'çizimden m² mi mtül mü olduğu anlaşılamadı; iki birimde de hesaplandı, uygun olanı siz seçin' : '']));
     }
-    const info = [[{ v: 'Metraj Aracı', s: 'b' }], ['Dosya', S.fileName], ['Tarih', new Date().toLocaleString('tr-TR')], ['Çizim birimi', S.unit], ['Kat yüksekliği (m)', (S.model.plans || []).length ? S.model.plans.map(pl => `${pl.name}: ${fmt((S.planOv[pl.id] && S.planOv[pl.id].H) || pl.H || S.H)} m`).join('; ') : S.H], ['Döşeme kalınlığı (m)', S.t], ['Boşluk yanağı', S.yanakDuvar ? `çizimden: kapıda duvar kalınlığının yarısı (iki oda paylaşır), pencerede oda yüzünden doğramaya kadar; duvarı bulunamayanda ${fmt(S.yanak)} m` : `sabit ${fmt(S.yanak)} m`], ['Kurallar', 'Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı. Sıva: brüt duvar − bütün kapı/pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = çevre − kapı genişlikleri (ıslak hacimde yok); m² = mtül × süpürgelik yüksekliği. Denizlik = pencere genişlikleri (parapeti 0 olan pencere-kapı hariç).'], ['Kapı yüksekliği (m)', S.doorH], ['Pencere yüksekliği (m)', S.winH], ['Oda bulma', S.model.mode === 'poly' ? 'oda sınırı çizgileri' : 'duvar çizgileri ve oda adları'], [], ['Not', 'Şüpheli satırlar hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin.']];
+    const info = [[{ v: 'Metraj Aracı', s: 'b' }], ['Dosya', S.fileName], ['Tarih', new Date().toLocaleString('tr-TR')], ['Çizim birimi', S.unit], ['Kat yüksekliği (m)', (S.model.plans || []).length ? S.model.plans.map(pl => `${pl.name}: ${fmt((S.planOv[pl.id] && S.planOv[pl.id].H) || pl.H || S.H)} m`).join('; ') : S.H], ['Döşeme kalınlığı (m)', S.t], ['Boşluk yanağı', S.yanakDuvar ? `çizimden: kapıda duvar kalınlığının yarısı (iki oda paylaşır), pencerede oda yüzünden doğramaya kadar; duvarı bulunamayanda ${fmt(S.yanak)} m` : `sabit ${fmt(S.yanak)} m`], ['Kapı yüksekliği (m)', S.doorH], ['Pencere yüksekliği (m)', S.winH], ['Oda bulma', S.model.mode === 'poly' ? 'oda sınırı çizgileri' : 'duvar çizgileri ve oda adları']];
+    acikla(info, 2, [
+      `Bu dosya yüklediğiniz çizimden kendiliğinden çıkarıldı. Yukarıdaki satırlar hesapta kullanılan ayarlardır; ayarı araçta değiştirip Excel'i yeniden alırsanız bütün sayfalar yeni değerle hesaplanır.`,
+      `Kat yüksekliği çizimdeki kat kotlarının farkından okunur (ör. +3,00 ile +6,20 arası 3,20 m). Kot bulunamazsa sizin girdiğiniz değer kullanılır. Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı.`,
+      `Duvar sıvası ve boyası = brüt duvar (oda çevresi × duvar yüksekliği) − kapı ve pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = oda çevresi − kapı genişlikleri (ıslak hacimde yok). Denizlik = pencere genişlikleri (parapeti 0 olan pencere-kapı hariç).`,
+      `Kapı ve pencere yükseklikleri önce çizimdeki etiketlerden (ör. 90/210) okunur; okunamazsa yukarıdaki varsayılan yükseklikler kullanılır.`,
+      `Sarı renkli ve Durum sütununda "evet" ya da "kontrol" yazan satırlar çizimden kesin çıkmayan kalemlerdir. Bunlar ötekilerle toplanmaz; m² ve mtül olarak ikisi de verilir, hangisinin geçerli olduğuna siz karar verirsiniz.`,
+      `Sayfalar: Oda oda (her odanın kalemleri), Genel toplam (proje toplamları), Metraj cetveli (imalat imalat yerler ve formüllü ara toplamlar), Proje kontrolü (çizimdeki tutarsızlıklar) ve varsa Kalıp planı, Duvar, Kapanış kontrolü, Dış cephe, Doğrama, Mahal listesi, Donatı, Elle ölçüm, Blok sayımı, Yaklaşık maliyet. Her sayfanın altında kendi açıklamaları vardır.`,
+      `Araç poz numarası ve birim fiyat uydurmaz; Yaklaşık maliyet sayfası yalnız sizin girdiğiniz pozlar ve fiyatlarla hesaplanır.`
+    ]);
     const kontrol = [[{ v: 'Proje kontrolü', s: 'b' }]];
     const ch = S.model.checks;
     if (ch) {
@@ -1751,6 +1784,15 @@
       (S.model.plans || []).forEach(pl => kontrol.push([`${pl.name}: ${pl.rooms.length} oda, döşeme kotu ${fmtKot(pl.kot)}, kat yüksekliği ${pl.H ? fmt(pl.H) + ' m (' + pl.Hsrc + ')' : 'bulunamadı'}`]));
       const sec = (title, arr) => { if (arr.length) { kontrol.push([]); kontrol.push([{ v: title, s: 'b' }]); arr.forEach(t => kontrol.push([{ v: typeof t === 'string' ? t : t.text, s: 'dt' }])); } };
       sec('Akslar', ch.axisIssues); sec('Mahal numaraları', ch.codeIssues); sec('Yazılı alan ile hesaplanan alan farklı', ch.areaIssues); sec('Elle değiştirilmiş ölçü yazıları', ch.dimIssues); sec('Ölçü çizgisi ile oda kenarı farklı', ch.roomDimIssues || []);
+      acikla(kontrol, 1, [
+        `Bu sayfa metraj değil, çizimin kendi içinde tutarlı olup olmadığının kontrolüdür. Sarı satırlar elle bakılması gereken yerlerdir; metraj bunlardan etkilenebilir.`,
+        `İlk satırlar özet ve kat listesidir: her katta kaç oda bulunduğu, döşeme kotu ve kat yüksekliğinin nereden alındığı. Kat yüksekliği "bulunamadı" yazan katta duvar kalemleri hesaplanamaz; araçta o katın yüksekliğini girin.`,
+        `Akslar: sırası bozuk ya da atlanan aks adları, iki ayrı aksa verilmiş aynı ad, paftalar arasında adı ya da aks aralığı farklı olan akslar listelenir. Aks hatası çoğunlukla çizim hatasıdır, metrajı doğrudan değiştirmez ama ölçülerin güvenilirliğini düşürür.`,
+        `Mahal numaraları: iki odaya verilmiş aynı numara, katın ön ekiyle başlamayan numara, iki planda ortak numaralar (aynı kat iki kez çizilmiş olabilir) ve alanı hesaplanamayan mahaller listelenir.`,
+        `Yazılı alan ile hesaplanan alan farklı: odanın içine yazılmış alan (ör. 12,45 m²) ile oda çizgilerinden hesaplanan alan arasında fark olan odalar. Fark büyükse ya oda sınırı yanlış bulunmuştur ya da çizimdeki yazı güncellenmemiştir; hangisinin doğru olduğuna çizime bakarak karar verin.`,
+        `Elle değiştirilmiş ölçü yazıları: ölçü çizgisinin gerçek uzunluğu ile üstüne yazılan sayı farklı olanlar (çizimde ölçü yazısının elle değiştirildiği yerler). Araç metrajı çizilen uzunlukla hesaplar; yazılan ölçü doğruysa çizim ölçeksiz demektir.`,
+        `Ölçü çizgisi ile oda kenarı farklı: odanın kenarını gösteren ölçü ile oda sınırının uzunluğu tutmayan yerler. Çoğunlukla ölçü sıvalı yüzeyden, oda sınırı kaba yüzeyden alındığında ya da tersinde görülür.`
+      ]);
     }
     const kalip = [];
     if (res.kalip && res.kalip.rows.length) {
@@ -1760,33 +1802,42 @@
       (res.kalip.katlar || []).forEach(k => kalip.push([{ v: k.kat + ' toplam', s: 'b' }, '', '', '', '', k.temel ? '' : `H = ${fmt(k.H)} m`, num(k.beton), num(k.kalip), k.temel ? '' : (k.Hsrc || '')]));
       kalip.push([]);
       res.kalip.totals.forEach(t => kalip.push([{ v: t.tip + ' toplam', s: 'b' }, '', '', '', t.adet, '', num(t.beton), num(t.kalip), t.eksik ? `${t.eksik} eleman eksik` : '']));
-      kalip.push([]); kalip.push(['Kurallar: kolon/perde beton = kesit × H, kalıp = çevre × (H − döşeme); kiriş beton = b × h × net boy, kalıp = (b + 2(h − döşeme)) × net boy; döşeme kalıp = net alan, beton = alan × kalınlık; temel beton = alan × yükseklik, kalıp = çevre × yükseklik.']);
+      kalip.filterEnd = kalip.findIndex((r, i) => i > 0 && !r.length);
+      acikla(kalip, 9, [
+        `Elemanlar kalıp planındaki etiketlerden okundu (ör. S12 25/60 kolon, K105 25/50 kiriş, D101 h=15 döşeme, P1 perde). "Boy / alan" sütunu kolon ve kirişte uzunluk (m), döşeme ve temelde alan (m²) gösterir. H, o katın kat yüksekliğidir ve kat toplamı satırında nereden alındığı yazar.`,
+        `Kolon ve perde: beton = kesit alanı × H; kalıp = kesit çevresi × (H − döşeme kalınlığı), çünkü kolonun döşeme kalınlığındaki kısmı döşeme kalıbıyla kapanır. Perde boyu planda çizilen uzunluktur.`,
+        `Kiriş: beton = genişlik × yükseklik × net boy (kolonlar arası açıklık); kalıp = (genişlik + 2 × (yükseklik − döşeme kalınlığı)) × net boy, yani alt yüz ve döşemenin altında kalan iki yan yüz. Kenar kirişlerinde dış yanak tam yüksekliktedir; bu fark küçük olduğu için ayrı hesaplanmadı.`,
+        `Döşeme: kalıp = net döşeme alanı (kolon ve kiriş üstleri düşülmüş); beton = alan × döşeme kalınlığı. Döşeme kalınlığı etiketteki h değerinden, yoksa ayarlardaki ${fmt(S.t)} m değerinden alınır.`,
+        `Temel: beton = alan × temel yüksekliği; kalıp = temel çevresi × temel yüksekliği (yan yüzler). Grobeton, blokaj, su yalıtımı ve temel altı tesviye bu sayfaya girmez.`,
+        `Not sütununda "eksik" yazan elemanın ölçüsü etiketten okunamadı ve toplama girmedi; tip toplamı satırında kaç eleman eksik olduğu yazar. Sarı satırlar ölçüsü kesin çıkmayan elemanlardır.`,
+        `Merdiven, konsol, saçak, parapet ve lento gibi etiketi olmayan betonarme elemanlar hesaba girmez; bunları elle ekleyin. Sonuç ST4, İdeCAD gibi programların keşif çıktısıyla karşılaştırılmak içindir; aradaki küçük farklar (genelde %2 civarı) kiriş-kolon birleşimlerinin hangi elemana yazıldığından gelir.`
+      ]);
     }
     { const W = res.walls;
       if (W && W.totals.some(t => !t.doubt)) {
         if (tot[tot.length - 1].length) tot.push([]);
         tot.push([{ v: 'Duvar örgüsü (çift çizgiden, ayrıntı Duvar sayfasında)', s: 'b' }]);
-        W.totals.filter(t => !t.doubt).forEach(t => tot.push(['Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' · ' + t.mat : ''), t.net, t.len, '', '', 'mtül = duvar ekseni uzunluğu']));
-        if (W.netDoubt > 0.005) tot.push(['Duvar sayılmayan parçalar (kolon, kasa, parapet)', W.netDoubt, '', '', 'ayrı', 'kalınlığı 8–40 cm dışında ya da çok kısa; duvar toplamına girmez']);
+        W.totals.filter(t => !t.doubt).forEach(t => tot.push(['Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' · ' + t.mat : ''), t.net, t.len, '', '', 'm² = net örgü alanı (kapı ve pencere boşlukları düşülmüş) · mtül = duvar ekseni uzunluğu']));
+        if (W.netDoubt > 0.005) tot.push(['Duvar sayılmayan parçalar (kolon, kasa, parapet)', W.netDoubt, '', '', 'ayrı', `kalınlığı 8 ila 40 cm dışında ya da çok kısa (3 m'den ve duvar toplamının %3'ünden az) çizgi çiftleri; çoğunlukla kolon, kapı kasası ya da parapet. Duvar toplamına girmez, Duvar sayfasında "duvar değil" diye ayrıca listelenir`]);
       } }
     { const F = res.facade;
       if (F && F.net > 0.005) {
         if (tot[tot.length - 1].length) tot.push([]);
         tot.push([{ v: 'Dış cephe (yaklaşık, ayrıntı Dış cephe sayfasında)', s: 'b' }]);
-        tot.push(['Dış cephe (sıva, boya ya da mantolama)', F.net, F.perim, '', '', 'pencere ve dış kapı düşülmüş · mtül = kat dış çevreleri toplamı']);
-        if (F.netDoubt > 0.005) tot.push(['Toprak altı dış duvar', F.netDoubt, '', '', 'ayrı', 'cephe değil; su yalıtımı metrajına girer']);
+        tot.push(['Dış cephe (sıva, boya ya da mantolama)', F.net, F.perim, '', '', 'm² = dış çevre × kat yüksekliği − pencere ve dış kapılar · mtül = katların dış çevreleri toplamı · yaklaşık değer, sınırları Dış cephe sayfasında']);
+        if (F.netDoubt > 0.005) tot.push(['Toprak altı dış duvar', F.netDoubt, '', '', 'ayrı', 'zemin kotunun altında kalan dış duvar; cephe kaplamasına girmez, bodrum perdesinin su yalıtımı ve drenaj metrajında kullanılır']);
       } }
     { const D = res.dograma;
       if (D) {
         if (tot[tot.length - 1].length) tot.push([]);
         tot.push([{ v: 'Doğrama (ayrıntı Doğrama sayfasında)', s: 'b' }]);
-        ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]); tot.push([dogTur(k) + ' doğraması (' + t.adet + ' adet)', t.alan, t.boy, '', '', k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu']); });
+        ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]); tot.push([dogTur(k) + ' doğraması (' + t.adet + ' adet)', t.alan, t.boy, '', '', k === 'kapi' ? 'm² = genişlik × yükseklik toplamı · mtül = kapı genişlikleri toplamı (eşik uzunluğu) · iki odaya açılan kapı bir kez' : 'm² = genişlik × yükseklik toplamı · mtül = pencere genişlikleri toplamı (denizlik uzunluğu)']); });
       } }
     { const M = res.mahal;
       if (M) {
         if (tot[tot.length - 1].length) tot.push([]);
         tot.push([{ v: 'Mahal listesi (kaplama tiplerine göre, ayrıntı Mahal listesi sayfasında)', s: 'b' }]);
-        MAHAL_TUR.forEach(([k, tur, birim]) => M[k].forEach(e => tot.push([mahalKalem(k, tur, e.tip), birim === 'm²' ? e.m2 : '', birim === 'mtül' ? e.mtul : '', '', '', e.adet + ' oda'])));
+        MAHAL_TUR.forEach(([k, tur, birim]) => M[k].forEach(e => tot.push([mahalKalem(k, tur, e.tip), birim === 'm²' ? e.m2 : '', birim === 'mtül' ? e.mtul : '', '', '', e.adet + ' oda · tipi odalardaki Döş/Duv/Tav/Süp yazılarından'])));
       } }
     const donati = [];
     { const D = donatiHesap();
@@ -1805,9 +1856,14 @@
         donati.push([{ v: 'Katman', s: 'h' }, { v: 'Etiket', s: 'h' }, { v: 'kg', s: 'h' }, { v: 'Hesapta', s: 'h' }, { v: 'Çaplara göre', s: 'h' }]);
         D.kaynak.forEach(k => donati.push([k.layer, k.etiket, { v: k.kg, s: 'n' }, (S.donatiOff || {})[k.layer] ? 'hayır' : 'evet', Object.entries(k.byD).map(([d, v]) => `Ø${d}: ${fmt(v)}`).join(' · ')]));
         donati.push([]);
-        if (D.dup.length) donati.push([{ v: 'Bir kez sayılan tekrarlar: ' + D.dup.map(d => `${d.layer} katmanındaki ${d.n} etiket ${d.same} ile aynı (${fmt(d.kg)} kg)`).join('; '), s: 'w' }]);
-        if (D.sayilmayanAdet) donati.push([{ v: `Adedi ya da boyu yazmadığı için sayılamayan ${D.sayilmayanAdet} etiket (ör. ${D.sayilmayan.slice(0, 8).map(([t, n]) => `${t} ×${n}`).join(', ')}). Boyu yazılmayan donatı varsa toplamda eksik kalır.`, s: 'w' }]);
-        donati.push([{ v: 'Ağırlık = adet × boy × 0,00617 × Ø² (kg/m). Etiketler: adet × çap / aralık l = boy (cm).', s: 'w' }]);
+        acikla(donati, 6, [
+          `Donatı çizimdeki demir etiketlerinden sayıldı. Bir etiket örneğin "5Ø12/20 l=350" şeklindedir: 5 adet, 12 mm çap, 20 cm aralık, her biri 350 cm boy. Etiketin başında "2x" varsa (ör. 2x5Ø12 …) adet iki katına çıkar. Aralık yalnız bilgi içindir; adet etikette yazandır.`,
+          `Ağırlık = adet × boy × birim ağırlık. Birim ağırlık (kg/m) = 0,00617 × Ø², Ø milimetre cinsinden: Ø8 = 0,395, Ø10 = 0,617, Ø12 = 0,888, Ø14 = 1,209, Ø16 = 1,580, Ø20 = 2,467 kg/m. Üstteki tabloda ağırlık sütunu formüllüdür; boyu ya da adedi değiştirirseniz kendiliğinden yeniden hesaplanır.`,
+          `Katman tablosu hangi çizim katmanından kaç etiket ve kaç kg geldiğini gösterir. "Hesapta" sütununda "hayır" yazan katmanı araçta hesap dışı bıraktınız; toplam ona göre hesaplandı. Örneğin kesit ve detay katmanları plandaki donatıyı ikinci kez gösteriyorsa onları hesap dışı bırakabilirsiniz.`,
+          D.dup.length ? `Bir kez sayılan tekrarlar: ${D.dup.map(d => `${d.layer} katmanındaki ${d.n} etiket ${d.same} katmanındakilerle birebir aynı (${fmt(d.kg)} kg)`).join('; ')}. Aynı donatı hem planda hem açılımda yazıldığında araç bunu fark eder ve bir kez sayar; bu ağırlık toplama ikinci kez eklenmedi.` : '',
+          D.sayilmayanAdet ? `Sayılmayan ${D.sayilmayanAdet} etiket: bunlarda "l=" ile boy yazmıyor (ör. ${D.sayilmayan.slice(0, 8).map(([t, n]) => `${t} ×${n}`).join(', ')}). Boyu olmayan etiketten ağırlık çıkarılamaz. Bu etiketler çoğunlukla kiriş ve kolon kesitlerinde aynı donatının ikinci gösterimidir; asıl boylu etiketi planda ya da açılımda zaten sayıldığı için toplam eksik kalmaz. Ama kolon etriyesi gibi yalnız kesitte yazılıp boyu hiçbir yerde verilmeyen bir donatı varsa, o donatı toplamda eksik kalır; onu elle ekleyin.` : '',
+          `Bindirme, kanca ve büküm payları etiketteki boya zaten dahilse ayrıca eklenmez; statik program çıktısında boylar genelde bu paylarla birlikte yazılır. Fire payı eklenmedi.`
+        ]);
       } }
     const elle = [];
     if (S.manual.length) {
@@ -1815,6 +1871,11 @@
       S.manual.forEach(m => elle.push([m.ad, TIP_AD[m.tip], { v: (m.dus ? -1 : 1) * mVal(m), s: 'n' }, BIRIM[m.tip], m.dus ? 'boşluk, düşüldü' : '']));
       elle.push([]); elle.push([{ v: 'Toplamlar', s: 'b' }]);
       manualGroups().forEach(g => elle.push([g.ad, TIP_AD[g.tip], { v: g.v, s: 'bn' }, g.birim, `${g.n} ölçüm`]));
+      acikla(elle, 5, [
+        `Bu sayfadaki ölçümleri araçta plan üstünde siz çizdiniz. Uzunluk ölçümü mtül, alan ölçümü m², sayım adet verir. Ölçüm noktaları çizimdeki uç ve köşe noktalarına yapıştırılarak alınır.`,
+        `"boşluk, düşüldü" yazan ölçüm eksi olarak girer ve aynı addaki ölçümlerin toplamından düşülür (ör. bir duvar alanından pencere boşluğu).`,
+        `Toplamlar aynı ad ve türdeki ölçümlerin toplamıdır; bu toplamlar Genel toplamda "Elle ölçümler" başlığı altında da yer alır.`
+      ]);
       if (tot[tot.length - 1].length) tot.push([]);
       tot.push([{ v: 'Elle ölçümler', s: 'b' }]);
       manualGroups().forEach(g => tot.push([g.ad, g.birim === 'm²' ? num(g.v) : '', g.birim === 'mtül' ? num(g.v) : '', '', '', g.birim === 'adet' ? g.v + ' adet' : '']));
@@ -1824,6 +1885,12 @@
       const pn = (S.model.plans || []).map(p => p.name);
       blok.push([{ v: 'Blok adı', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Katman', s: 'h' }, ...(pn.length ? [{ v: 'Katlara göre', s: 'h' }] : [])]);
       S.blockRows.forEach(o => blok.push([o.n, o.pts.length, katmanYazi(o), ...(pn.length ? [katYazi(o)] : [])]));
+      blok.filterEnd = blok.length;
+      acikla(blok, pn.length ? 4 : 3, [
+        `Çizimde blok olarak yerleştirilmiş nesneler (lavabo, klozet, armatür, priz, kapı gibi) adlarına göre sayıldı. Adet, o bloğun çizimde kaç kez yerleştirildiğidir.`,
+        `Kat planı kutularının dışında kalan (lejant, detay, görünüş) bloklar da sayılır; Katlara göre sütununda bunlar "plan dışı" diye ayrı görünür. Katman sütunu bloğun hangi katmanlarda kaç kez kullanıldığını gösterir.`,
+        `Blok adı çizimi yapanın verdiği addır; anlamsız adlı bloklar (ör. A$C1F2) için hangi nesne olduğunu çizimden kontrol edin.`
+      ]);
     }
     const mal = [];
     const C2 = costCalc();
@@ -1839,8 +1906,13 @@
       mal.push(['', { v: 'Toplam', s: 'b' }, '', '', '', { f: `SUM(F${r0}:F${rN})`, v: C2.toplam, s: 'bt' }, { f: `SUM(G${r0}:G${rN})`, v: C2.toplam ? 100 : 0, s: 'nz' }]);
       mal.push(['', 'Yüklenici kârı ve genel gider oranı (%) →', '', '', { v: C2.kar, s: 'i' }, { f: `F${rT}*E${rK}/100`, v: C2.toplam * C2.kar / 100, s: 'n' }]);
       mal.push(['', { v: 'Yaklaşık maliyet (KDV hariç)', s: 'b' }, '', '', '', { f: `F${rT}+F${rK}`, v: C2.genel, s: 'bt' }]);
-      mal.push([]); mal.push(['', { v: 'Yeşil hücreler (birim fiyat, kâr oranı) doldurulabilir; tutar, toplam ve pursantaj kendiliğinden hesaplanır. Poz no ve birim fiyatları siz yazarsınız, araç uydurmaz.', s: 'w' }]);
       mal.filterEnd = rN;
+      acikla(mal, 7, [
+        `Yeşil hücreler (birim fiyat ve kâr oranı) doldurulabilir. Tutar = miktar × birim fiyat; toplam, kâr ve pursantaj formüllüdür ve fiyatı değiştirdiğiniz anda kendiliğinden yeniden hesaplanır.`,
+        `Miktarlar bu dosyanın öteki sayfalarındaki metrajlardan gelir. Poz numaralarını ve birim fiyatları siz yazarsınız; araç fiyat ya da poz uydurmaz. Birim fiyatları güncel Çevre, Şehircilik ve İklim Değişikliği Bakanlığı birim fiyat listesinden ya da kendi teklif fiyatlarınızdan alın.`,
+        `Pursantaj % = o kalemin tutarı / toplam tutar × 100; hakediş ve iş programında kalemin işteki payını gösterir.`,
+        `Yüklenici kârı ve genel gider oranı resmi yaklaşık maliyet hesabında genelde %25 alınır; oranı yeşil hücreden değiştirebilirsiniz. Sonuç KDV hariçtir.`
+      ]);
     }
     const duvar = [];
     { const W = res.walls;
@@ -1857,10 +1929,14 @@
         duvar.push([]);
         duvar.push([{ v: 'Kalınlığa göre', s: 'h' }, { v: 'Kalınlık (cm)', s: 'h' }, { v: 'Uzunluk (m)', s: 'h' }, '', { v: 'Brüt (m²)', s: 'h' }, '', '', { v: 'Net (m²)', s: 'h' }]);
         W.totals.filter(t => !t.doubt).forEach(t => duvar.push(['Duvar örgüsü' + (t.mat ? ' · ' + t.mat : ''), { v: t.t * 100, s: 'n' }, { v: t.len, s: 'n' }, '', { v: t.gross, s: 'n' }, '', '', { v: t.net, s: 'n' }]));
-        duvar.push([]);
-        duvar.push([{ v: 'Duvar katmanındaki (kolon, perde, beton katmanları hariç) paralel çizgi çiftlerinden: aradaki mesafe kalınlık, çakışan boy uzunluk. Köşelerde eksen uzunluğuna tamamlandı. Yükseklik = kat yüksekliği − döşeme kalınlığı (' + fmt(W.tSlab) + ' m); kiriş altına örülen duvarda kiriş yüksekliği kadar düşük alın.', s: 'w' }]);
-        duvar.push([{ v: 'Kapı/pencere yerinde duvar çizgisi kesikse boşluğun üstü (pencerede altı da) eklendi, çizgi boşluktan geçiyorsa boşluk düşüldü. Parantezdeki sayılar açıklık adedi.', s: 'w' }]);
-        if (W.outLen > 0.05) duvar.push([{ v: `Kat planı kutularının dışında kalan ${fmt(W.outLen)} m duvar çizgisi (kesit, görünüş, detay, lejant) hesaba katılmadı.`, s: 'w' }]);
+        acikla(duvar, 10, [
+          `Duvarlar duvar katmanındaki (kolon, perde ve beton katmanları hariç) paralel çizgi çiftlerinden bulundu: iki çizgi arasındaki mesafe duvar kalınlığı, birbirine bakan kısımlarının boyu duvar uzunluğudur. Köşelerde uzunluk duvar eksenine göre tamamlandı, böylece köşe iki kez sayılmaz ya da eksik kalmaz.`,
+          `Yükseklik = kat yüksekliği − döşeme kalınlığı (${fmt(W.tSlab)} m). Kiriş altına örülen duvarda gerçek yükseklik kiriş yüksekliği kadar daha azdır; Kalıp planı sayfasındaki kiriş ölçülerine göre düzeltebilirsiniz. Yükseklik sütunu değiştirilebilir, brüt ve net formüllüdür.`,
+          `Brüt = uzunluk × yükseklik. Kapı ya da pencere yerinde duvar çizgisi kesikse uzunluk boşluğu içermez; bu durumda boşluğun üstündeki duvar (pencerede altındaki parapet de) "Boşluk üstü/parapet (+m²)" sütununda eklendi. Duvar çizgisi boşluğun içinden geçiyorsa boşluk alanı "Boşluk düşümü (−m²)" sütununda düşüldü. Net = brüt + eklenen − düşülen.`,
+          `Durum sütununda "duvar değil" yazan satırlar kalınlığı 8 ila 40 cm dışında ya da çok kısa (3 m'den ve toplamın %3'ünden az) çizgi çiftleridir; çoğunlukla kolon, kapı kasası, parapet ya da baca. Bunlar toplam formülüne girmez (formül yalnız Durum sütunu boş satırları toplar).`,
+          `Malzeme (gazbeton, tuğla, bims gibi) katman adından tahmin edilir; katman adında malzeme yoksa boş kalır. Aynı kalınlıkta iki malzeme varsa "Kalınlığa göre" tablosunda ayrı satırda durur.`,
+          W.outLen > 0.05 ? `Kat planı kutularının dışında kalan ${fmt(W.outLen)} m duvar çizgisi (kesit, görünüş, detay, lejant) hesaba katılmadı.` : ''
+        ]);
       } }
     const cephe = [];
     { const F = res.facade;
@@ -1871,9 +1947,12 @@
           cephe.push([P.name, { v: P.perim, s: 'n' }, { v: P.H, s: 'n' }, P.nWin, { f: `B${i}*C${i}`, v: P.gross, s: 'n' }, { v: P.winA, s: 'n' }, { v: P.doorA, s: 'n' }, { f: `MAX(0,E${i}-F${i}-G${i})`, v: P.net, s: 'n' }, P.doubt ? 'toprak altı' : '', P.doubt ? (P.why || '') : (P.Hsrc || '')]); });
         const rN = cephe.length; cephe.filterEnd = rN;
         cephe.push([{ v: 'Cephe toplamı', s: 'b' }, { f: `SUMIF(I${r0}:I${rN},"",B${r0}:B${rN})`, v: F.perim, s: 'bt' }, '', '', '', '', '', { f: `SUMIF(I${r0}:I${rN},"",H${r0}:H${rN})`, v: F.net, s: 'bt' }]);
-        cephe.push([]);
-        cephe.push([{ v: 'Yaklaşık değerdir. Dış çevre oda sınırlarından bulundu: odalar ve aralarındaki duvarlar birleştirildi, dış duvar 25 cm kabul edildi, köşeler 5 cm hassasiyetle. Brüt = dış çevre × kat yüksekliği (kattan kata). Dış duvara yakın pencereler ve tek odaya açılan dış kapılar düşüldü.', s: 'w' }]);
-        cephe.push([{ v: 'Parapet, saçak, balkon alnı, çatı katı duvarı ve pencere yanakları dahil değildir. Kesin metraj için görünüş çiziminden kontrol edin.', s: 'w' }]);
+        acikla(cephe, 10, [
+          `Bu sayfa yaklaşık değerdir. Dış çevre oda sınırlarından bulundu: bir kattaki bütün odalar ve aralarındaki duvarlar birleştirildi, dış duvar 25 cm kalınlıkta kabul edildi ve dış çizgi 5 cm hassasiyetle çıkarıldı. Girinti ve çıkıntıların çok olduğu cephede küçük farklar olabilir.`,
+          `Brüt = dış çevre × kat yüksekliği; kat yüksekliği döşemeden döşemeye alınır, çünkü cephe kaplaması döşeme alınlarını da örter. Net = brüt − pencereler − dış kapılar. Dış duvara yakın pencereler ve yalnız tek odaya açılan (dışarıya açılan) kapılar düşüldü; parantezdeki sayı adettir.`,
+          `Durum sütununda "toprak altı" yazan kat, döşeme kotu zeminin altında olan kattır. Bu katın dış duvarı cephe değildir, toplama girmez; bodrum perdesi su yalıtımı ve drenaj metrajında kullanılır.`,
+          `Parapet, saçak, balkon alnı ve korkuluğu, çatı katı duvarları ve pencere yanakları dahil değildir. Mantolamada pencere yanakları ve köşe profilleri ayrıca eklenir. Kesin metraj için görünüş çiziminden kontrol edin.`
+        ]);
       } }
     const kapanis = [];
     { const K = S.model.closure;
@@ -1882,9 +1961,13 @@
         const c = (P, k) => P.cat[k] || 0;
         K.plans.forEach(P => { const i = kapanis.length + 1;
           kapanis.push([P.name, { v: P.gross, s: 'n' }, { v: c(P, 'duvar'), s: 'n' }, { v: c(P, 'kapı eşiği'), s: 'n' }, { v: c(P, 'pencere boşluğu'), s: 'n' }, { v: c(P, 'şaft / hava boşluğu'), s: 'n' }, { v: c(P, 'kolon'), s: 'n' }, { f: `B${i}-C${i}-D${i}-E${i}-F${i}-G${i}`, v: P.gross - P.nonRoom, s: 'n' }, { v: P.rooms, s: 'n' }, { f: `H${i}-I${i}`, v: P.diff, s: 'n' }, { f: `IF(B${i}=0,0,ABS(J${i})/B${i}*100)`, v: P.pct, s: 'n' }]); });
-        kapanis.push([]);
-        kapanis.push([{ v: 'Dıştan dışa alan: duvar çizgilerinin oluşturduğu bütün yüzeylerin toplamı (dış duvar çizgisinin dışına taşan balkon, teras gibi odalar eklenir). Duvar, kapı eşiği, pencere boşluğu, şaft ve kolon alanları ayrı ayrı hesaplandı. Kalan alan oda toplamına eşit olmalı; fark %0,1 üstündeyse aşağıdaki notlara bakın.', s: 'w' }]);
-        kapanisNotlar(K).forEach(n => kapanis.push([{ v: n, s: 'w' }]));
+        acikla(kapanis, 11, [
+          `Bu sayfa oda alanlarının doğru bulunup bulunmadığının kontrolüdür. Mantık şudur: binanın dıştan dışa alanından duvar, kapı eşiği, pencere boşluğu, şaft ve kolon alanları düşülünce kalan alan, odaların toplam alanına eşit olmalıdır.`,
+          `Dıştan dışa alan, duvar çizgilerinin oluşturduğu bütün yüzeylerin toplamıdır; dış duvar çizgisinin dışına taşan balkon, teras gibi odalar da eklenir. Duvar alanı duvar çizgileri arasındaki yüzeylerdir. Kapı eşiği ve pencere boşluğu duvarın kesildiği yerlerdeki küçük yüzeylerdir. Şaft ve hava boşluğu oda olmayan kapalı yüzeylerdir.`,
+          `Kalan = dıştan dışa − duvar − kapı eşiği − pencere boşluğu − şaft − kolon. Fark = kalan − odalar toplamı. Fark (%) = |fark| / dıştan dışa × 100. Fark %0,1'in altındaysa oda sınırları tutarlıdır.`,
+          `Fark pozitifse hiçbir odaya girmeyen bir alan vardır (adsız mahal, açık kalmış oda sınırı). Fark negatifse iki oda üst üste biniyordur ya da bir oda dış duvarın dışına taşmıştır. Aşağıdaki notlar farkın nerede olduğunu gösterir.`
+        ]);
+        kapanisNotlar(K).forEach(n => kapanis.push([{ v: n, s: 'w', span: 11 }]));
       } }
     const dograma = [];
     { const D = res.dograma;
@@ -1897,8 +1980,12 @@
         dograma.push([]);
         ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]);
           dograma.push([{ v: dogTur(k) + ' toplamı', s: 'b' }, '', '', '', { f: `SUMIF(A${r0}:A${rN},"${dogTur(k)}",E${r0}:E${rN})`, v: t.adet, s: 'bt' }, { f: `SUMIF(A${r0}:A${rN},"${dogTur(k)}",F${r0}:F${rN})`, v: t.alan, s: 'bt' }, { f: `SUMIF(A${r0}:A${rN},"${dogTur(k)}",G${r0}:G${rN})`, v: t.boy, s: 'bt' }, '', k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu (taşma payı hariç)']); });
-        dograma.push([]);
-        dograma.push([{ v: 'Ölçüler çizimdeki etiketlerden (genişlik/yükseklik cm). Etiketi olmayan kapının genişliği çizimden, yüksekliği varsayılan ' + fmt(D.doorH) + ' m; pencerede ' + fmt(D.winH) + ' m. İki odaya açılan kapı bir kez sayıldı.', s: 'w' }]);
+        acikla(dograma, 9, [
+          `Kapı ve pencereler kodlarına (K1, P3 gibi) ve ölçülerine göre gruplandı. Ölçüler çizimdeki etiketlerden okundu; etiket genişlik/yükseklik olarak santimetre cinsindendir (ör. 90/210 = 0,90 m genişlik, 2,10 m yükseklik).`,
+          `Etiketi olmayan kapının genişliği çizimden ölçüldü, yüksekliği varsayılan ${fmt(D.doorH)} m alındı. Etiketsiz pencerede yükseklik ${fmt(D.winH)} m alındı. "Yükseklik kaynağı" sütununda "varsayılan" yazan satırların yüksekliğini çizimden kontrol edin; sütun değiştirilebilir, alan formülü kendiliğinden güncellenir.`,
+          `Toplam alan = genişlik × yükseklik × adet (m²); doğrama, cam ve kepenk gibi alanla ölçülen imalatlarda kullanılır. Toplam genişlik = genişlik × adet (mtül); kapıda eşik, pencerede denizlik uzunluğudur. Denizliğe yanlara taşma payı eklenmemiştir.`,
+          `İki odaya açılan kapı bir kez sayıldı. Katlara göre sütunu her ölçüdeki doğramanın hangi katta kaç adet olduğunu gösterir. Kasa, pervaz, kapı kolu ve menteşe gibi aksesuarlar adetten hesaplanabilir.`
+        ]);
       } }
     const mahal = [];
     { const M = res.mahal;
@@ -1914,8 +2001,12 @@
         const kol = { doseme: ['C', 'D'], duvar: ['E', 'F'], tavan: ['G', 'H'], supurgelik: ['I', 'J'] };
         MAHAL_TUR.forEach(([k, tur, birim]) => M[k].forEach(e => { const i = mahal.length + 1, [tc, vc] = kol[k];
           mahal.push([tur, e.tip, finAdi(k, e.tip), { f: `COUNTIF(${tc}${r0}:${tc}${rN},B${i})`, v: e.adet }, { f: `SUMIF(${tc}${r0}:${tc}${rN},B${i},${vc}${r0}:${vc}${rN})`, v: birim === 'mtül' ? e.mtul : e.m2, s: 'bt' }, birim]); }));
-        mahal.push([]);
-        mahal.push([{ v: 'Tipler odaların içindeki "Döş / Duv / Tav / Süp" yazılarından okundu. Döşeme ve tavan oda alanı, duvar net duvar alanı (kapı ve pencere düşülmüş), süpürgelik oda çevresi (kapılar düşülmüş). Açıklama sütunu araçta yazdığınız addır; tipin karşılığı çizimde yoksa elle doldurun. Tipi boş odalar toplama girmez.', s: 'w' }]);
+        acikla(mahal, 10, [
+          `Kaplama tipleri odaların içindeki "Döş / Duv / Tav / Süp" yazılarından okundu (ör. Döş: D2 seramik, Duv: B1 boya). Üstteki tablo oda oda, alttaki tablo tip tip toplamdır.`,
+          `Döşeme ve tavan miktarı oda alanıdır. Duvar miktarı net duvar alanıdır (kapı ve pencere düşülmüş, boşluk yanakları eklenmiş; Oda oda sayfasındaki "Duvar sıvası (net)" ile aynı). Süpürgelik miktarı oda çevresi − kapı genişlikleridir (mtül)` + (M.supurgelikKaynak === 'doseme' ? `; çizimde süpürgelik tipi yazmadığı için süpürgelik döşeme tipine göre gruplandı.` : `.`),
+          `Alttaki tip toplamları formüllüdür (COUNTIF ve SUMIF): üstteki tabloda bir odanın tipini değiştirirseniz toplamlar kendiliğinden güncellenir. Açıklama sütunu araçta tip için yazdığınız addır; çizimde tipin karşılığı (lejant) yoksa elle doldurun.`,
+          `Tipi boş kalan odalar (çizimde mahal yazısı olmayanlar) bu sayfanın toplamına girmez, ama Oda oda ve Genel toplam sayfalarında vardır.`
+        ]);
       } }
     // metraj cetveli: imalat imalat, altında yerleri; ara toplam formüllü (Durum boş olanlar toplanır)
     const cetvel = [[{ v: 'Sıra', s: 'h' }, { v: 'İmalatın cinsi / yeri', s: 'h' }, { v: 'Benzer (adet)', s: 'h' }, { v: 'En (m)', s: 'h' }, { v: 'Boy / yük. (m)', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Açıklama', s: 'h' }]];
@@ -1961,8 +2052,20 @@
       }
       const Dn = donatiHesap();
       if (Dn && Dn.aktif && Dn.aktif.length) grup('Betonarme demiri', 'kg', Dn.aktif.map(r => ({ yer: 'Ø' + r.d, v: r.kg, not: `${r.adet} adet, ${fmt(r.boy)} m` })), 'çizimdeki donatı etiketlerinden');
-      if (sira) cetvel.push([{ v: 'Her imalatın altında yerleri ve ara toplamı vardır. Ara toplam formülü yalnız Durum sütunu boş satırları toplar; ölçüsü çizimden çıkmayan "kontrol" satırları ayrıca görünür. Doğramada Miktar = Benzer × En × Boy. Ayrıntılar ilgili sayfalarda.', s: 'w' }]);
+      if (sira) acikla(cetvel, 9, [
+        `Bu sayfa resmi metraj cetveli düzenindedir: her imalat (kalın satır) altında yapılacağı yerler (kat ve oda) tek tek yazar, en altta ara toplamı vardır. Hakediş ve yaklaşık maliyet dosyasına bu haliyle eklenebilir.`,
+        `Ara toplam formülü yalnız Durum sütunu boş olan satırları toplar. Durum sütununda "kontrol" yazan (sarı) satırlar ölçüsü çizimden kesin çıkmayan yerlerdir; toplama girmez, ayrıca görünür. Kontrol edip uygun bulursanız Durum hücresini silin, satır toplama girer.`,
+        `Doğramada Miktar = Benzer (adet) × En × Boy olarak formüllüdür; adet ya da ölçüyü değiştirirseniz miktar ve ara toplam güncellenir. Öteki imalatlarda miktar ilgili sayfadaki hesaptan gelir; Açıklama sütununda nasıl hesaplandığı (ör. uzunluk × yükseklik + eklenen − düşülen) yazar.`,
+        `Kaynaklar: oda kalemleri Oda oda sayfasından, duvar örgüsü Duvar sayfasından, dış cephe Dış cephe sayfasından, doğrama Doğrama sayfasından, kaplama tipleri Mahal listesinden, beton ve kalıp Kalıp planından, demir Donatı sayfasından gelir. Ayrıntılar ve kabuller o sayfaların altındaki açıklamalardadır.`
+      ]);
     }
+    acikla(tot, 6, [
+      `Bu sayfa projenin toplamlarıdır. Oda listesi her odanın taban alanını (m²), çevresini (mtül) ve hacmini (m³) verir; Toplam taban alanı net oda alanları toplamıdır, duvar alanları dahil değildir (dıştan dışa alan Kapanış kontrolü sayfasındadır).`,
+      `Oda kalemleri toplamı bütün odaların zemin, tavan, duvar sıvası, boya, seramik, su yalıtımı, süpürgelik ve denizlik toplamlarıdır. Her kalemin nasıl hesaplandığı Oda oda sayfasının altında anlatılır.`,
+      `Durum sütununda "evet" yazan satırlar çizimden m² mi mtül mü olduğu anlaşılamayan kalemlerdir; iki birim de verilir, toplama siz karar verirsiniz. "ayrı" yazan satırlar (duvar sayılmayan parçalar, toprak altı dış duvar) bilgi içindir, üstteki toplamlara eklenmez.`,
+      `Kalıp ve beton kalıp planındaki etiketlerden, donatı demir etiketlerinden, duvar örgüsü çift duvar çizgilerinden, dış cephe oda sınırlarından, doğrama kapı ve pencere etiketlerinden, mahal listesi odalardaki kaplama tipi yazılarından hesaplandı. Her birinin ayrıntısı ve kabulleri kendi sayfasındadır.`,
+      `Aynı imalat birden çok yoldan çıkabilir: örneğin duvar sıvası oda oda (iç yüzden), duvar örgüsü ise duvar çizgilerinden (eksenden) hesaplanır. Bu ikisi farklı imalatlardır, birbirine eklenmez.`
+    ]);
     return { odaRows, tot, info, kontrol, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
@@ -1971,11 +2074,11 @@
     if (!S.res) return;
     const { odaRows, tot, info, kontrol, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
-      ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, titles: 1, landscape: true, fit: true }] : []),
+      ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, filterEnd: odaRows.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
       ...(cetvel.length > 2 ? [{ name: 'Metraj cetveli', cols: [6, 52, 10, 10, 12, 14, 8, 10, 46], rows: cetvel, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Proje kontrolü', cols: [120], rows: kontrol.map(r => r.map(c => typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true },
-      ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: Math.max(0, kalip.findIndex((r, i) => i > 0 && !r.length)) || undefined, titles: 1, landscape: true, fit: true }] : []),
+      ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: kalip.filterEnd > 0 ? kalip.filterEnd : undefined, titles: 1, landscape: true, fit: true }] : []),
       ...(duvar.length ? [{ name: 'Duvar', cols: [22, 12, 12, 12, 12, 16, 16, 12, 10, 40], rows: duvar, freeze: 1, filter: 1, filterEnd: duvar.filterEnd, titles: 1, fit: true }] : []),
       ...(kapanis.length ? [{ name: 'Kapanış kontrolü', cols: [22, 14, 12, 12, 14, 10, 10, 12, 14, 10, 9], rows: kapanis, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       ...(cephe.length ? [{ name: 'Dış cephe', cols: [22, 14, 14, 10, 12, 14, 14, 12, 10, 50], rows: cephe, freeze: 1, filter: 1, filterEnd: cephe.filterEnd, titles: 1, fit: true }] : []),
@@ -1983,7 +2086,7 @@
       ...(mahal.length ? [{ name: 'Mahal listesi', cols: [16, 30, 12, 12, 12, 14, 12, 12, 14, 14], rows: mahal, freeze: 1, filter: 1, filterEnd: mahal.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       ...(donati.length ? [{ name: 'Donatı', cols: [40, 10, 16, 10, 16, 50], rows: donati, freeze: 1, filter: 1, filterEnd: donati.filterEnd, titles: 1, fit: true }] : []),
       ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle, freeze: 1, titles: 1, fit: true }] : []),
-      ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, titles: 1, fit: true }] : []),
+      ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, filterEnd: blok.filterEnd, titles: 1, fit: true }] : []),
       ...(mal.length ? [{ name: 'Yaklaşık maliyet', cols: [14, 50, 14, 8, 16, 18, 12], rows: mal, freeze: 1, filter: 1, filterEnd: mal.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Bilgi', cols: [24, 90], rows: info.map(r => r.map((c, i) => i === 1 && typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true }
     ]);

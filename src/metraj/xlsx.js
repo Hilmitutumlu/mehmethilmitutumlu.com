@@ -83,8 +83,18 @@
       if (sh.freeze) xml += `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>`;
       if (sh.cols) xml += '<cols>' + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
       xml += '<sheetData>';
+      const merges = [];
       sh.rows.forEach((row, ri) => {
-        xml += `<row r="${ri + 1}">`;
+        // span: açıklama hücresi birkaç sütuna yayılır; Excel birleşik hücrenin yüksekliğini kendi ayarlamadığı için satır yüksekliği tahmin edilir
+        let ht = 0;
+        row.forEach((cell, ci) => {
+          if (!cell || typeof cell !== 'object' || !(cell.span >= 1)) return;
+          if (cell.span > 1) merges.push(`${colName(ci)}${ri + 1}:${colName(ci + cell.span - 1)}${ri + 1}`);
+          const w = (sh.cols || []).slice(ci, ci + cell.span).reduce((a, x) => a + (x || 9), 0) || 60;
+          const lines = String(cell.v || '').split('\n').reduce((a, t) => a + Math.max(1, Math.ceil(t.length * 1.0 / w)), 0);
+          ht = Math.max(ht, lines * 15 + 3);
+        });
+        xml += ht > 18 ? `<row r="${ri + 1}" ht="${ht}" customHeight="1">` : `<row r="${ri + 1}">`;
         row.forEach((cell, ci) => {
           if (cell === null || cell === undefined || cell === '') return;
           const c = typeof cell === 'object' ? cell : { v: cell };
@@ -101,6 +111,7 @@
       xml += '</sheetData>';
       const ncol = Math.max(1, ...sh.rows.map(r => r.length));
       if (sh.filter && sh.rows.length > 1) xml += `<autoFilter ref="A${sh.filter}:${colName(ncol - 1)}${sh.filterEnd || sh.rows.length}"/>`;
+      if (merges.length) xml += `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`;
       xml += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>';
       if (sh.landscape || sh.fit) xml += `<pageSetup paperSize="9"${sh.landscape ? ' orientation="landscape"' : ''}${sh.fit ? ' fitToWidth="1" fitToHeight="0"' : ''}/>`;
       xml += `<headerFooter><oddFooter>&amp;L${esc(String(sh.name || ''))}&amp;RSayfa &amp;P / &amp;N</oddFooter></headerFooter>`;
