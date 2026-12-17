@@ -1662,12 +1662,13 @@
         cand.sort((p, q) => q.L - p.L);
         const kept = [];
         for (const c of cand) {
-          const dup = kept.some(o => Math.abs(o.ux * c.uy - o.uy * c.ux) < 0.1 && Math.abs((c.mid.x - o.mid.x) * o.ux + (c.mid.y - o.mid.y) * o.uy) < 0.2 * o.L && Math.abs((c.mid.x - o.mid.x) * -o.uy + (c.mid.y - o.mid.y) * o.ux) < 0.8);
-          if (dup) continue;
+          const dup = kept.find(o => Math.abs(o.ux * c.uy - o.uy * c.ux) < 0.1 && Math.abs((c.mid.x - o.mid.x) * o.ux + (c.mid.y - o.mid.y) * o.uy) < 0.2 * o.L && Math.abs((c.mid.x - o.mid.x) * -o.uy + (c.mid.y - o.mid.y) * o.ux) < 0.8);
+          if (dup) { dup.lines.push(c.mid); continue; }
+          c.lines = [c.mid];
           if (windows.some(w => w.mid && Math.hypot(w.mid.x - c.mid.x, w.mid.y - c.mid.y) < Math.max(0.5, c.L / 2))) continue;
           kept.push(c);
         }
-        for (const c of kept) windows.push({ w: c.L, mid: c.mid, layer: 'çizgi', src: 'çizgi' });
+        for (const c of kept) windows.push({ w: c.L, mid: c.mid, layer: 'çizgi', src: 'çizgi', lines: c.lines });
       }
     }
     assignOpenings(windows, 0.45);
@@ -2901,7 +2902,7 @@
     const byKey = {};
 
     const tSlab = settings.t >= 0 ? settings.t : 0.15;
-    const yanak = settings.yanak >= 0 ? settings.yanak : 0.10;
+    const yanak = settings.yanak >= 0 ? settings.yanak : 0.10, yanakDuvar = !!settings.yanakDuvar;
     const planOf = {};
     (model.plans || []).forEach(pl => { pl.rooms.forEach(k => { planOf[k] = pl; }); });
     const planH = pl => {
@@ -2931,7 +2932,17 @@
       const dh = d => Math.min(d.h || doorH, h), wh = w => Math.min(w.h || winH, h);
       const doorA = doors.reduce((s2, d) => s2 + d.w * dh(d), 0);
       const winA = wins.reduce((s2, w) => s2 + w.w * wh(w), 0);
-      const yan = yanak > 0 ? doors.reduce((s2, d) => s2 + (2 * dh(d) + d.w) * yanak, 0) + wins.reduce((s2, w) => s2 + (2 * wh(w) + w.w) * yanak, 0) : 0;
+      // yanak derinliği: sabit (yanak, m) ya da çizimden (yanakDuvar): kapıda duvar kalınlığının yarısı (yanak iki odaya bölünür),
+      // pencerede oda yüzünden pencere çizgisine kadar (çizgi yoksa duvarın yarısı); duvarı bulunamayan boşlukta sabit değer
+      const wallT = o => (o.wall != null && model.walls && model.walls[o.wall] && model.walls[o.wall].t > 0.03 && model.walls[o.wall].t < 1) ? model.walls[o.wall].t : null;
+      const depD = d => { const t = yanakDuvar ? wallT(d) : null; return t ? t / 2 : yanak; };
+      const depW = w => {
+        if (!yanakDuvar) return yanak;
+        if (w.lines && w.lines.length && r.pts) { const dd = Math.min(...w.lines.map(q => distToBoundary(q, r.pts))); if (dd > 0.01 && dd < 0.6) return dd; }
+        const t = wallT(w); return t ? t / 2 : yanak;
+      };
+      const yanD = doors.reduce((s2, d) => s2 + (2 * dh(d) + d.w) * depD(d), 0), yanW = wins.reduce((s2, w) => s2 + (2 * wh(w) + w.w) * depW(w), 0);
+      const yan = yanak > 0 || yanakDuvar ? yanD + yanW : 0;
       const extra = ov.extraDeduct > 0 ? ov.extraDeduct : 0;
       const wallG = r.perim * h;
       const wallN = Math.max(0, wallG - doorA - winA - extra + yan);
@@ -2949,7 +2960,7 @@
         if (extra) parts.push('elle girilen ' + fmt(extra) + ' m²');
         rows.push({ kalem: 'Boşluk düşümü (kapı, pencere)', m2: -(doorA + winA + extra), group: 'oda', not: parts.join('; ') });
       }
-      if (yan > 0) rows.push({ kalem: 'Boşluk yanakları (+)', m2: yan, group: 'oda', not: `${fmt(yanak * 100, 0)} cm yanak derinliği; kapılarda 2 yan + üst, pencerelerde 2 yan + üst` });
+      if (yan > 0) rows.push({ kalem: 'Boşluk yanakları (+)', m2: yan, group: 'oda', not: yanakDuvar ? `kapılar ${fmt(yanD)} m², pencereler ${fmt(yanW)} m²; derinlik çizimden: kapıda duvar kalınlığının yarısı, pencerede oda yüzünden doğramaya kadar; 2 yan + üst` : `${fmt(yanak * 100, 0)} cm yanak derinliği; kapılarda 2 yan + üst, pencerelerde 2 yan + üst` });
       rows.push({ kalem: 'Duvar sıvası (net)', m2: wallN, group: 'oda', strong: true });
       if (wet) rows.push({ kalem: 'Duvar seramiği (ıslak hacim, tam yükseklik)', m2: wallN, group: 'oda', not: 'ıslak hacimde duvar boyası yerine seramik alındı' + (wetT && ov.wet === undefined ? `; mahal listesinde duvar tipi (${r.fin.duvar}) ıslak hacimlerle aynı olduğu için ıslak sayıldı` : '') });
       else rows.push({ kalem: 'Duvar boyası', m2: wallN, group: 'oda' });

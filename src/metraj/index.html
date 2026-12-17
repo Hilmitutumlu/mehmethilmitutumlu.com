@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612171246">
+<link rel="stylesheet" href="style.css?v=202612171334">
 </head>
 <body>
 <header class="top">
@@ -66,7 +66,13 @@
         <label>Döşeme kalınlığı (m)
           <input type="text" id="dosemeT" autocomplete="off" value="0,15" inputmode="decimal">
         </label>
-        <label>Boşluk yanağı (cm)
+        <label>Boşluk yanağı derinliği
+          <select id="yanakMod">
+            <option value="duvar">çizimden: duvar kalınlığı</option>
+            <option value="sabit">sabit (aşağıdaki cm)</option>
+          </select>
+        </label>
+        <label>Boşluk yanağı (cm) <small>sabitte, ya da duvarı bulunamayınca</small>
           <input type="text" id="yanak" autocomplete="off" value="10" inputmode="decimal">
         </label>
         <label>Süpürgelik yüksekliği (cm) <small>0 = yalnız mtül</small>
@@ -242,10 +248,10 @@
   <p id="turMetin"></p>
   <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
 </div>
-<script src="dxf.js?v=202612171246"></script>
-<script src="core.js?v=202612171246"></script>
-<script src="engine.js?v=202612171246"></script>
-<script src="xlsx.js?v=202612171246"></script>
-<script src="app.js?v=202612171246"></script>
+<script src="dxf.js?v=202612171334"></script>
+<script src="core.js?v=202612171334"></script>
+<script src="engine.js?v=202612171334"></script>
+<script src="xlsx.js?v=202612171334"></script>
+<script src="app.js?v=202612171334"></script>
 </body>
 </html>

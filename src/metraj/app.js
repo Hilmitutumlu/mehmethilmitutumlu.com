@@ -13,7 +13,7 @@
 
   const S = {
     fileName: '', fileKey: '', doc: null, prep: null, model: null, res: null,
-    roles: {}, unit: 'cm', mode: 'auto', H: NaN, doorH: 2.1, winH: 1.5, t: 0.15, yanak: 0.10, sade: true,
+    roles: {}, unit: 'cm', mode: 'auto', H: NaN, doorH: 2.1, winH: 1.5, t: 0.15, yanak: 0.10, yanakDuvar: true, sade: true,
     roomOv: {}, itemMove: {}, planOv: {}, sel: null, view: null, colorOf: {}
   };
 
@@ -248,6 +248,7 @@
       S.winH = parseNum(localStorage.getItem(LS + 'winH')) || 1.5;
       { const t = parseNum(localStorage.getItem(LS + 't')); S.t = t >= 0 && t <= 1 ? t : 0.15; }
       { const y = parseNum(localStorage.getItem(LS + 'yanak')); S.yanak = y >= 0 && y <= 1 ? y : 0.10; }
+      S.yanakDuvar = localStorage.getItem(LS + 'yanakMod') !== 'sabit';
       { const y = parseNum(localStorage.getItem(LS + 'supH')); S.supH = y >= 0 && y <= 1 ? y : 0.10; }
       const ents = info.nPrims;
       $('#dosyaAdi').textContent = '· ' + name;
@@ -368,6 +369,7 @@
     $('#yontem').value = S.mode;
     $('#dosemeT').value = fmtIn(S.t);
     $('#yanak').value = fmtIn(S.yanak * 100);
+    $('#yanakMod').value = S.yanakDuvar ? 'duvar' : 'sabit';
     $('#supH').value = fmtIn(S.supH * 100);
     $('#sade').checked = S.sade;
     const ui = S.prep.unitInfo;
@@ -390,6 +392,7 @@
   $('#dosemeT').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 1) { S.t = v; localStorage.setItem(LS + 't', String(v)); } e.target.value = fmtIn(S.t); recompute(); });
   $('#supH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.supH = v / 100; localStorage.setItem(LS + 'supH', String(v / 100)); } e.target.value = fmtIn(S.supH * 100); recompute(); });
   $('#yanak').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.yanak = v / 100; localStorage.setItem(LS + 'yanak', String(v / 100)); } e.target.value = fmtIn(S.yanak * 100); recompute(); });
+  $('#yanakMod').addEventListener('change', e => { S.yanakDuvar = e.target.value !== 'sabit'; localStorage.setItem(LS + 'yanakMod', e.target.value); recompute(); });
   $('#sade').addEventListener('change', e => { S.sade = e.target.checked; save(); recompute(); });
   { const o = $('#pdfOlcek'); if (o) o.addEventListener('change', e => { if (!S.pdfFile) return; openPdf(S.pdfFile, +e.target.value || 0, 'secim'); }); }
   $('#birim').addEventListener('change', e => { S.unit = e.target.value; S.view = null; save(); rebuild(); });
@@ -443,7 +446,7 @@
 
   function recompute() {
     if (!S.model) return;
-    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, supH: S.supH, onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
+    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
     { const po = id => { const k = (S.model.plans || []).findIndex(p => p.id === id); return k < 0 ? 999 : k; };
       S.res.rooms.sort((a, b) => po(a.plan) - po(b.plan) || (a.code ? 0 : 1) - (b.code ? 0 : 1) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true })); }
     renderRooms();
@@ -1670,7 +1673,7 @@
   // ---------------- çalışma dosyası ----------------
   $('#calismaKaydet').addEventListener('click', () => {
     if (!S.res) return;
-    const data = Object.assign({ tur: 'metraj-calisma', surum: 1, dosya: S.fileName, tarih: new Date().toISOString(), fiyat: fiyatlar(), ayar: { t: S.t, yanak: S.yanak, supH: S.supH, doorH: S.doorH, winH: S.winH } }, workState());
+    const data = Object.assign({ tur: 'metraj-calisma', surum: 1, dosya: S.fileName, tarih: new Date().toISOString(), fiyat: fiyatlar(), ayar: { t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, doorH: S.doorH, winH: S.winH } }, workState());
     download(new Blob([JSON.stringify(data)], { type: 'application/json' }), baseName() + '-calisma.json');
   });
   async function openWork(file) {
@@ -1681,7 +1684,7 @@
     const other = d.dosya && d.dosya !== S.fileName;
     if (d.fiyat && typeof d.fiyat === 'object') { const F = Object.assign(fiyatlar(), d.fiyat); try { localStorage.setItem(FKEY, JSON.stringify(F)); } catch (_) { /* dolu */ } }
     const a = d.ayar || {};
-    if (a.t >= 0) S.t = a.t; if (a.yanak >= 0) S.yanak = a.yanak; if (a.supH >= 0) S.supH = a.supH; if (a.doorH > 0) S.doorH = a.doorH; if (a.winH > 0) S.winH = a.winH;
+    if (a.t >= 0) S.t = a.t; if (a.yanak >= 0) S.yanak = a.yanak; if (typeof a.yanakDuvar === 'boolean') S.yanakDuvar = a.yanakDuvar; if (a.supH >= 0) S.supH = a.supH; if (a.doorH > 0) S.doorH = a.doorH; if (a.winH > 0) S.winH = a.winH;
     applySaved(d);
     if (S.sadeSaved !== undefined) S.sade = S.sadeSaved;
     if (S.savedH > 0) S.H = S.savedH;
@@ -1731,7 +1734,7 @@
       tot.push([{ v: 'Çizim kalemleri toplamı', s: 'b' }]);
       cizT.forEach(t => tot.push([t.kalem, num(t.m2, t.doubt), num(t.mtul, t.doubt), '', t.doubt ? { v: 'evet', s: 'dt' } : '', t.doubt ? 'iki birimde de hesaplandı' : '']));
     }
-    const info = [[{ v: 'Metraj Aracı', s: 'b' }], ['Dosya', S.fileName], ['Tarih', new Date().toLocaleString('tr-TR')], ['Çizim birimi', S.unit], ['Kat yüksekliği (m)', (S.model.plans || []).length ? S.model.plans.map(pl => `${pl.name}: ${fmt((S.planOv[pl.id] && S.planOv[pl.id].H) || pl.H || S.H)} m`).join('; ') : S.H], ['Döşeme kalınlığı (m)', S.t], ['Boşluk yanağı (m)', S.yanak], ['Kurallar', 'Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı. Sıva: brüt duvar − bütün kapı/pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = çevre − kapı genişlikleri (ıslak hacimde yok); m² = mtül × süpürgelik yüksekliği. Denizlik = pencere genişlikleri (parapeti 0 olan pencere-kapı hariç).'], ['Kapı yüksekliği (m)', S.doorH], ['Pencere yüksekliği (m)', S.winH], ['Oda bulma', S.model.mode === 'poly' ? 'oda sınırı çizgileri' : 'duvar çizgileri ve oda adları'], [], ['Not', 'Şüpheli satırlar hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin.']];
+    const info = [[{ v: 'Metraj Aracı', s: 'b' }], ['Dosya', S.fileName], ['Tarih', new Date().toLocaleString('tr-TR')], ['Çizim birimi', S.unit], ['Kat yüksekliği (m)', (S.model.plans || []).length ? S.model.plans.map(pl => `${pl.name}: ${fmt((S.planOv[pl.id] && S.planOv[pl.id].H) || pl.H || S.H)} m`).join('; ') : S.H], ['Döşeme kalınlığı (m)', S.t], ['Boşluk yanağı', S.yanakDuvar ? `çizimden: kapıda duvar kalınlığının yarısı (iki oda paylaşır), pencerede oda yüzünden doğramaya kadar; duvarı bulunamayanda ${fmt(S.yanak)} m` : `sabit ${fmt(S.yanak)} m`], ['Kurallar', 'Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı. Sıva: brüt duvar − bütün kapı/pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = çevre − kapı genişlikleri (ıslak hacimde yok); m² = mtül × süpürgelik yüksekliği. Denizlik = pencere genişlikleri (parapeti 0 olan pencere-kapı hariç).'], ['Kapı yüksekliği (m)', S.doorH], ['Pencere yüksekliği (m)', S.winH], ['Oda bulma', S.model.mode === 'poly' ? 'oda sınırı çizgileri' : 'duvar çizgileri ve oda adları'], [], ['Not', 'Şüpheli satırlar hem m² hem mtül olarak hesaplandı; hangisinin geçerli olduğuna siz karar verin.']];
     const kontrol = [[{ v: 'Proje kontrolü', s: 'b' }]];
     const ch = S.model.checks;
     if (ch) {
