@@ -1338,8 +1338,8 @@
               const ok = g => g.area >= 0.8 && inside(g, t) && !hasShaft(g) && !labels.some(o => o !== t && norm(o.text) !== norm(t.text) && inside(g, o)) &&
                 !others.some(o => inPoly(interiorPoint(g.pts), o.pts) || inPoly(interiorPoint(o.pts), g.pts));
               let best = null, be = force ? Infinity : e0 - 0.005, how = '';
-              let bestEx = 0;
-              const tryRes = (res, h, exA) => { for (const g of res.faces) { if (!ok(g)) continue; const e = la ? Math.abs(snapA(g) - (exA || 0) - la) / la : 0; if (e < be && (!la || (force ? e <= 0.15 || sh : e <= 0.10))) { best = g; be = e; how = h; bestEx = exA || 0; } } };
+              let bestEx = 0, bestSet = null;
+              const tryRes = (res, h, exA, exSet) => { for (const g of res.faces) { if (!ok(g)) continue; const e = la ? Math.abs(snapA(g) - (exA || 0) - la) / la : 0; if (e < be && (!la || (force ? e <= 0.15 || sh : e <= 0.10))) { best = g; be = e; how = h; bestEx = exA || 0; bestSet = exSet || null; } } };
               const auxL = aux.filter(q => inBox(q.a) || inBox(q.b)), winL = winS.filter(q => inBox(q.a) || inBox(q.b));
               const both = auxL.concat(winL), layersHere = [...new Set(both.map(q => q.L))];
               const sets = [[winL, 'doğrama'], [auxL, 'yardımcı'], [both, 'yardımcı+doğrama']].concat(layersHere.length > 1 ? layersHere.map(Ln => [both.filter(q => q.L === Ln), Ln]) : []);
@@ -1362,11 +1362,14 @@
                   const ex = new Set(cand.filter((_, k) => m & (1 << k)));
                   const rr = facesFromSegments(base3.filter(q => q.door === undefined || !ex.has(q.door)), { tol: 0.005, gap: 0.05, cell: 0.5 });
                   const exA = thr.filter(th => ex.has(th.di)).reduce((acc, th) => acc + Math.abs(polyArea(th.quad)), 0);
-                  tryRes(rr, 'kapıyla bağlı ' + ex.size + ' bölüm katıldı, aradaki kapı eşikleri (' + exA.toFixed(2) + ' m²) alana katılmadı', exA);
+                  tryRes(rr, 'kapıyla bağlı ' + ex.size + ' bölüm katıldı, aradaki kapı eşikleri (' + exA.toFixed(2) + ' m²) alana katılmadı', exA, ex);
                 }
               }
-              return best ? { g: best, how: how + (sh ? '; hava boşluğu/şaft ayrıldı' : ''), ex: bestEx } : null;
+              return best ? { g: best, how: how + (sh ? '; hava boşluğu/şaft ayrıldı' : ''), ex: bestEx, exSet: bestSet } : null;
             };
+            // odanın iki bölümü arasındaki iç kapı (WC kabini): kapının iki yanı aynı odadır; yakındaki kapı etiketi ona başka oda eklemez
+            // (Süleyman Açış Z.K.-08 ANTRE: WC kabin kapısının etiketi ANTRE duvarına 0,45 m'den yakın)
+            const markInner = r => { if (r && r.exSet) for (const th of thr) if (r.exSet.has(th.di) && th.door) th.door.inner = true; };
             for (const [f, ls] of [...named.entries()]) {
               if (Date.now() - T0r > 20000) break;
               if (!named.has(f)) continue;
@@ -1374,12 +1377,12 @@
               const others = [...named.keys()].filter(g => g !== f);
               if (distinct.length === 1) {
                 const r = search(f, distinct[0], others, false);
-                if (r) { named.delete(f); r.g.refined = r.how; r.g.exArea = r.ex; named.set(r.g, ls); }
+                if (r) { named.delete(f); r.g.refined = r.how; r.g.exArea = r.ex; named.set(r.g, ls); markInner(r); }
               } else {
                 // bölünemeyen çok adlı yüzey (ör. banyo + duş): her ad için ayrı kapalı yüzey ara; hepsi bulunursa değiştir
                 const found = [];
                 for (const t of distinct) { const r = search(f, t, others.concat(found.map(x => x.g)), true); if (!r) break; found.push(r); }
-                if (found.length === distinct.length) { named.delete(f); found.forEach((r, k) => { r.g.refined = r.how; r.g.exArea = r.ex; named.set(r.g, ls.filter(t => norm(t.text) === norm(distinct[k].text))); }); }
+                if (found.length === distinct.length) { named.delete(f); found.forEach((r, k) => { r.g.refined = r.how; r.g.exArea = r.ex; named.set(r.g, ls.filter(t => norm(t.text) === norm(distinct[k].text))); markInner(r); }); }
               }
             }
           }
@@ -1709,7 +1712,7 @@
           if (Math.abs(d.w - L.w) > 0.25) d.wDrawn = d.w;
           d.w = L.w; d.h = L.h; d.code = L.code; d.label = L.text;
           // etiketin bitişiğindeki odalar da bu kapıyı görür
-          L.near.filter(x => x.d <= 0.45).slice(0, 2).forEach(x => { if (!d.rooms.includes(x.r.key) && d.rooms.length < 2) d.rooms.push(x.r.key); });
+          if (!d.inner) L.near.filter(x => x.d <= 0.45).slice(0, 2).forEach(x => { if (!d.rooms.includes(x.r.key) && d.rooms.length < 2) d.rooms.push(x.r.key); });
         } else {
           doors.push({ w: L.w, h: L.h, code: L.code, label: L.text, mid: L.p, src: 'etiket', noArc: true, rooms: L.near.filter(x => x.d <= 0.45).slice(0, 2).map(x => x.r.key) });
         }
