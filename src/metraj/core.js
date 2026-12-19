@@ -3247,6 +3247,71 @@
     return null;
   }
 
+  // Duvar katmanı adı tanınmadıysa: oda yazılarından 8 yöne ışın at; duvar katmanı, odayı her yandan
+  // 8–40 cm aralı iki paralel çizgiyle (duvarın iki yüzü) çevreleyen katmandır. Sıva/kaplama çizgisi
+  // duvar çiftini dıştan sarar; o katman duvar sayılmaz.
+  function inferWallLayers(fl, k, roles) {
+    const labels = [];
+    for (const p of fl.prims) if (p.t === 'text' && p.p && nameScore(p.text) >= 4) labels.push({ x: p.p.x * k, y: p.p.y * k });
+    if (labels.length < 4) return { list: [], score: {} };
+    const step = Math.max(1, Math.ceil(labels.length / 400));
+    const G = new Map(), GS = 1, want = new Set();
+    for (let li = 0; li < labels.length; li += step) { const ci = Math.floor(labels[li].x / GS), cj = Math.floor(labels[li].y / GS); for (let i = ci - 8; i <= ci + 8; i++) for (let j = cj - 8; j <= cj + 8; j++) want.add(i + ',' + j); }
+    for (const p of fl.prims) {
+      let ss;
+      if (p.t === 'seg') ss = [[p.a, p.b]];
+      else if (p.t === 'poly' && p.pts) { const n = p.pts.length; ss = []; for (let i = 0; i < (p.closed ? n : n - 1); i++) ss.push([p.pts[i], p.pts[(i + 1) % n]]); }
+      else continue;
+      for (const [u, v] of ss) {
+        const s = { ax: u.x * k, ay: u.y * k, bx: v.x * k, by: v.y * k, l: p.layer };
+        const x0 = Math.floor(Math.min(s.ax, s.bx) / GS), x1 = Math.floor(Math.max(s.ax, s.bx) / GS), y0 = Math.floor(Math.min(s.ay, s.by) / GS), y1 = Math.floor(Math.max(s.ay, s.by) / GS);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 120) continue;
+        for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) { const kk = i + ',' + j; if (!want.has(kk)) continue; let a = G.get(kk); if (!a) G.set(kk, a = []); a.push(s); }
+      }
+    }
+    const R = 8, dirs = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.07; dirs.push([Math.cos(a), Math.sin(a)]); }
+    const score = {}, wrap = {}; let nr = 0;
+    // ışın boyunca geçtiği hücreleri sırayla gez (DDA); yalnız o hücrelerdeki çizgilere bak
+    const cellsOnRay = (q, dx, dy) => {
+      const out = []; let i = Math.floor(q.x / GS), j = Math.floor(q.y / GS);
+      const si = dx > 0 ? 1 : -1, sj = dy > 0 ? 1 : -1;
+      const tdx = Math.abs(GS / dx), tdy = Math.abs(GS / dy);
+      let tx = ((dx > 0 ? (i + 1) * GS - q.x : q.x - i * GS)) / Math.abs(dx), ty = ((dy > 0 ? (j + 1) * GS - q.y : q.y - j * GS)) / Math.abs(dy);
+      out.push(i + ',' + j);
+      while (Math.min(tx, ty) <= R) { if (tx < ty) { i += si; tx += tdx; } else { j += sj; ty += tdy; } out.push(i + ',' + j); }
+      return out;
+    };
+    for (let li = 0; li < labels.length; li += step) {
+      const q = labels[li];
+      for (const [dx, dy] of dirs) {
+        nr++; const hits = {}, seen = new Set();
+        for (const kk of cellsOnRay(q, dx, dy)) {
+          const cell = G.get(kk); if (!cell) continue;
+          for (const s of cell) {
+            if (seen.has(s)) continue; seen.add(s);
+            const ex = s.bx - s.ax, ey = s.by - s.ay, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
+            const wx = s.ax - q.x, wy = s.ay - q.y, t = (wx * ey - wy * ex) / den, u = (wx * dy - wy * dx) / den;
+            if (t <= 0 || t > R || u < 0 || u > 1) continue;
+            (hits[s.l] || (hits[s.l] = [])).push(t);
+          }
+        }
+        const pairs = {};
+        for (const l in hits) { const h = hits[l].sort((a, b) => a - b); if (h.length >= 2 && h[1] - h[0] >= 0.08 && h[1] - h[0] <= 0.40) { score[l] = (score[l] || 0) + 1; pairs[l] = h; } }
+        const ls = Object.keys(pairs);
+        for (const a of ls) for (const b of ls) if (a !== b && pairs[b][0] < pairs[a][0] - 0.003 && pairs[b][1] > pairs[a][1] + 0.003) wrap[b] = (wrap[b] || 0) + 1;
+      }
+    }
+    const sc = {}; for (const l in score) sc[l] = score[l] / nr;
+    let wallBest = 0; for (const l in sc) if (roles[l] === 'wall') wallBest = Math.max(wallBest, sc[l]);
+    const cands = Object.keys(sc).filter(l => roles[l] === 'auto' && score[l] >= 20 && sc[l] >= 0.10 && (wrap[l] || 0) < score[l] * 0.3
+      && !/TEFR|MOBILYA|ESYA|FURN|BITKI|PEYZAJ|YAZI|TEXT|OLCU|DIM|MALZEME|LEJANT|ANTET|PAFTA|CERCEVE|DETAY|DETAIL|ALAN|NOKTA|DOT|IZDUSUM|SIVA|KAPLAMA|AKS|AXIS|KESIT|GORUNUS/.test(norm(l)))
+      .sort((a, b) => sc[b] - sc[a]);
+    if (!cands.length) return { list: [], score: sc };
+    const top = sc[cands[0]];
+    if (wallBest >= top * 0.5) return { list: [], score: sc };
+    return { list: cands.filter(l => sc[l] >= top * 0.45), score: sc };
+  }
+
   function prepare(doc) {
     const fl = flatten(doc);
     const unit = guessUnit(doc, fl);
@@ -3256,6 +3321,8 @@
     layerNames.forEach(n => { roles[n] = defaultRole(n, stats[n]); });
     // adı tanınmayan katmanlar: içeriğinden rol çıkar (mühendisler benzer işi gören çizgileri aynı katmanda toplar)
     const kU = UNITS[unit.unit] || 0.01;
+    const iw = inferWallLayers(fl, kU, roles);
+    for (const n of iw.list) { roles[n] = 'wall'; why[n] = `çizimden: odaları 8–40 cm aralı çift çizgiyle (duvarın iki yüzü) çeviriyor, ışın payı %${Math.round(iw.score[n] * 100)}`; }
     const geo = layerGeometry(fl.prims, kU);
     // kolon adayı dikdörtgenler duvar çizgisine değmeli (malzeme lejantı, pafta kutusu değil)
     const wallGrid = new Map(), WG = 1;
@@ -3291,7 +3358,7 @@
     return { doc, fl, stats, layerNames, roles, why, unitInfo: unit };
   }
 
-  const api = { wallPieces, openingOnWall, wallMaterial, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, labelParts };
+  const api = { wallPieces, openingOnWall, wallMaterial, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, inferWallLayers, labelParts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
