@@ -2993,6 +2993,8 @@
         kod: r.code || '', ad: (r.name || r.autoName || '').replace(r.code || '\u0000', '').trim() || r.name || '',
         alan: r3(r.area), cevre: r3(r.perim), yukseklik: r3(h), islak: !!r.wet,
         miktar, duvarlar,
+        // plan çizimi: oda sınırı (m, çizim koordinatı, y yukarı), 2 cm altı ara noktalar atılır
+        cizim: P.filter((q, i) => i === 0 || Math.hypot(q.x - P[i - 1].x, q.y - P[i - 1].y) > 0.02).map(q => [Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100]),
         parmakIzi: {
           kose: duvarlar.length,
           enBoy: r3(Math.min(bw, bh) / (Math.max(bw, bh) || 1)),
