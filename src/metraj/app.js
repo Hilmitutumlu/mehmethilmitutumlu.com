@@ -1685,6 +1685,12 @@
     const data = Object.assign({ tur: 'metraj-calisma', surum: 1, dosya: S.fileName, tarih: new Date().toISOString(), fiyat: fiyatlar(), ayar: { t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, doorH: S.doorH, winH: S.winH } }, workState());
     download(new Blob([JSON.stringify(data)], { type: 'application/json' }), baseName() + '-calisma.json');
   });
+  $('#mobilKaydet').addEventListener('click', () => {
+    if (!S.res) return;
+    const ad = baseName();
+    const data = C.mobilVeri(S.res, { id: ad + '-' + Date.now().toString(36), ad, kaynak: S.fileName, tarih: new Date().toISOString().slice(0, 10) });
+    download(new Blob([JSON.stringify(data)], { type: 'application/json' }), ad + '-mobil.json');
+  });
   async function openWork(file) {
     let d;
     try { d = JSON.parse(await file.text()); } catch (_) { msg('Bu .json dosyası okunamadı.', 'err'); return; }

@@ -2897,6 +2897,125 @@
     return out;
   }
 
+  // ---------------- mobil uygulama verisi ----------------
+  // Proje → Blok → Kat → Oda → Duvar; her oda için iş kalemi miktarları ve oda tanıma (parmak izi) bilgisi.
+  const MOBIL_KALEMLER = [
+    ['doseme', 'Zemin kaplaması', 'm2', /^Zemin alanı/],
+    ['tavan', 'Tavan (sıva, boya)', 'm2', /^Tavan alanı/],
+    ['siva', 'Duvar sıvası', 'm2', /^Duvar sıvası \(net\)/],
+    ['boya', 'Duvar boyası', 'm2', /^Duvar boyası/],
+    ['seramik', 'Duvar seramiği', 'm2', /^Duvar seramiği/],
+    ['yalitim', 'Su yalıtımı', 'm2', /^Su yalıtımı/],
+    ['supurgelik', 'Süpürgelik', 'mtul', /^Süpürgelik/],
+    ['denizlik', 'Denizlik', 'mtul', /^Denizlik/],
+    ['kapi', 'Kapı', 'adet', /^Kapı$/],
+    ['pencere', 'Pencere', 'adet', /^Pencere$/]
+  ];
+  const DUVAR_KALEMLERI = { siva: 1, boya: 1, seramik: 1, supurgelik: 1 };
+  function mobilVeri(res, meta) {
+    meta = meta || {};
+    const r3 = v => Math.round(v * 1000) / 1000;
+    const kalemler = MOBIL_KALEMLER.map(([id, ad, birim]) => ({ id, ad, birim, duvarda: !!DUVAR_KALEMLERI[id] }));
+    const katMap = new Map();
+    for (const r of res.rooms) {
+      if (r.off || !r.pts || r.pts.length < 3) continue;
+      const katAd = r.planName || 'Kat';
+      if (!katMap.has(katAd)) katMap.set(katAd, []);
+      // oda kalemleri
+      const miktar = {};
+      for (const [id, , birim, rx] of MOBIL_KALEMLER) {
+        const row = (r.rows || []).find(x => x.group === 'oda' && rx.test(x.kalem || ''));
+        const v = row ? (birim === 'm2' ? row.m2 : birim === 'mtul' ? row.mtul : row.adet) : 0;
+        if (v) miktar[id] = r3(v);
+      }
+      // duvarlar: çokgen kenarları, saat yönü tersine; aynı doğrultudaki ardışık kenarlar birleşir
+      let P = r.pts.map(q => ({ x: q.x, y: q.y }));
+      if (polyArea(P) < 0) P = P.slice().reverse();
+      // duvar = köşeden köşeye uzanan kenar grubu; 30 cm'den kısa girinti/çıkıntılar komşu duvara katılır
+      const E = P.map((a, i) => ({ a, b: P[(i + 1) % P.length] })).map(e => ({ ...e, L: Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y), ang: Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x) })).filter(e => e.L > 0.005);
+      const angD = (x, y) => { let d = Math.abs(x - y) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; };
+      const longI = E.map((e, i) => i).filter(i => E[i].L >= 0.3);
+      let groups = [];
+      if (longI.length >= 2) {
+        let st = 0;
+        for (let k = 0; k < longI.length; k++) { const prev = longI[(k - 1 + longI.length) % longI.length]; if (angD(E[longI[k]].ang, E[prev].ang) > 0.5) { st = k; break; } }
+        let cur = null;
+        for (let k = 0; k < longI.length; k++) {
+          const i = longI[(st + k) % longI.length];
+          if (!cur || angD(E[i].ang, cur.ang) > 0.5) { cur = { ang: E[i].ang, start: i, edges: [] }; groups.push(cur); }
+          cur.end = i;
+        }
+        // her grup, başlangıç kenarından bir sonraki grubun başlangıcına kadarki bütün kenarları alır
+        for (let g = 0; g < groups.length; g++) {
+          const from = groups[g].start, to = groups[(g + 1) % groups.length].start;
+          let i = from; do { groups[g].edges.push(E[i]); i = (i + 1) % E.length; } while (i !== to && groups[g].edges.length <= E.length);
+        }
+      } else groups = E.map(e => ({ edges: [e] }));
+      const h = r.h || r.H || 0;
+      const duvarlar = groups.map((g, i) => ({ no: i + 1, uzunluk: r3(g.edges.reduce((s, e) => s + e.L, 0)), aciklik: [], _g: g }));
+      const yerlestir = (o, tur) => {
+        const m = o.mid || o.c; if (!m) return;
+        let best = null, bd = 1e9, bpos = 0;
+        for (const d of duvarlar) {
+          let acc = 0;
+          for (const e of d._g.edges) {
+            const t = ((m.x - e.a.x) * (e.b.x - e.a.x) + (m.y - e.a.y) * (e.b.y - e.a.y)) / (e.L * e.L), tc = Math.max(0, Math.min(1, t));
+            const dist = Math.hypot(e.a.x + (e.b.x - e.a.x) * tc - m.x, e.a.y + (e.b.y - e.a.y) * tc - m.y);
+            if (dist < bd) { bd = dist; best = d; bpos = acc + tc * e.L; }
+            acc += e.L;
+          }
+        }
+        if (!best || bd > 0.6) return;
+        const L = best.uzunluk || 1, w = o.w || 0;
+        best.aciklik.push({ tur, kod: o.label || o.code || '', genislik: r3(w), yukseklik: r3(o.h || 0), bas: r3(Math.max(0, (bpos - w / 2) / L)), son: r3(Math.min(1, (bpos + w / 2) / L)) });
+      };
+      (r.doors || []).forEach(o => yerlestir(o, 'kapi'));
+      (r.wins || []).forEach(o => yerlestir(o, 'pencere'));
+      // duvar başına miktar: odanın toplamı duvarlara net yüzey (ve süpürgelikte net uzunluk) oranında dağıtılır
+      const netA = duvarlar.map(d => Math.max(0, d.uzunluk * h - d.aciklik.reduce((s, o) => s + o.genislik * Math.min(o.yukseklik || h, h), 0)));
+      const netL = duvarlar.map(d => Math.max(0, d.uzunluk - d.aciklik.filter(o => o.tur === 'kapi').reduce((s, o) => s + o.genislik, 0)));
+      const sA = netA.reduce((s, v) => s + v, 0), sL = netL.reduce((s, v) => s + v, 0);
+      duvarlar.forEach((d, i) => {
+        d.miktar = {};
+        for (const id in DUVAR_KALEMLERI) {
+          if (!miktar[id]) continue;
+          const pay = id === 'supurgelik' ? (sL ? netL[i] / sL : 0) : (sA ? netA[i] / sA : 0);
+          if (pay) d.miktar[id] = r3(miktar[id] * pay);
+        }
+        d.aciklik.sort((x, y) => x.bas - y.bas);
+        delete d._g;
+      });
+      // oda parmak izi: ölçekten bağımsız oranlar (kamera eşleştirmesi için)
+      const xs = P.map(q => q.x), ys = P.map(q => q.y);
+      const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+      const cevre = duvarlar.reduce((s, d) => s + d.uzunluk, 0) || 1;
+      katMap.get(katAd).push({
+        kod: r.code || '', ad: (r.name || r.autoName || '').replace(r.code || '\u0000', '').trim() || r.name || '',
+        alan: r3(r.area), cevre: r3(r.perim), yukseklik: r3(h), islak: !!r.wet,
+        miktar, duvarlar,
+        parmakIzi: {
+          kose: duvarlar.length,
+          enBoy: r3(Math.min(bw, bh) / (Math.max(bw, bh) || 1)),
+          duvarOrani: duvarlar.map(d => r3(d.uzunluk / cevre)),
+          kapi: duvarlar.reduce((s, d) => s + d.aciklik.filter(o => o.tur === 'kapi').length, 0),
+          pencere: duvarlar.reduce((s, d) => s + d.aciklik.filter(o => o.tur === 'pencere').length, 0)
+        }
+      });
+    }
+    const katlar = [...katMap].map(([ad, odalar]) => ({ ad, odalar }));
+    const toplam = {};
+    for (const [id, , birim, rx] of MOBIL_KALEMLER) {
+      const t = (res.totals || []).find(x => x.group === 'oda' && rx.test(x.kalem || ''));
+      if (t) { const v = birim === 'm2' ? t.m2 : birim === 'mtul' ? t.mtul : t.adet; if (v) toplam[id] = r3(v); }
+    }
+    return {
+      bicim: 'metraj-mobil', surum: 1,
+      proje: { id: meta.id || '', ad: meta.ad || 'Proje', kaynak: meta.kaynak || '', tarih: meta.tarih || '' },
+      kalemler, toplam,
+      bloklar: [{ ad: meta.blok || 'A Blok', katlar }]
+    };
+  }
+
   function compute(model, settings, roles) {
     const H = settings.H;
     const doorH = settings.doorH || 2.1, winH = settings.winH || 1.5;
@@ -3358,7 +3477,7 @@
     return { doc, fl, stats, layerNames, roles, why, unitInfo: unit };
   }
 
-  const api = { wallPieces, openingOnWall, wallMaterial, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, inferWallLayers, labelParts };
+  const api = { wallPieces, openingOnWall, wallMaterial, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, inferWallLayers, mobilVeri, labelParts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
