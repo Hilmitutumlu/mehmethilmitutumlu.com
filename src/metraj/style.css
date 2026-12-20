@@ -137,6 +137,8 @@ dialog.ask { border: 0; border-radius: 12px; padding: 22px 24px; max-width: 420p
 dialog.ask::backdrop { background: #0b1a2a99; }
 dialog.ask h3 { margin: 0 0 6px; }
 dialog.ask input { font-size: 1.3rem; }
+#hesapDlg input { display: block; width: 100%; box-sizing: border-box; font-size: 1rem; padding: 10px; margin: 8px 0; }
+#hesapDlg .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .foot { color: var(--muted); font-size: .85rem; padding-bottom: 30px; }
 .foot a { color: var(--muted); }
 
