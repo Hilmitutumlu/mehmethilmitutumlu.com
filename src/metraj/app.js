@@ -259,6 +259,8 @@
       { const y = parseNum(localStorage.getItem(LS + 'yanak')); S.yanak = y >= 0 && y <= 1 ? y : 0.10; }
       S.yanakDuvar = localStorage.getItem(LS + 'yanakMod') !== 'sabit';
       { const y = parseNum(localStorage.getItem(LS + 'supH')); S.supH = y >= 0 && y <= 1 ? y : 0.10; }
+      { const y = parseNum(localStorage.getItem(LS + 'fayansH')); S.fayansH = y >= 0 && y <= 5 ? y : 0; }
+      S.kural = localStorage.getItem(LS + 'kural') || 'oto';
       const ents = info.nPrims;
       $('#dosyaAdi').textContent = '· ' + name;
       await buildOnly();
@@ -380,6 +382,8 @@
     $('#yanak').value = fmtIn(S.yanak * 100);
     $('#yanakMod').value = S.yanakDuvar ? 'duvar' : 'sabit';
     $('#supH').value = fmtIn(S.supH * 100);
+    if ($('#fayansH')) $('#fayansH').value = fmtIn((S.fayansH || 0) * 100);
+    $('#kural').value = S.kural || 'oto';
     $('#sade').checked = S.sade;
     const ui = S.prep.unitInfo;
     $('#birimNot').textContent = ui.note || (ui.fromFile ? `Birim dosyadan okundu: ${ui.fromFile}.` : '');
@@ -399,8 +403,12 @@
   $('#kapiH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 10) { S.doorH = v; localStorage.setItem(LS + 'doorH', String(v)); } e.target.value = fmtIn(S.doorH); recompute(); });
   $('#pencereH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 10) { S.winH = v; localStorage.setItem(LS + 'winH', String(v)); } e.target.value = fmtIn(S.winH); recompute(); });
   $('#dosemeT').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 1) { S.t = v; localStorage.setItem(LS + 't', String(v)); } e.target.value = fmtIn(S.t); recompute(); });
+  if ($('#fayansH')) $('#fayansH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 500) { S.fayansH = v / 100; localStorage.setItem(LS + 'fayansH', String(v / 100)); } e.target.value = fmtIn((S.fayansH || 0) * 100); recompute(); });
   $('#supH').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.supH = v / 100; localStorage.setItem(LS + 'supH', String(v / 100)); } e.target.value = fmtIn(S.supH * 100); recompute(); });
   $('#yanak').addEventListener('change', e => { const v = parseNum(e.target.value); if (v >= 0 && v <= 100) { S.yanak = v / 100; localStorage.setItem(LS + 'yanak', String(v / 100)); } e.target.value = fmtIn(S.yanak * 100); recompute(); });
+  $('#kural').addEventListener('change', e => { S.kural = e.target.value; localStorage.setItem(LS + 'kural', S.kural); recompute(); });
+  // dil değişince sayılar yeni biçimle yazılsın
+  window.addEventListener('metraj-dil', () => { if (S.model) recompute(); });
   $('#yanakMod').addEventListener('change', e => { S.yanakDuvar = e.target.value !== 'sabit'; localStorage.setItem(LS + 'yanakMod', e.target.value); recompute(); });
   $('#sade').addEventListener('change', e => { S.sade = e.target.checked; save(); recompute(); });
   { const o = $('#pdfOlcek'); if (o) o.addEventListener('change', e => { if (!S.pdfFile) return; openPdf(S.pdfFile, +e.target.value || 0, 'secim'); }); }
@@ -455,9 +463,10 @@
 
   function recompute() {
     if (!S.model) return;
-    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
+    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, fayansH: S.fayansH || 0, kural: S.kural || 'oto', onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
     { const po = id => { const k = (S.model.plans || []).findIndex(p => p.id === id); return k < 0 ? 999 : k; };
       S.res.rooms.sort((a, b) => po(a.plan) - po(b.plan) || (a.code ? 0 : 1) - (b.code ? 0 : 1) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true })); }
+    { const kb = $('#kuralBilgi'), K = S.res.kural; if (kb && K) { kb.textContent = K.oto ? K.ad : ''; kb.title = (K.oto ? K.why + ' · ' : '') + K.not; } }
     renderRooms();
     renderKalip();
     renderDonati();
@@ -1682,7 +1691,7 @@
   // ---------------- çalışma dosyası ----------------
   $('#calismaKaydet').addEventListener('click', () => {
     if (!S.res) return;
-    const data = Object.assign({ tur: 'metraj-calisma', surum: 1, dosya: S.fileName, tarih: new Date().toISOString(), fiyat: fiyatlar(), ayar: { t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, doorH: S.doorH, winH: S.winH } }, workState());
+    const data = Object.assign({ tur: 'metraj-calisma', surum: 1, dosya: S.fileName, tarih: new Date().toISOString(), fiyat: fiyatlar(), ayar: { t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, fayansH: S.fayansH || 0, doorH: S.doorH, winH: S.winH, kural: S.kural || 'oto' } }, workState());
     download(new Blob([JSON.stringify(data)], { type: 'application/json' }), baseName() + '-calisma.json');
   });
   const mobilVeriAl = () => { if (!S.res) return null; const ad = baseName(); return C.mobilVeri(S.res, { id: ad + '-' + Date.now().toString(36), ad, kaynak: S.fileName, tarih: new Date().toISOString().slice(0, 10) }); };
@@ -1701,7 +1710,7 @@
     const other = d.dosya && d.dosya !== S.fileName;
     if (d.fiyat && typeof d.fiyat === 'object') { const F = Object.assign(fiyatlar(), d.fiyat); try { localStorage.setItem(FKEY, JSON.stringify(F)); } catch (_) { /* dolu */ } }
     const a = d.ayar || {};
-    if (a.t >= 0) S.t = a.t; if (a.yanak >= 0) S.yanak = a.yanak; if (typeof a.yanakDuvar === 'boolean') S.yanakDuvar = a.yanakDuvar; if (a.supH >= 0) S.supH = a.supH; if (a.doorH > 0) S.doorH = a.doorH; if (a.winH > 0) S.winH = a.winH;
+    if (a.t >= 0) S.t = a.t; if (a.yanak >= 0) S.yanak = a.yanak; if (typeof a.yanakDuvar === 'boolean') S.yanakDuvar = a.yanakDuvar; if (a.supH >= 0) S.supH = a.supH; if (a.fayansH >= 0) S.fayansH = a.fayansH; if (a.doorH > 0) S.doorH = a.doorH; if (a.winH > 0) S.winH = a.winH; if (typeof a.kural === 'string') S.kural = a.kural;
     applySaved(d);
     if (S.sadeSaved !== undefined) S.sade = S.sadeSaved;
     if (S.savedH > 0) S.H = S.savedH;
@@ -2106,11 +2115,12 @@
     const toCell = c => {
       const v = c && typeof c === 'object' ? c.v : c;
       if (v === undefined || v === null) return '';
-      if (typeof v === 'number') return v.toFixed(2).replace('.', ',');
-      const s = String(v);
+      const D = window.MetrajDil, en = D && D.dil === 'en';
+      if (typeof v === 'number') return en ? v.toFixed(2) : v.toFixed(2).replace('.', ',');
+      const s = D ? String(D.t(String(v))) : String(v);
       return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
-    const lines = [...odaRows, [], ['GENEL TOPLAM'], ...tot].map(r => r.map(toCell).join(';'));
+    const lines = [...odaRows, [], [window.MetrajDil ? window.MetrajDil.t('Genel toplam').toLocaleUpperCase() : 'GENEL TOPLAM'], ...tot].map(r => r.map(toCell).join(';'));
     download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), baseName() + '-metraj.csv');
   });
   $('#yazdirBtn').addEventListener('click', () => window.print());

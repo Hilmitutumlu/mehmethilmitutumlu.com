@@ -1,6 +1,8 @@
 /* Metraj Aracı – bağımlılıksız küçük .xlsx yazıcı (sıkıştırmasız zip). */
 (function (root) {
   'use strict';
+  // arayüz dili Türkçe değilse yazı hücreleri çevrilir (sayfa adları formüllerde geçebildiği için çevrilmez)
+  const TRN = v => { const D = (typeof window !== 'undefined' && window.MetrajDil) || (typeof globalThis !== 'undefined' && globalThis.MetrajDil); return D && typeof v === 'string' ? D.t(v) : v; };
   const enc = new TextEncoder();
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
@@ -104,7 +106,7 @@
           const ref = colName(ci) + (ri + 1);
           if (c.f) { xml += `<c r="${ref}" s="${s}"><f>${esc(c.f)}</f>${typeof c.v === 'number' && Number.isFinite(c.v) ? `<v>${Math.round(c.v * 1e6) / 1e6}</v>` : ''}</c>`; return; }
           if (typeof c.v === 'number' && Number.isFinite(c.v)) xml += `<c r="${ref}" s="${s}"><v>${Math.round(c.v * 1e6) / 1e6}</v></c>`;
-          else xml += `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(c.v)}</t></is></c>`;
+          else xml += `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(TRN(c.v))}</t></is></c>`;
         });
         xml += '</row>';
       });
