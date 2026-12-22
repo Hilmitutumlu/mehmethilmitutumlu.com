@@ -26,7 +26,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
-| 2026-12-22 | `taslak/sikisma-kontrolu` | Ölçmediğimiz sıkışmayı kabul etmeyiz: kum konisi, nükleer ölçer ve DCP |
+| 2026-12-22 | `taslak/hafriyat-ve-moloz` | Kazıdan çıkan toprak nereye gider? Altyapı kazılarında hafriyat ve moloz |
 
 ## Yayımlananlar
 
@@ -44,14 +44,14 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 1. ~~AYKOME nedir, ne yapar? Kazı izni sürecinin adım adım anlatımı~~ (yayımlandı 2026-12-13)
 2. ~~Kireçle zemin stabilizasyonu~~ (yayımlandı 2026-12-15)
 3. ~~Akışkan dolgu (CLSM): tranşede ne zaman mantıklı?~~ (yayımlandı 2026-12-16)
-4. Sahada sıkışma kontrolü: kum konisi, nükleer yoğunluk ölçer, DCP
+4. ~~Sahada sıkışma kontrolü: kum konisi, nükleer yoğunluk ölçer, DCP~~ (2026-12-22 taslağı Hilmi tarafından reddedildi: niş ve uygulaması zor bulundu; gerçek yönetmelik ve uygulamalar tercih edilir)
 5. Çimento ile zemin stabilizasyonu ve CBR
 6. Kazı güvenliği: şev, iksa ve derin kazıda iş güvenliği mevzuatı
 7. Plaka yükleme deneyi (Ev2, Ev2/Ev1) ve hafif düşen ağırlık (LWD)
 8. Don kabarması ve İç Anadolu'da altyapı derinlikleri
 9. Asfalt yamada kenar kesimi, yapıştırma ve sıkıştırma
 10. Kilitli parke kaldırımlarda kazı sonrası eski hale getirme
-11. Hafriyat toprağı ve inşaat atıkları: taşıma, döküm, geri kazanım
+11. Hafriyat toprağı ve inşaat atıkları: taşıma, döküm, geri kazanım (onay bekliyor)
 12. Zemin tahrip bedeli: neden alınır, nasıl hesaplanır?
 13. Kazısız teknolojiler: yatay yönlendirmeli delgi ve mikrotünel
 14. Geotekstil ve geogridin altyapıda kullanımı
