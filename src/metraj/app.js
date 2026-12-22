@@ -516,6 +516,7 @@
     renderPlan();
     recompute();
     renderBirlesik();
+    renderGez();
   }
 
   function recompute() {
@@ -626,17 +627,38 @@
     let h = `<div class="kontrol"><h3>Katlar üst üste ${tum ? `· ${tum} nokta kontrol edilmeli` : '· uyumsuzluk bulunmadı'}</h3>`;
     if (n > 1) { const hz = B.hiza.filter(q => q.iyi), kk = hz.reduce((a, q) => a + q.kolon, 0), kn = hz.reduce((a, q) => a + q.kolonN, 0);
       h += `<p class="hint">${n} kat, ${kn ? 'ortak kolonlarından' : 'ortak duvarlarından'} üst üste oturtuldu${kn ? ` (${kn} kolonun ${kk} tanesi tam üst üste)` : ''}. Yeşil çizgiler alttaki kolonla üstteki kolonu bağlar; kırmızı ve turuncu noktalar tutmayan yerlerdir.</p><div id="kat3b">${kat3B(B)}</div>
-      <div class="kat3b-ayar"><label>Çevir <input type="range" id="k3aci" min="0" max="355" step="5" value="${K3.aci}"></label> <label>Kat arası <input type="range" id="k3ara" min="0.4" max="2.4" step="0.1" value="${K3.ara}"></label></div>`; }
+      <div class="kat3b-ayar"><label>Çevir <input type="range" id="k3aci" min="0" max="355" step="5" value="${K3.aci}"></label> <label>Kat arası <input type="range" id="k3ara" min="0.4" max="2.4" step="0.1" value="${K3.ara}"></label> <button type="button" class="btn small" id="k3gez">Binanın içinde gez</button></div>`; }
     if (uy.length) h += `<ul>${B.bulgu.map((b, i) => b.onem > 1 ? li(b, i, 'bad', 'bul') : '').join('')}</ul>`;
     if (bil.length) h += `<details${uy.length ? '' : ' open'}><summary>Katlar arasındaki farklar (${bil.length})</summary><ul>${B.bulgu.map((b, i) => b.onem < 2 ? li(b, i, '', 'bul') : '').join('')}</ul></details>`;
     D.forEach((d, j) => { h += `<strong>Mimari ile statik karşılaştırması</strong><p class="hint">${escH(d.m.dosya)} ile ${escH(d.s.dosya)}: ${d.hiza.map(q => `${escH(q.alt)} ↔ ${escH(q.ust)}, ${q.kolonN} kolonun ${q.kolon} tanesi aynı yerde`).join('; ')}.</p>${d.bulgu.length ? `<ul>${d.bulgu.map((b, i) => li({ metin: b.metin, yer: d.m.dosya === S.fileName ? b.yer : b.yerS }, j + ':' + i, 'bad', 'dos')).join('')}</ul>` : '<ul><li class="good">Mimari ile statikte kolon yerleri ve kesitleri aynı.</li></ul>'}`; });
     if (!D.length && n > 1) h += `<p class="hint">${B.tur === 'statik' ? 'Mimari projeyi' : 'Statik projeyi'} de yüklerseniz ikisinin kolonları karşılaştırılır.</p>`;
     box.innerHTML = h + '</div>';
     const ciz = () => { const k = $('#kat3b'); if (k) { k.innerHTML = kat3B(B); k.querySelectorAll('[data-bul]').forEach(e => e.addEventListener('click', () => bulguGoster(B.bulgu[+e.dataset.bul]))); } };
+    if ($('#k3gez')) $('#k3gez').addEventListener('click', gezeGit);
     const ac = $('#k3aci'), ar = $('#k3ara'); if (ac) { ac.addEventListener('input', () => { K3.aci = +ac.value; ciz(); }); ar.addEventListener('input', () => { K3.ara = +ar.value; ciz(); }); }
     box.querySelectorAll('[data-bul]').forEach(e => e.addEventListener('click', () => bulguGoster(B.bulgu[+e.dataset.bul])));
     box.querySelectorAll('[data-dos]').forEach(e => e.addEventListener('click', () => { const [j, i] = e.dataset.dos.split(':').map(Number), d = D[j], b = d.bulgu[i]; bulguGoster({ yer: d.m.dosya === S.fileName ? b.yer : b.yerS }); }));
   }
+
+  // ---------------- 3 boyutlu gezinti ----------------
+  const GEZ = { acik: null, dosya: '', zaman: 0 };
+  function gezSahne() {
+    const ad = new Map(((S.res && S.res.rooms) || []).map(r => [r.key, r])), D = S.draw;
+    return MetrajGez.sahne(MetrajGez.veri(S.model, { draw: D ? { ox: D.ox, oy: D.oy, k: kU(), layers: D.layers.filter(L => S.roles[L.layer] !== 'ignore_all') } : null, kapiH: S.doorH, penH: S.winH, fmt, ad: r => (ad.get(r.key) || {}).name || r.autoName, h: r => (ad.get(r.key) || {}).h || 0 }));
+  }
+  function gezKur(tam) {
+    const durum = GEZ.acik && GEZ.dosya === S.fileName ? GEZ.acik.durum() : null; if (GEZ.acik) { GEZ.acik.kapat(); GEZ.acik = null; }
+    let sah = []; try { sah = gezSahne(); } catch (e) { console.error(e); } if (!sah.length) { $('#gez').innerHTML = '<p class="hint">Bu çizimde gezilecek oda bulunamadı.</p>'; return; }
+    GEZ.acik = MetrajGez.kur($('#gez'), sah, { fmt, esc: escH, t: x => (window.MetrajDil ? MetrajDil.t(x) : x), kat: durum ? durum.kat : -1, goz: durum }); GEZ.dosya = S.fileName; $('#gezAc').textContent = 'Kapat'; if (durum && durum.kip === 'kus') GEZ.acik.kipSec('kus'); if (tam || (durum && durum.tam)) GEZ.acik.tam(true);
+  }
+  function gezAcKapat(ac) { if (GEZ.acik && !ac) { GEZ.acik.kapat(); GEZ.acik = null; $('#gezAc').textContent = 'İçinde gez'; } else if (!GEZ.acik) gezKur(false); }
+  function renderGez() {
+    const k = $('#gezKart'); if (!k) return; const var_ = !!(window.MetrajGez && S.model && (S.model.plans || []).length && S.model.rooms.some(r => r.pts && r.pts.length > 2)); k.classList.toggle('hidden', !var_); $('#gezGit').classList.toggle('hidden', !var_);
+    if (GEZ.acik && (!var_ || GEZ.dosya !== S.fileName)) gezAcKapat(false); else if (GEZ.acik) gezKur(false);
+  }
+  $('#gezAc').addEventListener('click', () => gezAcKapat(!GEZ.acik));
+  function gezeGit() { gezAcKapat(true); $('#gezKart').scrollIntoView({ behavior: 'smooth', block: 'start' }); if (GEZ.acik) GEZ.acik.odakla(); }
+  $('#gezGit').addEventListener('click', gezeGit);
 
   // ---------------- oda çizimi (ölçülü kroki) ----------------
   function simplifyPoly(pts) {
@@ -763,6 +785,12 @@
     const lblG = svgEl('g', { id: 'etiketler' });
     cizOda.forEach(r => lblG.appendChild(svgEl('text', { class: 'lbl' + (selA === r.key ? ' secili' : ''), x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key })));
     svg.appendChild(lblG);
+    // dış duvardan kontrolde hiçbir odaya girmeyen yerler: kırmızı kesik çerçeve
+    const artG = svgEl('g', { id: 'artanlar' });
+    (m.plans || []).forEach(p => ((p.disKontrol && p.disKontrol.artan) || []).forEach(q => { const k = q.kutu; if (!k) return;
+      artG.appendChild(svgEl('rect', { class: 'artan', x: k.x0, y: -k.y1, width: k.x1 - k.x0, height: k.y1 - k.y0 }));
+      const t = svgEl('text', { class: 'lbl artanYazi', x: q.ip.x, y: -q.ip.y, 'text-anchor': 'middle' }); t.textContent = `Eksik? ${fmt(q.a)} m²`; artG.appendChild(t); }));
+    svg.appendChild(artG);
     // uzaktan bakınca gizlenen oda adı, odanın üstüne gelince görünsün
     const odaLbl = (e, on) => {
       const pg = e.target.closest && e.target.closest('polygon.room');
@@ -1608,7 +1636,8 @@
     if (!K || !K.plans.length) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     const worst = Math.max(...K.plans.map(P => P.pct));
-    $('#kapanisOzet').textContent = worst < 0.5 ? `· tutuyor, en büyük fark %${fmt(worst, 2)}` : `· fark var: %${fmt(worst, 2)}`;
+    const eksikA = K.plans.reduce((t, P) => t + (P.dis && !P.dis.sizinti ? P.dis.top : 0), 0);
+    $('#kapanisOzet').textContent = eksikA >= 0.5 ? `· odaya girmeyen ${fmt(eksikA)} m² yer var` : worst < 0.5 ? `· tutuyor, en büyük fark %${fmt(worst, 2)}` : `· fark var: %${fmt(worst, 2)}`;
     const c = (P, k) => P.cat[k] || 0;
     let h = '<thead><tr><th>Kat</th><th class="n">Dıştan dışa (m²)</th><th class="n">Duvar (−)</th><th class="n">Kapı eşiği (−)</th><th class="n">Pencere boşluğu (−)</th><th class="n">Şaft (−)</th><th class="n">Kolon (−)</th><th class="n">Kalan (m²)</th><th class="n">Odalar toplamı (m²)</th><th class="n">Fark</th></tr></thead><tbody>';
     K.plans.forEach(P => {
@@ -1620,6 +1649,10 @@
   function kapanisNotlar(K) {
     const out = [];
     K.plans.forEach(P => {
+      const D = P.dis;
+      if (D && D.sizinti) out.push(`${P.name}: dış duvar çizgileri kapanmadığı için dışarıdan çevreleyerek kontrol yapılamadı.`);
+      else if (D && D.artan.length) out.push(`${P.name}: bina dışarıdan çevrilince hiçbir odaya girmeyen ${fmt(D.top)} m² yer kaldı: ${D.artan.map(q => `${fmt(q.a)} m²${q.near ? ' (' + q.near + ' yanında)' : ''}`).join(', ')}. Planda kırmızı çerçeveyle işaretli.`);
+      else if (D) out.push(`${P.name}: bina dışarıdan çevrilip odalar ve duvarlar düşülünce açıkta yer kalmadı.`);
       if (P.outside > 0.05) out.push(`${P.name}: odaların ${fmt(P.outside)} m²'si dış duvar çizgisinin dışında (balkon, teras gibi); dıştan dışa alana eklendi.`);
       if (P.cat['çatı yüzeyi']) out.push(`${P.name}: ${fmt(P.cat['çatı yüzeyi'])} m² çatı yüzeyi oda değildir; karşılaştırmanın dışında tutuldu.`);
       P.undef.filter(u => u.a >= 0.02).forEach(u => out.push(`${P.name}: hiçbir odaya girmeyen ${fmt(u.a)} m² alan var${u.near ? ' (' + u.near + ' yanında)' : ''}. Adsız bir mahal ya da açık kalmış bir oda sınırı olabilir.`));

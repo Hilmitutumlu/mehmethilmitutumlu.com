@@ -100,6 +100,8 @@ table.qty td.neg { color: var(--bad); }
 .plan .olc.taslak { stroke: #e8590c; stroke-dasharray: 6 4; }
 .plan circle.pt { fill: #d9480f; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .plan circle.pt.sayim { fill: #7048e8; }
+.plan rect.artan { fill: #e03131; fill-opacity: .16; stroke: #e03131; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.plan text.artanYazi { fill: #c92a2a; font-weight: 700; pointer-events: none; }
 .plan circle.hl { fill: #fab005; fill-opacity: .35; stroke: #e67700; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 .plan .mlbl { font: 600 12px system-ui, sans-serif; fill: #c2410c; paint-order: stroke; stroke: #fff; pointer-events: none; }
 .araclar { display: inline-flex; gap: 4px; flex-wrap: wrap; }
@@ -230,3 +232,33 @@ div.kucuk { font-size: 12px; color: var(--muted, #667); margin-top: 3px; }
 #kat3b svg { display: block; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
 .kat3b-ayar { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .4rem 0 .6rem; font-size: .92em; }
 .kat3b-ayar input { vertical-align: middle; width: 160px; }
+
+/* 3 boyutlu gezinti */
+.gez-sahne { position: relative; height: min(72vh, 620px); min-height: 360px; border-radius: 10px; overflow: hidden; background: #cce0f2; touch-action: none; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; }
+.gez-sahne:active { cursor: grabbing; }
+.gez-sahne:focus-visible { box-shadow: 0 0 0 3px var(--accent, #0b5fff); }
+.gez-sahne canvas.gez-gl, .gez-sahne canvas.gez-yazi { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.gez-sahne canvas.gez-yazi { pointer-events: none; }
+.gez-bar { position: absolute; top: 10px; left: 10px; right: 200px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.gez-bar > * { pointer-events: auto; font: 600 14px system-ui, sans-serif; min-height: 38px; padding: 6px 12px; border-radius: 8px; border: 1px solid #94a3b8; background: rgba(255, 255, 255, .94); color: #0f172a; cursor: pointer; max-width: 220px; }
+.gez-bar > [hidden] { display: none; }
+.gez-bar button[data-gez="hata"] { background: #c81e1e; border-color: #c81e1e; color: #fff; }
+.gez-bar button.active { background: #0f172a; color: #fff; }
+.gez-bilgi { position: absolute; left: 10px; bottom: 12px; max-width: calc(100% - 190px); padding: 8px 12px; border-radius: 8px; background: rgba(255, 255, 255, .94); color: #0f172a; font-size: 15px; pointer-events: none; }
+.gez-bilgi i, .gez-renk i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #475569; margin-right: 6px; vertical-align: -2px; }
+.gez-bilgi span { color: #334155; }
+.gez-harita { position: absolute; top: 10px; right: 10px; width: 176px; height: 132px; border: 1px solid #94a3b8; border-radius: 8px; cursor: pointer; }
+.gez-tus { position: absolute; right: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 5px; }
+.gez-tus button { font-size: 20px; border-radius: 10px; border: 1px solid #94a3b8; background: rgba(255, 255, 255, .9); color: #0f172a; cursor: pointer; touch-action: none; padding: 0; }
+.gez-tus button:active { background: #0f172a; color: #fff; }
+.gez-tus [data-yon="geri"] { grid-column: 2; }
+.gez-tam { position: fixed !important; inset: 0; width: 100vw; height: 100vh !important; height: 100dvh !important; max-height: none; min-height: 0; border-radius: 0; z-index: 9999; }
+html.gez-kilit, html.gez-kilit body { overflow: hidden; }
+.gez-liste ul { margin: 4px 0 8px; padding-left: 20px; }
+.gez-liste li.bad::marker { color: #c81e1e; }
+.gez-liste [data-hata].secili { font-weight: 700; }
+.gez-liste .good { color: #15803d; margin: 6px 0; }
+.gez-renk p { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.gez-renk button { font: inherit; font-size: .88em; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: inherit; cursor: pointer; }
+@media (max-width: 640px) { .gez-bar { right: 126px; } .gez-bar > * { padding: 6px 9px; font-size: 13px; max-width: 170px; } .gez-harita { width: 108px; height: 81px; } .gez-bilgi { font-size: 13px; max-width: calc(100% - 184px); } }
+@media print { #gezKart { display: none; } }
