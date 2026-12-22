@@ -536,6 +536,7 @@
     renderMahal();
     renderTotals();
     renderCost();
+    renderMerdKol();
     updatePlanLabels();
   }
 
@@ -638,6 +639,15 @@
     const ac = $('#k3aci'), ar = $('#k3ara'); if (ac) { ac.addEventListener('input', () => { K3.aci = +ac.value; ciz(); }); ar.addEventListener('input', () => { K3.ara = +ar.value; ciz(); }); }
     box.querySelectorAll('[data-bul]').forEach(e => e.addEventListener('click', () => bulguGoster(B.bulgu[+e.dataset.bul])));
     box.querySelectorAll('[data-dos]').forEach(e => e.addEventListener('click', () => { const [j, i] = e.dataset.dos.split(':').map(Number), d = D[j], b = d.bulgu[i]; bulguGoster({ yer: d.m.dosya === S.fileName ? b.yer : b.yerS }); }));
+  }
+
+  /** Merdivenler ve kolonlar: kat kat adet, basamak mtülü, kaplama; kolonda kesit, beton ve kalıp ön keşfi. */
+  function renderMerdKol() {
+    const box = $('#merdKol'); if (!box) return; const M = S.model && C.merdivenKolon ? C.merdivenKolon(S.model, { H: S.H, t: S.t, plans: S.planOv }) : null; S.merdKol = M; if (!M || (!M.merdiven.length && !M.kolon.length)) { box.innerHTML = ''; return; }
+    const top = (L, k) => L.reduce((a, q) => a + q[k], 0), n = v => `<td class="n">${fmt(v)}</td>`; let h = '<div class="kontrol"><h3>Merdivenler ve kolonlar</h3>';
+    if (M.merdiven.length) h += `<div class="tablewrap"><table><thead><tr><th>Merdiven</th><th>Yeri</th><th class="n">Basamak</th><th class="n">Genişlik (m)</th><th class="n">Rıht (cm)</th><th class="n">Basamak (mtül)</th><th class="n">Kaplama (m²)</th></tr></thead><tbody>${M.merdiven.map(m => `<tr><td>${escH(m.kat)}${m.adet > 1 ? ` (×${m.adet})` : ''}</td><td>${m.oda ? escH(m.oda) : 'dışarıda'}</td><td class="n">${m.basamak}</td>${n(m.en)}<td class="n">${fmt(m.riht * 100, 1)}</td>${n(m.mtul)}${n(m.kaplama)}</tr>`).join('')}<tr class="strong"><td>Hepsi</td><td></td><td></td><td></td><td></td>${n(top(M.merdiven, 'mtul'))}${n(top(M.merdiven, 'kaplama'))}</tr></tbody></table></div><p class="hint">Kaplama = basamakların üstü (ara sahanlık dahil) + rıhtlar. Bu alan holün döşemesinden ayrıdır.</p>`;
+    if (M.kolon.length) h += `<div class="tablewrap"><table><thead><tr><th>Kolon ve perde</th><th class="n">Adet</th><th class="n">Kesit alanı (m²)</th><th class="n">Kat yüksekliği (m)</th><th class="n">Beton (m³)</th><th class="n">Kalıp (m²)</th><th>En çok görülen kesitler</th></tr></thead><tbody>${M.kolon.map(k => `<tr><td>${escH(k.kat)}${k.adet > 1 ? ` (×${k.adet})` : ''}</td><td class="n">${k.n}</td>${n(k.alan)}${n(k.H)}${n(k.beton)}${n(k.kalip)}<td class="note">${k.kesit.slice(0, 5).map(q => `${q.ad} ×${q.n}`).join(', ')}</td></tr>`).join('')}<tr class="strong"><td>Hepsi</td><td class="n">${top(M.kolon, 'n')}</td><td></td><td></td>${n(top(M.kolon, 'beton'))}${n(top(M.kolon, 'kalip'))}<td></td></tr></tbody></table></div><p class="hint">Kolonlar mimari plandaki kesitlerden okundu; beton = kesit × kat yüksekliği, kalıp = çevre × (kat yüksekliği − döşeme). Ön keşif içindir, kesin beton ve demir metrajı statik projeden çıkar.</p>`;
+    box.innerHTML = h + '</div>';
   }
 
   // ---------------- 3 boyutlu gezinti ----------------
@@ -2323,6 +2333,10 @@
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
     const { odaRows, tot, info, kontrol, tesisat, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal } = exportRows();
+    const merdKol = []; if (S.merdKol) { const M = S.merdKol, N = v => ({ v: +v.toFixed(3), s: 'n' });
+      if (M.merdiven.length) { merdKol.push(['Merdiven', 'Yeri', 'Basamak', 'Genişlik (m)', 'Rıht (cm)', 'Basamak (mtül)', 'Kaplama (m²)', '']); M.merdiven.forEach(m => merdKol.push([m.kat + (m.adet > 1 ? ` (×${m.adet})` : ''), m.oda || 'dışarıda', m.basamak, N(m.en), N(m.riht * 100), N(m.mtul), N(m.kaplama), ''])); const a = 2, b = merdKol.length; merdKol.push([{ v: 'Hepsi', s: 'b' }, '', '', '', '', { f: `SUM(F${a}:F${b})`, v: M.merdiven.reduce((q, m) => q + m.mtul, 0), s: 'n' }, { f: `SUM(G${a}:G${b})`, v: M.merdiven.reduce((q, m) => q + m.kaplama, 0), s: 'n' }, '']); merdKol.push([]); }
+      if (M.kolon.length) { merdKol.push([{ v: 'Kolon ve perde', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Kesit alanı (m²)', s: 'h' }, { v: 'Kat yüksekliği (m)', s: 'h' }, { v: 'Beton (m³)', s: 'h' }, { v: 'Kalıp (m²)', s: 'h' }, { v: 'Kesitler (cm)', s: 'h' }, '']); const a = merdKol.length + 1; M.kolon.forEach(k => merdKol.push([k.kat + (k.adet > 1 ? ` (×${k.adet})` : ''), k.n, N(k.alan), N(k.H), N(k.beton), N(k.kalip), k.kesit.map(q => `${q.ad} ×${q.n}`).join(', '), ''])); const b = merdKol.length; merdKol.push([{ v: 'Hepsi', s: 'b' }, M.kolon.reduce((q, k) => q + k.n, 0), '', '', { f: `SUM(E${a}:E${b})`, v: M.kolon.reduce((q, k) => q + k.beton, 0), s: 'n' }, { f: `SUM(F${a}:F${b})`, v: M.kolon.reduce((q, k) => q + k.kalip, 0), s: 'n' }, '', '']); }
+      if (merdKol.length) merdKol.push([], ['Merdiven kaplaması = basamakların üstü (ara sahanlık dahil) + rıhtlar. Kolon betonu = kesit × kat yüksekliği, kalıbı = çevre × (kat yüksekliği − döşeme). Kolonlar mimari plandan okundu; kesin beton ve demir metrajı statik projeden çıkar.']); }
     const blob = window.MetrajXLSX.build([
       ...(tesisat.length ? [{ name: 'Tesisat', cols: [12, 46, ...tesisat[0].slice(2, -4).map(() => 12), 12, 8, 10, 60], rows: tesisat, freeze: 1, filter: 1, filterEnd: tesisat.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, filterEnd: odaRows.filterEnd, titles: 1, landscape: true, fit: true }] : []),
@@ -2331,6 +2345,7 @@
       { name: 'Proje kontrolü', cols: [120], rows: kontrol.map(r => r.map(c => typeof c === 'string' ? { v: c, s: 'w' } : c)), fit: true },
       ...(kalip.length ? [{ name: 'Kalıp planı', cols: [18, 10, 30, 14, 8, 12, 12, 12, 50], rows: kalip, freeze: 1, filter: 1, filterEnd: kalip.filterEnd > 0 ? kalip.filterEnd : undefined, titles: 1, landscape: true, fit: true }] : []),
       ...(duvar.length ? [{ name: 'Duvar', cols: [22, 12, 12, 12, 12, 16, 16, 12, 10, 40], rows: duvar, freeze: 1, filter: 1, filterEnd: duvar.filterEnd, titles: 1, fit: true }] : []),
+      ...(merdKol.length ? [{ name: 'Merdiven ve kolon', cols: [26, 22, 12, 14, 12, 14, 40, 6], rows: merdKol, titles: 1, landscape: true, fit: true }] : []),
       ...(kapanis.length ? [{ name: 'Kapanış kontrolü', cols: [22, 14, 12, 12, 14, 10, 10, 12, 14, 10, 9], rows: kapanis, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       ...(cephe.length ? [{ name: 'Dış cephe', cols: [22, 14, 14, 10, 12, 14, 14, 12, 10, 50], rows: cephe, freeze: 1, filter: 1, filterEnd: cephe.filterEnd, titles: 1, fit: true }] : []),
       ...(dograma.length ? [{ name: 'Doğrama', cols: [10, 12, 12, 12, 8, 14, 16, 14, 60], rows: dograma, freeze: 1, filter: 1, filterEnd: dograma.filterEnd, titles: 1, fit: true }] : []),

@@ -155,6 +155,9 @@
     // planın kendi kotu: kesitte de görülmeli; iki ayrı katta aynı kot varsa (denizlik, kapı kotu okunmuş) güvenilmez
     for (const o of P) { const p = o.p; if (p.kot === null || p.kot === undefined) continue; const ayni = P.some(q => q !== o && q.k && o.k && q.k !== o.k && !(q.ks.includes(o.k) || o.ks.includes(q.k)) && q.p.kot !== null && Math.abs(q.p.kot - p.kot) < 0.02); if (ayni) continue;
       const e = var0(p.kot) || (p.kotPair && (var0(p.kotPair[0]) || var0(p.kotPair[1]))); if (e && (e.n >= 3 || e.n >= enN * 0.25)) { o.taban = e.v; o.src = 'plan'; } }
+    // aynı başlık iki ayrı paftada, birinin kendi kotu kesitte de var ama o kattan çok aşağıda ("ZEMİN KAT PLANI" yazan −5,00 planı): başlık yinelenmiştir, bu plan alttaki kattır
+    for (const o of P) { const v = o.p.kot; if (o.taban !== null || !o.k || !Number.isFinite(v) || katKot[o.k] === undefined || katKot[o.k] - v < 2 || !P.some(q => q !== o && q.k === o.k && (!Number.isFinite(q.p.kot) || Math.abs(q.p.kot - v) > 0.5)) || S.filter(s => s.L.some(l => Math.abs(l.v - v) < 0.021)).length < 2) continue;
+      o.taban = v; o.src = 'plan'; o.k = o.k === 'Z' && !P.some(q => q.k === 'B1') ? 'B1' : null; if (o.k) o.ks = ['B1']; }
     for (const o of P) if (o.taban === null && o.k && katKot[o.k] !== undefined) { o.taban = katKot[o.k]; o.src = 'ad'; }
     // kat → kot haritası: plan kotları, yoksa kesitteki adlar
     const harita = new Map(); for (const o of P.slice().sort((a, b) => ((b.p.rooms || []).length) - ((a.p.rooms || []).length))) if (o.k && o.taban !== null && !harita.has(o.k)) harita.set(o.k, o.taban); for (const k in katKot) if (!harita.has(k) && ![...harita.values()].some(v => Math.abs(v - katKot[k]) < 0.5)) harita.set(k, katKot[k]);
@@ -314,6 +317,102 @@
     });
     return out;
   }
+  /** Merdivenler: eşit aralıkla (20-38 cm) yan yana giden, boyu birbirine yakın çizgiler basamaktır; dönel basamaklar ve sahanlıkla birbirine bağlanıp çıkış sırasına dizilir.
+   *  o: { cizgi: [{ a, b, k: katman, st: merdiven katmanı mı }], yazi: [{ p, t, h }], daire: [{ c, r }], duvar: [{ a, b }] }
+   *  Dönüş: [{ cizgi: alttan üste basamak çizgileri, basamak: [çokgen], n, en, rihtN, kot, guven, yonBelli }] */
+  function merdivenler(o) {
+    const U = q => Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y), C = 1, uz = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), H = (x, y) => Math.floor(x / C) + ',' + Math.floor(y / C);
+    const ham = []; for (const q of o.cizgi) { const L = U(q); if (L < 0.55 || L > 3.6) continue; let t = Math.atan2(q.b.y - q.a.y, q.b.x - q.a.x); let a = q.a, b = q.b; if (t < -0.01) { t += Math.PI; a = q.b; b = q.a; } if (t >= Math.PI - 0.01) { t -= Math.PI; [a, b] = [b, a]; } ham.push({ a, b, L, t, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, k: q.k, st: !!q.st }); }
+    const izg = L => { const g = new Map(); L.forEach((q, i) => { q.i = i; const k = H(q.m.x, q.m.y); let l = g.get(k); if (!l) g.set(k, l = []); l.push(q); }); return (p, r) => { const s = []; for (let i = Math.floor((p.x - r) / C); i <= Math.floor((p.x + r) / C); i++) for (let j = Math.floor((p.y - r) / C); j <= Math.floor((p.y + r) / C); j++) { const l = g.get(i + ',' + j); if (l) for (const q of l) s.push(q); } return s; }; };
+    const aci = (p, q) => { const d = Math.abs(p.t - q.t); return Math.min(d, Math.PI - d); }, dik = (p, q) => (q.m.x - p.m.x) * -Math.sin(p.t) + (q.m.y - p.m.y) * Math.cos(p.t), boy = (p, q) => (q.m.x - p.m.x) * Math.cos(p.t) + (q.m.y - p.m.y) * Math.sin(p.t);
+    // çift çizilen basamak burnu (6 cm'ye kadar) tek çizgidir
+    let L = []; { const g = izg(ham), al = new Uint8Array(ham.length); const sr = ham.slice().sort((p, q) => q.L - p.L || q.st - p.st); for (const q of sr) { if (al[q.i]) continue; al[q.i] = 1; const e = [q]; for (const r of g(q.m, 0.5)) { if (al[r.i] || aci(q, r) > 0.05) continue; const d = Math.abs(dik(q, r)); if (d > 0.062 || Math.abs(boy(q, r)) > 0.3 || r.L < q.L * 0.6) continue; al[r.i] = 1; e.push(r); } const n = e.length, or = f => { const v = e.map(f); return (Math.min(...v) + Math.max(...v)) / 2; }; const kay = or(r => dik(q, r)), vx = -Math.sin(q.t) * kay, vy = Math.cos(q.t) * kay, a = { x: q.a.x + vx, y: q.a.y + vy }, b = { x: q.b.x + vx, y: q.b.y + vy }; L.push({ a, b, L: q.L, t: q.t, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, k: q.k, st: e.some(r => r.st), n }); } }
+    const g = izg(L), yan = (p, q) => aci(p, q) < 0.045 && Math.abs(boy(p, q)) < 0.3 * Math.min(p.L, q.L) && Math.min(p.L, q.L) > 0.72 * Math.max(p.L, q.L);
+    // düz kol: aynı aralıkla giden çizgiler
+    const kullan = new Map(), kollar = [];
+    for (const q of L) { q.kom = g(q.m, 0.42 + 0.3 * q.L).filter(r => r !== q && yan(q, r)).map(r => ({ r, d: dik(q, r) })).filter(e => Math.abs(e.d) > 0.19 && Math.abs(e.d) < 0.385); }
+    const gor = new Set(); for (const q of L) { for (const yon of [1]) { const ilk = q.kom.filter(e => e.d * yon > 0).sort((x, y) => Math.abs(x.d) - Math.abs(y.d))[0]; if (!ilk) continue; const onc = q.kom.filter(e => e.d < 0 && Math.abs(Math.abs(e.d) - Math.abs(ilk.d)) < 0.03)[0]; if (onc) continue; const S = [q, ilk.r], ad = Math.abs(ilk.d); for (;;) { const u = S[S.length - 1], e = u.kom.filter(e => Math.sign(dik(q, e.r) - dik(q, u)) > 0 && Math.abs(Math.abs(e.d) - ad) < 0.03).sort((x, y) => Math.abs(Math.abs(x.d) - ad) - Math.abs(Math.abs(y.d) - ad))[0]; if (!e || S.includes(e.r) || S.length > 45) break; S.push(e.r); } kollar.push({ S, ad, st: S.filter(r => r.st).length >= S.length * 0.6 }); } }
+    kollar.sort((p, q) => q.S.length - p.S.length); const K = [];
+    for (const k of kollar) { const taze = k.S.filter(q => !kullan.has(q)); if (taze.length < k.S.length) continue; const n = k.S.length; if (n > 32 || n < (k.st ? 2 : 5)) continue;
+      if (!k.st) { // eşit aralıklı çizgiler başka bir takımla ızgara oluyorsa ya da aynı katmanda aralarına başka çizgi giriyorsa karo, tarama, raf, ızgaradır
+        const o1 = k.S[0], o2 = k.S[n - 1], m = { x: (o1.m.x + o2.m.x) / 2, y: (o1.m.y + o2.m.y) / 2 }, R = n * k.ad / 2 + 0.1; let dikey = 0, ara = 0; for (const r of g(m, Math.max(R, o1.L / 2))) { if (k.S.includes(r)) continue; const d = dik(o1, r), b = boy(o1, r), u = Math.sign(dik(o1, o2)); if (d * u < 0.03 || d * u > (n - 1) * k.ad - 0.03 || Math.abs(b) > o1.L / 2 - 0.05) continue; if (aci(o1, r) > 1.4) dikey++; else if (aci(o1, r) < 0.05) ara++; } if (dikey > 2 || ara > 1 || o1.L < 0.7 || o1.L > 3.2) continue; }
+      k.S.forEach(q => kullan.set(q, k)); K.push(k); }
+    if (!K.length) return [];
+    // kolun iki ucundan dönel basamaklar: çizgi çizgi, 40°'ye kadar dönerek devam eder
+    const zincir = K.filter(k => k.S.length >= 3 || k.st).map(k => { const z = { S: k.S.slice(), k, st: k.st }; k.z = z; return z; });
+    const kat = new Set(K.flatMap(k => k.S.map(q => q.k)));
+    const uza = (z, son) => { for (let g2 = 0; g2 < 14; g2++) { const S = z.S, u = son ? S[S.length - 1] : S[0], v = son ? S[S.length - 2] : S[1]; if (!v) return; const yx = u.m.x - v.m.x, yy = u.m.y - v.m.y, yl = Math.hypot(yx, yy) || 1; let en = null;
+        for (const r of g(u.m, 0.75)) { if (S.includes(r) || (kullan.has(r) && kullan.get(r).S.length > 2) || !(r.st || kat.has(r.k)) || r.L < 0.6 * z.k.S[0].L || r.L > 1.75 * z.k.S[0].L) continue; const d = uz(u.m, r.m), ac = aci(u, r); if (d < 0.08 || d > 0.62 || ac > 0.75) continue; const il = ((r.m.x - u.m.x) * yx + (r.m.y - u.m.y) * yy) / yl; if (il < 0.02 && ac < 0.05) continue; if (S.some(w => w !== u && uz(w.m, r.m) < d * 0.9)) continue; if (kes(u, r)) continue; const p = d + ac * 0.3; if (!en || p < en.p) en = { r, p }; }
+        if (!en) return; kullan.set(en.r, z.k); if (son) S.push(en.r); else S.unshift(en.r); } };
+    const kes = (p, q) => { const f = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); const kis = (r, f1) => ({ x: r.m.x + (f1.x - r.m.x) * 0.9, y: r.m.y + (f1.y - r.m.y) * 0.9 }), a = kis(p, p.a), b = kis(p, p.b), c = kis(q, q.a), d = kis(q, q.b); return f(a, b, c) * f(a, b, d) < 0 && f(c, d, a) * f(c, d, b) < 0; };
+    zincir.sort((p, q) => q.S.length - p.S.length); for (const z of zincir) { uza(z, true); uza(z, false); }
+    // sahanlık: iki zincirin ucu kol genişliğinin iki katı kadar yakınsa ve arada duvar yoksa birleşir
+    const dq = o.duvar && o.duvar.length ? izgara(o.duvar, 2) : null, duvarKes = (p, q) => { if (!dq) return false; const f = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); for (const i of dq(Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y))) { const s = o.duvar[i]; if (f(p, q, s.a) * f(p, q, s.b) < 0 && f(s.a, s.b, p) * f(s.a, s.b, q) < 0) return true; } return false; };
+    const ucBilgi = (z, son) => { const S = z.S, u = son ? S[S.length - 1] : S[0], v = son ? S[S.length - 2] : S[1]; let nx = -Math.sin(u.t), ny = Math.cos(u.t); if ((u.m.x - v.m.x) * nx + (u.m.y - v.m.y) * ny < 0) { nx = -nx; ny = -ny; } return { u, nx, ny, m: u.m }; };
+    const sahip = new Map(); for (const z of zincir.slice().sort((p, q) => q.S.length - p.S.length)) for (const q of z.S) if (!sahip.has(q)) sahip.set(q, z);
+    const Z = zincir.filter(z => z.S.length >= 2 && z.S.every(q => sahip.get(q) === z)); // bir başka kolun uzarken aldığı çizgiler iki kez sayılmaz
+    const duvarU = e => { if (!dq) return 9; const h = isin({ x: e.m.x + e.nx * 0.02, y: e.m.y + e.ny * 0.02 }, e.nx, e.ny, 4, o.duvar, dq); return h ? h.t : 9; };
+    for (;;) { let en = null; for (let i = 0; i < Z.length; i++) for (let j = i + 1; j < Z.length; j++) for (const si of [true, false]) for (const sj of [true, false]) { const p = ucBilgi(Z[i], si), q = ucBilgi(Z[j], sj), W = Math.max(p.u.L, q.u.L), d = uz(p.m, q.m); if (d > 2.4 * W || d > 4.5 || d < 0.1) continue; if (Z[i].S.length + Z[j].S.length > 45) continue;
+          const ic = p.nx * q.nx + p.ny * q.ny, dx = q.m.x - p.m.x, dy = q.m.y - p.m.y, il = dx * p.nx + dy * p.ny, gl = -dx * q.nx - dy * q.ny; let c;
+          if (ic > 0.8) { if (Math.abs(il) > 0.7 * W || Math.abs(-dx * p.ny + dy * p.nx) < 0.7 * W) continue; const du = Math.min(duvarU(p), duvarU(q)); if (du > 3) continue; c = d + du * 1.2; } // U dönüş: iki kol yan yana, sahanlık ikisinin de önünde
+          else if (ic > -0.45) { if (il < 0.1 || gl < 0.1) continue; c = d; } // L dönüş
+          else { if (il < 0.1 || Math.abs(-dx * p.ny + dy * p.nx) > 0.35 * W) continue; c = d; } // düz devam eden kol, arada sahanlık
+          if (duvarKes(p.m, q.m)) continue; if (!en || c < en.c) en = { c, i, j, si, sj }; }
+      if (!en) break; const A = Z[en.i], B = Z[en.j]; const a = en.si ? A.S : A.S.slice().reverse(), b = en.sj ? B.S.slice().reverse() : B.S; A.S = a.concat(b); A.st = A.st || B.st; Z.splice(en.j, 1); }
+    // yön, rıht sayısı, basamak çokgenleri
+    const out = [];
+    for (const z of Z) { let S = z.S; if (S.length < (z.st ? 4 : 5)) continue; const en = S.map(q => q.L).sort((a, b) => a - b)[S.length >> 1]; if (en < 0.6) continue; const x0 = Math.min(...S.map(q => Math.min(q.a.x, q.b.x))) - 0.6, x1 = Math.max(...S.map(q => Math.max(q.a.x, q.b.x))) + 0.6, y0 = Math.min(...S.map(q => Math.min(q.a.y, q.b.y))) - 0.6, y1 = Math.max(...S.map(q => Math.max(q.a.y, q.b.y))) + 0.6, icK = p => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
+      const no = [], T = (o.yazi || []).filter(t => icK(t.p)); let rN = 0, rh = 0, be = 0; for (const t of T) { const m = /^(\d{1,2})$/.exec(t.t.trim()); if (m && +m[1] >= 1 && +m[1] <= 45) { let e = null; for (let i = 0; i + 1 < S.length; i++) { const c = { x: (S[i].m.x + S[i + 1].m.x) / 2, y: (S[i].m.y + S[i + 1].m.y) / 2 }, d = Math.min(uz(t.p, c), distTo(t.p, S[i]), distTo(t.p, S[i + 1])); if (!e || d < e.d) e = { d, i }; } if (e && e.d < 0.45) no.push({ n: +m[1], i: e.i }); }
+        const r = /(\d{1,2})\s*[\/x*]\s*(\d{2}(?:[.,]\d+)?)\s*[\/x*]\s*(\d{2}(?:[.,]\d+)?)/i.exec(t.t); if (r) { const v = [r[2], r[3]].map(x => parseFloat(x.replace(',', '.'))), k1 = Math.min(...v), k2 = Math.max(...v); if (+r[1] >= 3 && +r[1] <= 45 && k1 >= 12 && k1 <= 21 && k2 >= 22 && k2 <= 40) { rN = +r[1]; rh = k1 / 100; be = k2 / 100; } } }
+      let yonBelli = false; if (no.length >= 3) { const mi = no.reduce((q, e) => q + e.i, 0) / no.length, mn = no.reduce((q, e) => q + e.n, 0) / no.length, c = no.reduce((q, e) => q + (e.i - mi) * (e.n - mn), 0); if (Math.abs(c) > 0.5) { yonBelli = true; if (c < 0) S = S.slice().reverse(); } }
+      if (!yonBelli) { const u0 = S[0].m, u1 = S[S.length - 1].m, dn = (o.daire || []).filter(d => d.r >= 0.02 && d.r <= 0.15 && icK(d.c)); let a = 9, b = 9; for (const d of dn) { a = Math.min(a, uz(d.c, u0)); b = Math.min(b, uz(d.c, u1)); } if (Math.min(a, b) < 0.8 && Math.abs(a - b) > 0.3) { yonBelli = true; if (b < a) S = S.slice().reverse(); } }
+      // uçları aynı yana getir: art arda gelen çizgilerin aynı uçları birbirine yakındır
+      const P = []; S.forEach((q, i) => { let a = q.a, b = q.b; if (i) { const p = P[i - 1], pa = S[i - 1].m, tx = q.m.x - pa.x, ty = q.m.y - pa.y; /* yürüyüş yönünün solu hep a olur */ const sol = (a.x - b.x) * -ty + (a.y - b.y) * tx; if (uz(p.a, a) + uz(p.b, b) > uz(p.a, b) + uz(p.b, a) + 0.05) [a, b] = [b, a]; else if (Math.abs(uz(p.a, a) + uz(p.b, b) - uz(p.a, b) - uz(p.b, a)) <= 0.05 && sol < 0) [a, b] = [b, a]; } P.push({ a, b, m: q.m, L: q.L }); });
+      const bas = []; for (let i = 0; i + 1 < P.length; i++) { const p = P[i], q = P[i + 1], onc = i ? P[i - 1].m : { x: 2 * p.m.x - q.m.x, y: 2 * p.m.y - q.m.y }; const Q = [p.a, p.b]; const d = uz(p.m, q.m), ek = (A, B) => { // dönüşte dış köşe
+          let n1 = { x: -(p.b.y - p.a.y) / p.L, y: (p.b.x - p.a.x) / p.L }; if ((p.m.x - onc.x) * n1.x + (p.m.y - onc.y) * n1.y < 0) n1 = { x: -n1.x, y: -n1.y }; const v = { x: (q.b.x - q.a.x) / q.L, y: (q.b.y - q.a.y) / q.L }, n2 = { x: -v.y, y: v.x }, s = (A.x - B.x) * n2.x + (A.y - B.y) * n2.y, den = n1.x * v.x + n1.y * v.y; if (Math.abs(n1.x * n2.x + n1.y * n2.y) > 0.8) return null; const X = kesis(A, n1, B, n2); if (!X) return null; const a1 = (X.x - A.x) * n1.x + (X.y - A.y) * n1.y; return a1 > 0.1 && a1 < 3.2 && uz(X, B) < 3.2 && uz(X, B) > 0.1 ? X : null; };
+        if (d > 0.6) { const paralel = Math.abs((p.b.x - p.a.x) * (q.b.y - q.a.y) - (p.b.y - p.a.y) * (q.b.x - q.a.x)) / p.L / q.L < 0.3; if (paralel && Math.abs((q.m.x - p.m.x) * (p.b.x - p.a.x) + (q.m.y - p.m.y) * (p.b.y - p.a.y)) / p.L > 0.6 * p.L) { // U sahanlık: dış uçlardan duvara (ya da kol genişliği kadar) uzanır
+            let n = { x: -(p.b.y - p.a.y) / p.L, y: (p.b.x - p.a.x) / p.L }; if ((p.m.x - onc.x) * n.x + (p.m.y - onc.y) * n.y < 0) n = { x: -n.x, y: -n.y }; const du = Math.min(2.4, dq ? (() => { const h = isin({ x: p.m.x + n.x * 0.02, y: p.m.y + n.y * 0.02 }, n.x, n.y, 3, o.duvar, dq); return h ? h.t : Math.max(p.L, 1); })() : Math.max(p.L, 1)); const uclar = [p.a, p.b, q.a, q.b], e = { x: (p.b.x - p.a.x) / p.L, y: (p.b.y - p.a.y) / p.L }, pr = uclar.map(w => (w.x - p.a.x) * e.x + (w.y - p.a.y) * e.y), i0 = pr.indexOf(Math.min(...pr)), i1 = pr.indexOf(Math.max(...pr)), A = uclar[i0], B = uclar[i1]; bas.push([A, B, { x: B.x + n.x * du, y: B.y + n.y * du }, { x: A.x + n.x * du, y: A.y + n.y * du }]); continue; }
+          const kb = ek(p.b, q.b), ka = ek(p.a, q.a); const G = [p.a, p.b]; if (kb && uz(p.b, q.b) > uz(p.a, q.a)) G.push(kb); G.push(q.b, q.a); if (ka && uz(p.a, q.a) >= uz(p.b, q.b)) G.push(ka); bas.push(G); continue; }
+        bas.push([p.a, p.b, q.b, q.a]); }
+      const n = P.length, top = bas.reduce((q, b) => q + Math.abs(Y.polyArea(b)), 0); if (top < 1.2) continue;
+      out.push({ cizgi: P, basamak: bas, n, en, rihtN: rN && Math.abs(rN - n) <= 2 ? rN : n, yazili: rN || 0, riht: rh, genislik: be, no: no.length, noAz: no.length ? Math.min(...no.map(e => e.n)) : 0, noCok: no.length ? Math.max(...no.map(e => e.n)) : 0, yonBelli, st: z.st, alan: top, m: { x: bas.reduce((q, b) => q + b.reduce((s, p) => s + p.x, 0) / b.length, 0) / bas.length, y: bas.reduce((q, b) => q + b.reduce((s, p) => s + p.y, 0) / b.length, 0) / bas.length } }); }
+    // büyük merdivenin içinde kalan küçük takım (korkuluk, ara boşluk çizgisi) ayrı merdiven değildir
+    out.sort((p, q) => q.n - p.n); const kt = out.map(m => Y.bbox(m.basamak.flat()));
+    return out.filter((m, i) => !out.some((r, j) => j < i && m.n < r.n * 0.6 && m.m.x > kt[j].x0 && m.m.x < kt[j].x1 && m.m.y > kt[j].y0 && m.m.y < kt[j].y1));
+  }
+  const distTo = (p, q) => Y.distSeg(p, q.a, q.b);
+  /** Çok sayıda çizgide noktanın yakınını arama: çizgiler 1 m'lik kutulara dağıtılır. Dönen: (p, r) → r uzaklığındaki kutulara değen çizgiler. */
+  function kova(L) {
+    const g = new Map(); L.forEach(q => { const [a, b] = q, u = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.5)); let son = ''; for (let i = 0; i <= u; i++) { const k = Math.floor(a.x + (b.x - a.x) * i / u) + ',' + Math.floor(a.y + (b.y - a.y) * i / u); if (k === son) continue; son = k; let l = g.get(k); if (!l) g.set(k, l = []); l.push(q); } });
+    return (p, r) => { const s = [], R = r + 0.5; for (let i = Math.floor(p.x - R); i <= Math.floor(p.x + R); i++) for (let j = Math.floor(p.y - R); j <= Math.floor(p.y + R); j++) { const l = g.get(i + ',' + j); if (l) for (const q of l) s.push(q); } return s; };
+  }
+  const kesis = (A, u, B, v) => { const d = u.x * v.y - u.y * v.x; if (Math.abs(d) < 1e-6) return null; const t = ((B.x - A.x) * v.y - (B.y - A.y) * v.x) / d; return { x: A.x + u.x * t, y: A.y + u.y * t }; };
+  /** Blok ya da pafta kesim çizgisi: plan yarıda kesilmiş, duvarların uçları tek bir uzun çizgiye dayanıyor ve çizginin öbür yanında duvar yok. O yanı kapatan sınır sayılır (kesilmiş otopark, hol açık kalmaz). */
+  function kesimCizgisi(duvar, cizgi) {
+    const out = [], G = new Map(), kk = (x, y) => Math.floor(x) + ',' + Math.floor(y); if (!duvar.length) return out;
+    // kesilen duvarın ucu açıktadır: iki yüzü birleştiren alın çizgisi yoktur (kolon ve duvar köşeleri kesim sayılmaz)
+    const U = new Map(), u1 = p => Math.round(p.x * 100) + ',' + Math.round(p.y * 100); for (const q of duvar) if (Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) > 0.02) for (const p of [q.a, q.b]) { const k = u1(p); U.set(k, (U.get(k) || 0) + 1); } const bosUc = p => { let n = 0; const X = Math.round(p.x * 100), Y = Math.round(p.y * 100); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += U.get((X + i) + ',' + (Y + j)) || 0; return n < 2; };
+    duvar.forEach((q, i) => { const L = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y); if (L < 0.3) return; for (const [E, O] of [[q.a, q.b], [q.b, q.a]]) { if (!bosUc(E)) continue; const k = kk(E.x, E.y); let l = G.get(k); if (!l) G.set(k, l = []); l.push({ E, ux: (E.x - O.x) / L, uy: (E.y - O.y) / L }); } });
+    for (const c of cizgi) { const L = Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y); if (L < 5 || L > 400) continue; const ux = (c.b.x - c.a.x) / L, uy = (c.b.y - c.a.y) / L, uc = [], gor = new Set();
+      for (let t = 0; t <= L + 0.5; t += 0.5) { const x = c.a.x + ux * t, y = c.a.y + uy * t; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = kk(x + i, y + j); if (gor.has(k)) continue; gor.add(k); for (const e of G.get(k) || []) { const dx = e.E.x - c.a.x, dy = e.E.y - c.a.y, al = dx * ux + dy * uy, ac = -dx * uy + dy * ux; if (al < -0.1 || al > L + 0.1 || Math.abs(ac) > 0.12) continue; const dik = -e.ux * uy + e.uy * ux; if (Math.abs(dik) < 0.4) continue; if (!uc.some(u => Math.abs(u.al - al) < 0.04)) uc.push({ al, yon: Math.sign(dik) }); } } }
+      if (uc.length < 4) continue; const a0 = Math.min(...uc.map(u => u.al)), a1 = Math.max(...uc.map(u => u.al)); if (a1 - a0 < 3) continue; const s = uc.reduce((q, u) => q + u.yon, 0); if (Math.abs(s) < uc.length - 0.5) continue; // bütün duvarlar aynı yandan gelir
+      const bos = Math.sign(s); let dolu = 0, karsi = 0; for (const q of duvar) { const m = { x: (q.a.x + q.b.x) / 2 - c.a.x, y: (q.a.y + q.b.y) / 2 - c.a.y }, al = m.x * ux + m.y * uy, ac = (-m.x * uy + m.y * ux) * bos; if (al < a0 || al > a1 || Math.abs(ac) < 0.13 || Math.abs(ac) > 6) continue; const l = Math.min(6, Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y)); if (ac > 0) karsi += l; else dolu += l; }
+      if (dolu < 10 || karsi > 0.02 * dolu) continue; if (out.some(o => Math.hypot(o.a.x - c.a.x - ux * a0, o.a.y - c.a.y - uy * a0) < 0.2)) continue;
+      out.push({ a: { x: c.a.x + ux * (a0 - 0.05), y: c.a.y + uy * (a0 - 0.05) }, b: { x: c.a.x + ux * (a1 + 0.05), y: c.a.y + uy * (a1 + 0.05) }, uc: uc.length }); }
+    return out;
+  }
+  /** Dilatasyon derzi ve benzeri dar aralık: iki kolon ya da iki duvar birkaç santim arayla sırt sırta durur, aradan dışarı çıkılıyor görünür. Aralığın ağızları kapatılır (oda bu yarıktan sızmaz). */
+  function derzKapat(segs, g) {
+    const sorgu = izgara(segs, 1), out = [], var1 = new Set(), an = q => Math.round(q.x * 100) + ',' + Math.round(q.y * 100);
+    for (let i = 0; i < segs.length; i++) { const s = segs[i], L = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y); if (L < 0.12) continue; const ux = (s.b.x - s.a.x) / L, uy = (s.b.y - s.a.y) / L;
+      for (const P of [s.a, s.b]) for (const j of sorgu(P.x - g, P.y - g, P.x + g, P.y + g)) { if (j === i) continue; const t = segs[j], M = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y); if (M < 0.12) continue; const vx = (t.b.x - t.a.x) / M, vy = (t.b.y - t.a.y) / M; if (Math.abs(ux * vy - uy * vx) > 0.035) continue;
+        const d = Math.abs((P.x - t.a.x) * -vy + (P.y - t.a.y) * vx), e = (P.x - t.a.x) * vx + (P.y - t.a.y) * vy; if (d < 0.008 || d > g || e < -0.004 || e > M + 0.004) continue;
+        // aralık boyunca gerçekten yan yana mı (en az 12 cm)
+        const f = e + (P === s.a ? 1 : -1) * L * (ux * vx + uy * vy); if (Math.min(M, Math.max(e, f)) - Math.max(0, Math.min(e, f)) < 0.12) continue;
+        const Q = { x: t.a.x + vx * e, y: t.a.y + vy * e }, k = an(P) + '|' + an(Q), k2 = an(Q) + '|' + an(P); if (var1.has(k) || var1.has(k2)) continue; var1.add(k); out.push({ a: P, b: Q, bos: d }); } }
+    return out;
+  }
+
   /** Sıva çizgisi halkaları: duvar yüzünden içeride, odayı çepeçevre dolaşan kapalı çizgi. Kapı ve pencere boşluklarından da kesintisiz geçtiği için
    *  odanın sınırını eksiksiz verir. Her kenar kendi duvar yüzüne taşınır. Dönen: { halka: duvar yüzüne taşınmış çokgenler, at: duvar dibinde giden sıva çizgisi mi }. */
   function sivaHalkalari(polys, duvar) {
@@ -503,6 +602,9 @@
       for (const i of dSorgu(mx - 0.3, my - 0.3, mx + 0.3, my + 0.3)) { const q = duvar[i], sx = q.b.x - q.a.x, sy = q.b.y - q.a.y, sl = Math.hypot(sx, sy); if (sl < L * 0.5 || Math.abs((sx * vy - sy * vx) / sl) > 0.05) continue; if (Math.abs((mx - q.a.x) * sy - (my - q.a.y) * sx) / sl > 0.2) continue; const w = ((mx - q.a.x) * sx + (my - q.a.y) * sy) / (sl * sl); if (w > 0 && w < 1) return true; } return false; };
     const k = { yay: null, pencere: 0, kanat: null }, q = o.quad, m = o.mid, D = o.w;
     for (const d of kapilar || []) { if (!d.mid) continue; if (Math.abs(d.mid.x - m.x) > 2 || Math.abs(d.mid.y - m.y) > 2) continue; const c = d.c || d.mid; const al = (c.x - m.x) * o.ux + (c.y - m.y) * o.uy, ac = Math.abs(-(c.x - m.x) * o.uy + (c.y - m.y) * o.ux); if (Math.abs(al) <= D / 2 + 0.25 && ac <= o.depth / 2 + 0.3 && d.w > D * 0.35) { k.yay = d; break; } }
+    // çizgi, bu açıklıkta olmayan yaylı bir kapının kanadıysa kanıt değildir (holde yan yana iki kapı: birinin açık kanadı öbür duvar ucuna denk gelir)
+    const yakinK = (kapilar || []).filter(d => d.c && d.s && d !== k.yay && Math.abs(d.c.x - m.x) < D + 1.2 && Math.abs(d.c.y - m.y) < D + 1.2);
+    const baskaKapi = (e, L) => yakinK.some(d => Math.abs(L - d.w) < Math.max(0.15, d.w * 0.18) && [e.a, e.b].some(p => { const o2 = p === e.a ? e.b : e.a; return Math.hypot(p.x - d.c.x, p.y - d.c.y) < 0.13 && Math.min(Math.hypot(o2.x - d.s.x, o2.y - d.s.y), Math.hypot(o2.x - d.e.x, o2.y - d.e.y)) < 0.2; }));
     const genis = [null, null]; let tot = 0, kapiTot = 0, penTot = 0, ciftTot = 0; const R = D + 0.3;
     for (let a = Math.floor(m.x - R); a <= Math.floor(m.x + R); a++) for (let b = Math.floor(m.y - R); b <= Math.floor(m.y + R); b++) for (const e of izg.get(a + ',' + b) || []) {
       const ex = e.b.x - e.a.x, ey = e.b.y - e.a.y, L = Math.hypot(ex, ey); if (L < 0.05) continue;
@@ -511,9 +613,9 @@
       if (c > 0.95) { const s0 = Math.max(-D / 2, Math.min(la(e.a), la(e.b))), s1 = Math.min(D / 2, Math.max(la(e.a), la(e.b))); if (Math.abs((na(e.a) + na(e.b)) / 2) <= o.depth / 2 + 0.03 && s1 > s0) { tot += s1 - s0; if (e.k) kapiTot += s1 - s0; if (e.m) ciftTot += s1 - s0; if (e.p) penTot += s1 - s0; } continue; }
       // kanat ya da köşegen: boyu açıklık kadar, bir ucu açıklığın yanağında, öbür ucu duvarın dışında
       if (((L > D * 0.86 && L < D * 1.14) || (L > D * 1.3 && L < D * 1.5 && c > 0.5)) && D <= 2.6 && D >= 0.55 && c < 0.87) for (const [p1, p2] of [[e.a, e.b], [e.b, e.a]]) {
-        const a1 = la(p1), n1 = Math.abs(na(p1)), n2 = Math.abs(na(p2)); if (Math.abs(Math.abs(a1) - D / 2) < 0.09 && n1 < o.depth / 2 + 0.06 && n2 > o.depth / 2 + D * 0.4) { k.kanat = e; break; } }
+        const a1 = la(p1), n1 = Math.abs(na(p1)), n2 = Math.abs(na(p2)); if (Math.abs(Math.abs(a1) - D / 2) < 0.09 && n1 < o.depth / 2 + 0.06 && n2 > o.depth / 2 + D * 0.4 && !baskaKapi(e, L)) { k.kanat = e; break; } }
       // iki kanatlı kapı: kanat yarım açıklık kadar
-      if (!k.kanat && D > 1 && (L <= 1.35 || !boyunca(e, L, ex / L, ey / L)) && L > D * 0.4 && L < D * 0.62 && c < 0.6) for (const [p1, p2] of [[e.a, e.b], [e.b, e.a]]) if (Math.abs(Math.abs(la(p1)) - D / 2) < 0.12 && Math.abs(na(p1)) < o.depth / 2 + 0.08 && Math.abs(na(p2)) > o.depth / 2 + D * 0.25) { if (L > 1.35) { genis[la(p1) > 0 ? 1 : 0] = e; if (genis[0] && genis[1]) k.kanat = e; } else k.kanat = e; break; } // 1,35 m'den geniş kanat ancak iki yanakta da varsa kabul edilir
+      if (!k.kanat && D > 1 && (L <= 1.35 || !boyunca(e, L, ex / L, ey / L)) && L > D * 0.4 && L < D * 0.62 && c < 0.6) for (const [p1, p2] of [[e.a, e.b], [e.b, e.a]]) if (Math.abs(Math.abs(la(p1)) - D / 2) < 0.12 && Math.abs(na(p1)) < o.depth / 2 + 0.08 && Math.abs(na(p2)) > o.depth / 2 + D * 0.25 && !baskaKapi(e, L)) { if (L > 1.35 || !e.k) { genis[la(p1) > 0 ? 1 : 0] = e; if (genis[0] && genis[1]) k.kanat = e; } else k.kanat = e; break; } // 1,35 m'den geniş ya da kapı katmanında olmayan kanat ancak iki yanakta da varsa kabul edilir
     }
     // dik duvara ya da uzak duvara bakan açıklıkta yalnız kapı, pencere ve cam katmanlarının çizgileri kanıttır (döşeme, eşya çizgisi değil)
     if (izg2 && tot >= D * 0.5 && (o.karsi === 'dik duvar' || D > 3.5)) { tot = 0;
@@ -695,6 +797,7 @@
     if (o.pencere && o.kapi) ver('oda', 1.6, `${kapiNot}, ${penNot}`);
     ver('oda', 1);
     for (const t in P) sec.push([t, P[t]]); sec.sort((a, b) => b[1] - a[1]);
+    if (o.area > 90 && /^(mutfak|yatak|islak|depo)$/.test(sec[0][0])) { const i = sec.findIndex(q => q[0] === 'oda'); if (i > 0) sec.unshift(sec.splice(i, 1)[0]); } // 90 m²'den büyük yer, köşesinde ocak çizili diye mutfak değildir
     const [t, p] = sec[0], p2 = sec[1] ? sec[1][1] : 0; let ad = TUR_AD[t];
     if (t === 'islak') ad = du || (k.vit && (k.vit.dus || k.vit.kuvet)) || o.area >= 3.2 ? 'Banyo' : kl || (k.vit && k.vit.klozet) ? 'WC' : 'Lavabo'; if (t === 'salon' && P.mutfak > 3) ad = 'Salon ve mutfak'; if (t === 'merdiven' && o.kapi >= 3 && o.area > 14) ad = 'Merdiven ve kat holü';
     const kanit = (N[t] || []).slice(0, 3); if (t !== 'hol' && t !== 'oda' && t !== 'havabosluk' && t !== 'saft') kanit.push(kapiNot); if (!kanit.length) kanit.push(kapiNot, penNot);
@@ -726,5 +829,5 @@
     }
   }
 
-  return { disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
+  return { merdivenler, kova, kesimCizgisi, derzKapat, disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
 });
