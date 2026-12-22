@@ -22,10 +22,53 @@
   const drop = $('#drop'), fileIn = $('#dosya'), msgEl = $('#dosyaMsg');
   function msg(t, cls) { msgEl.textContent = t || ''; msgEl.className = 'msg' + (cls ? ' ' + cls : ''); }
 
-  fileIn.addEventListener('change', () => { if (fileIn.files[0]) handleFile(fileIn.files[0]); fileIn.value = ''; });
+  fileIn.addEventListener('change', () => { const fs = [...fileIn.files]; fileIn.value = ''; if (fs.length) kuyrugaEkle(fs); });
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+  drop.addEventListener('drop', e => { const fs = [...e.dataTransfer.files]; if (fs.length) kuyrugaEkle(fs); });
+  // ---------------- toplu yükleme: dosyalar sırayla açılır, her birinin türü (mimari, statik, ...), bloğu ve projesi listelenir ----------------
+  const TOPLU = { kuyruk: [], calisiyor: false, liste: [] };
+  function kuyrugaEkle(files) {
+    files.forEach(f => { if (!TOPLU.liste.some(x => x.file === f)) TOPLU.liste.push({ file: f, ad: f.name, durum: 'sırada' }); TOPLU.kuyruk.push(f); });
+    topluCiz();
+    if (!TOPLU.calisiyor) kuyrukIsle();
+  }
+  async function kuyrukIsle() {
+    TOPLU.calisiyor = true;
+    while (TOPLU.kuyruk.length) {
+      const f = TOPLU.kuyruk.shift(), kayit = TOPLU.liste.find(x => x.file === f);
+      if (kayit) { kayit.durum = 'okunuyor'; topluCiz(); }
+      S.model = null;
+      await handleFile(f);
+      if (kayit) {
+        if (S.model && S.fileName === f.name) {
+          const t = S.tur || {};
+          Object.assign(kayit, { durum: 'tamam', tur: t.ad || '', turK: t.tur, blok: t.blok, grup: t.grup || 'Diğer', oda: S.model.rooms.length, kat: S.model.plans.length, kalip: (S.model.kalip && S.model.kalip.plans || []).length, mode: S.model.mode });
+        } else kayit.durum = 'okunamadı';
+        topluCiz();
+      }
+    }
+    TOPLU.calisiyor = false;
+  }
+  function topluCiz() {
+    const kart = $('#topluKart'); if (!kart) return;
+    kart.classList.toggle('hidden', TOPLU.liste.length < 2);
+    if (TOPLU.liste.length < 2) return;
+    const gruplar = new Map();
+    TOPLU.liste.forEach(x => { const g = x.grup || (x.durum === 'tamam' ? 'Diğer' : 'Bekleyenler'); if (!gruplar.has(g)) gruplar.set(g, []); gruplar.get(g).push(x); });
+    let h = '';
+    for (const [g, xs] of gruplar) {
+      h += `<div class="toplu-grup"><b>${escH(g)}</b><ul>`;
+      xs.forEach(x => {
+        const i = TOPLU.liste.indexOf(x);
+        const ayr = x.durum === 'tamam' ? `${escH(x.tur)}${x.blok ? ' · ' + escH(x.blok) + ' Blok' : ''} · ${x.mode === 'kalip' ? x.kalip + ' kalıp/temel planı' : x.oda + ' oda, ' + x.kat + ' kat planı'}` : escH(x.durum);
+        h += `<li><button type="button" class="linklike" data-toplu="${i}">${escH(x.ad)}</button> <small>${ayr}</small></li>`;
+      });
+      h += '</ul></div>';
+    }
+    $('#topluListe').innerHTML = h;
+    $('#topluListe').querySelectorAll('[data-toplu]').forEach(b => b.onclick = () => { const x = TOPLU.liste[+b.dataset.toplu]; if (x && !TOPLU.calisiyor) handleFile(x.file); });
+  }
   document.querySelectorAll('[data-ornek]').forEach(b => b.addEventListener('click', async () => {
     const url = b.dataset.ornek;
     try {
@@ -305,6 +348,16 @@
       renderManual();
       setTool('pan');
       afterBuild();
+      try {
+        S.tur = C.projeTuru ? C.projeTuru(name, S.model.projeIpucu) : null;
+        const tn = $('#projeTuruNot');
+        if (tn && S.tur) {
+          const t = S.tur;
+          tn.textContent = t.tur === 'bilinmiyor' ? 'Proje türü anlaşılamadı.' : `Bu dosya: ${t.ad}${t.blok ? ' · ' + t.blok + ' Blok' : ''}${t.adaParsel ? ' · ' + t.adaParsel.replace('/', ' ada ') + ' parsel' : ''} (${t.nedenler.slice(0, 3).join('; ')}).`;
+          tn.classList.remove('hidden');
+        }
+      } catch (e) { console.warn(e); }
+      try { document.dispatchEvent(new CustomEvent('metraj:hesaplandi', { detail: { ad: name } })); } catch (_) { /* eski tarayıcı */ }
       $('#ayarKart').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       busy(false);
@@ -1694,7 +1747,25 @@
     const data = Object.assign({ tur: 'metraj-calisma', surum: 1, dosya: S.fileName, tarih: new Date().toISOString(), fiyat: fiyatlar(), ayar: { t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, fayansH: S.fayansH || 0, doorH: S.doorH, winH: S.winH, kural: S.kural || 'oto' } }, workState());
     download(new Blob([JSON.stringify(data)], { type: 'application/json' }), baseName() + '-calisma.json');
   });
-  const mobilVeriAl = () => { if (!S.res) return null; const ad = baseName(); return C.mobilVeri(S.res, { id: ad + '-' + Date.now().toString(36), ad, kaynak: S.fileName, tarih: new Date().toISOString().slice(0, 10) }); };
+  // hesaba kaydedilen veriye çözümleme özeti de eklenir: proje türü, uyarılar, oda sayılmayan görünüşler, kat kotları, katman rolleri.
+  // Böylece kaydedilen proje sonradan (ör. Claude ile konuşurken) çizim olmadan da incelenebilir.
+  function analizAl() {
+    const m = S.model; if (!m) return null;
+    const rc = {}; Object.values(S.roles || {}).forEach(r => { rc[r] = (rc[r] || 0) + 1; });
+    const kRol = {}; Object.keys(S.roles || {}).slice(0, 400).forEach(l => { const r = S.roles[l]; if (r !== 'ignore' && r !== 'auto') kRol[l] = r; });
+    return {
+      arac: VER.replace('?v=', ''), dosya: S.fileName, birim: S.unit, yontem: m.mode, H: S.H,
+      tur: S.tur ? { tur: S.tur.tur, ad: S.tur.ad, guven: S.tur.guven, blok: S.tur.blok, adaParsel: S.tur.adaParsel, grup: S.tur.grup, nedenler: S.tur.nedenler } : null,
+      uyarilar: (m.warnings || []).slice(0, 40),
+      atlanan: (m.skippedViews || []).map(v => ({ ad: v.ad, tur: v.turAd, neden: v.neden, oda: v.oda })),
+      planlar: (m.plans || []).map(p => ({ id: p.id, ad: p.name, kot: p.kot, H: p.H, Hkaynak: p.Hsrc, oda: (p.rooms || []).length })),
+      kalipPlanlari: m.kalip && m.kalip.plans ? m.kalip.plans.map(p => ({ ad: p.name || p.title && p.title.s, temel: !!p.temel, H: p.H, tekrar: p.rep || 1 })) : [],
+      oda: (m.rooms || []).length, kapi: (m.doors || []).length, pencere: (m.windows || []).length,
+      katmanRolleri: kRol, rolSayilari: rc,
+      ulke: m.ulke ? (m.ulke.kod || m.ulke.code || null) : null
+    };
+  }
+  const mobilVeriAl = () => { if (!S.res) return null; const ad = baseName(); return C.mobilVeri(S.res, { id: ad + '-' + Date.now().toString(36), ad, kaynak: S.fileName, tarih: new Date().toISOString().slice(0, 10), blok: S.tur && S.tur.blok ? S.tur.blok + ' Blok' : undefined, analiz: analizAl() }); };
   window.__metrajMobilVeri = mobilVeriAl;
   $('#mobilKaydet').addEventListener('click', () => {
     if (!S.res) return;

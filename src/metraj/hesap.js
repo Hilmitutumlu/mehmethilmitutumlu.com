@@ -39,12 +39,12 @@
   $('#hesapGiris').onclick = e => { e.preventDefault(); giris(false); };
   $('#hesapYeni').onclick = e => { e.preventDefault(); giris(true); };
   $('#hesapKapat').onclick = e => { e.preventDefault(); dlg.close(); };
-  async function kaydet() {
+  async function kaydet(sessiz) {
     const veri = window.__metrajMobilVeri && window.__metrajMobilVeri();
     if (!veri) return;
     let c; try { c = await istemci(); } catch (e) { alert(e.message); return; }
     const { data } = await c.auth.getSession();
-    if (!data.session) { ac(true); return; }
+    if (!data.session) { if (!sessiz) ac(true); return; }
     btn.disabled = true; const eski = btn.textContent; btn.textContent = 'Kaydediliyor…';
     try {
       const ad = veri.proje.ad;
@@ -55,8 +55,20 @@
       if (r.error) throw r.error;
       btn.textContent = var_.data.length ? 'Hesapta güncellendi ✓' : 'Hesaba kaydedildi ✓';
       setTimeout(() => { btn.textContent = eski; btn.disabled = false; }, 2500);
-    } catch (e) { btn.textContent = eski; btn.disabled = false; alert('Kaydedilemedi: ' + (e.message || e)); }
+    } catch (e) { btn.textContent = eski; btn.disabled = false; if (!sessiz) alert('Kaydedilemedi: ' + (e.message || e)); else console.warn('Hesaba kaydedilemedi', e); }
   }
-  btn.addEventListener('click', kaydet);
+  btn.addEventListener('click', () => kaydet());
+  // açılan her projeyi kendiliğinden hesaba kaydet (giriş yapılmışsa; kutu işaretliyse)
+  const otoKutu = $('#otoKaydetKutu'), oto = $('#otoKaydet');
+  if (otoKutu && oto) {
+    otoKutu.classList.remove('hidden');
+    oto.checked = localStorage.getItem('metraj.otoKaydet') !== '0';
+    oto.addEventListener('change', () => localStorage.setItem('metraj.otoKaydet', oto.checked ? '1' : '0'));
+    document.addEventListener('metraj:hesaplandi', async () => {
+      if (!oto.checked) return;
+      try { const c = await istemci(); const { data } = await c.auth.getSession(); if (!data.session) return; } catch (_) { return; }
+      setTimeout(() => kaydet(true), 300);
+    });
+  }
   durumGoster().catch(() => { durum.textContent = ''; });
 })();

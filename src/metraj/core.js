@@ -89,6 +89,11 @@
     if (/NOLU|BAGIMSIZ|NITELIGI|DETAY|PLANI|HESABI|KESIT|GORUNUS|OLCEK|PAFTA|EMSAL|TAKS|KAKS|^%|\bKAT PLANI\b/.test(n)) return 0.3;
     if (!ROOM_WORDS.test(n) && /DOGRAMA|PVC|TOPRAK|DOLGU|YALITIM|IZOLASYON|MEMBRAN|GEOTEKSTIL|DRENAJ|GROBETON|BLOKAJ|SIVA|BOYA|ALUMINYUM|PROFIL|DENIZLIK|PARAPET|KORKULUK|SUBASMAN/.test(n)) return 0.3;
     if (/\d\s*(M2|M²)?\s*[*×=<>]\s*\d/.test(n) || /MALZEME|YAPILABILIR/.test(n)) return 0.3; // "80.27 M2 * 0.2 = 16.05 M2 BALKON YAPILABİLİR": hesap notu
+    // çatı planı ve kot yazıları, firma/adres satırları oda adı değildir ("EĞİM % 33", "SAÇAK KOTU", "+9.97 Ç.KAT(1172.00)", "... LTD. ŞTİ.")
+    if (/^EGIM\b|^%\s*\d|(^|\s)(SACAK|MAHYA|DERE|OLUK)(\s|$)|SACAK KOTU/.test(n)) return 0.2;
+    if (/^(%%P|±|\+|-)\s*\d{1,4}[.,]\d{2}/.test(n)) return 1; // kot yazısı: alanı bulmaya yarar ama oda adı değildir (aşağıda "Adı okunamayan alan" olur)
+    if (/\bLTD\b|\bSTI\b|\bA\.\s?S\.?$|\bTIC\b\.?|\bSAN\.|\bMUH\.|\bMAH\.|\bMAHALLESI\b|\bCAD\.|\bCADDESI\b|\bSOK\.|\bSOKAK\b|\bBULVARI\b/.test(n)) return 0;
+    if (/^BETONARME$/.test(n.trim())) return 0.2;
     if (/^\d+\s*\.\s*GIRIS\b/.test(n)) return 1.2; // "1. GİRİŞ": bina giriş oku yazısı; odada asıl ad (SALON) varsa o seçilir
     let sc = 1;
     if (ROOM_WORDS.test(n)) sc += 3;
@@ -995,6 +1000,7 @@
     const roles = opts.roles;
     const roleOf = l => roles[l] || 'auto';
     const warnings = [];
+    const skippedViews = []; // oda sayılmayan görünüşler (çatı planı, vaziyet, kesit, görünüş, yangın tahliye, detay, tesisat)
     let closureSrc = null;
     const droppedArcs = [];
     let wallQ;
@@ -1592,6 +1598,7 @@
       // kalan zayıf adlar malzeme ya da donatı notuysa ("Bazalt Kap. (48.410.3002)", "Süzgeç") oda adı gibi gösterme
       const NOT_RX = /\(\s*\d{2}\.\d{3}\.\d{3,4}\s*\)|(^|[^A-Z])(KAP|KAPLAMA|SUZGEC|EURONORM|CAM|PROFIL|SILIKON|MEMBRAN|IZOLASYON|YALITIM|BORU|GRANIT|SERAMIK|PARKE|BOYA|SIVA)([^A-Z]|$)/;
       const notlar = [];
+      for (const r of rooms) if (r.autoName && /^(%%P|±|\+|-)\s*\d{1,4}[.,]\d{2}/.test(norm(r.autoName))) { r.kotNot = r.autoName; r.autoName = 'Adı okunamayan alan'; }
       for (const r of rooms) if (!r.code && !r.parcaOf && r.autoName && nameScore(r.autoName) < 4 && NOT_RX.test(norm(r.autoName))) { notlar.push(r.autoName); r.parcaNot = r.autoName; r.autoName = 'Adı okunamayan alan'; }
       if (notlar.length) warnings.push(`${notlar.length} alanın içinde oda adı yok, yalnız malzeme ya da donatı notu var (${[...new Set(notlar)].slice(0, 4).join('; ')}); "Adı okunamayan alan" diye gösterildi. Oda değilse katman tablosundan ya da çizimden çıkarın.`);
       if (np) warnings.push(`${np} alan, numaralı bir odaya araya duvar girmeden (kapısız geçiş, eşik ya da döşeme değişim çizgisiyle) bağlı; "… parçası" diye ayrı satırda gösterildi. Tek oda sayılacaksa o çizgiyi çizimden kaldırın ya da katmanını yok sayın.`);
@@ -1907,6 +1914,99 @@
       const nm = { B: 'Bodrum kat', Z: 'Zemin kat', '1': '1. kat', '2': '2. kat', '3': '3. kat', '4': '4. kat', '5': '5. kat', A: 'Asma kat', C: 'Çatı katı', N: 'Normal kat' };
       plans.forEach((pl, i) => { pl.name = pl.title ? titleCase(pl.title) : (nm[pl.prefix] || ('Pafta ' + (i + 1))); });
       plans.sort((a, c) => (a.kot === null ? 1e9 : a.kot) - (c.kot === null ? 1e9 : c.kot) || a.bbox.x0 - c.bbox.x0);
+      // --- görünüş türü: kat planı mı, yoksa çatı planı, vaziyet, kesit, görünüş, yangın tahliye, detay, tesisat planı mı?
+      // Kat planı dışındaki görünüşlerin odaları sayılmaz (aynı mekânlar kat planlarından hesaplanır).
+      try { classifyViews(); } catch (e) { dbg('görünüş türü: ' + e.message); }
+    }
+    function viewTypeOf(title) {
+      const n = norm(String(title || ''));
+      if (!n) return null;
+      if (/YANGIN\s*(TAHLIYE|KACIS)|TAHLIYE PLANI|KACIS PLANI|EVACUATION/.test(n)) return 'yangin';
+      if (/VAZIYET|YERLESIM PLANI|APLIKASYON|HAFRIYAT PLANI|SITE PLAN|CEVRE DUZENLEME|PEYZAJ PLANI/.test(n)) return 'vaziyet';
+      if (/ELEKTRIK|AYDINLATMA|PRIZ PLANI|ZAYIF AKIM|SIHHI TESISAT|TEMIZ SU|PIS SU|ISITMA|KALORIFER|DOGALGAZ|HAVALANDIRMA PLANI|SPRINKLER|YANGIN SONDURME|MEKANIK TESISAT/.test(n)) return 'tesisat';
+      if (/KESIT|SECTION/.test(n) && !/KAT PLANI/.test(n)) return 'kesit';
+      if (/GORUNUS|CEPHE|ELEVATION|FACADE/.test(n) && !/PLAN/.test(n)) return 'gorunus';
+      if (/DETAY|DETAIL|BUYUTME|ISLAK HACIM/.test(n) && !/KAT PLANI/.test(n)) return 'detay';
+      if (/CATI PLANI|CATI ORTU|ROOF PLAN/.test(n) && !/CATI KAT|CATI ARASI KAT/.test(n)) return 'cati';
+      if (/PLAN|FLOOR/.test(n)) return 'plan';
+      return null;
+    }
+    function classifyViews() {
+      const VT_LABEL = { cati: 'çatı planı', vaziyet: 'vaziyet planı', kesit: 'kesit', gorunus: 'görünüş', yangin: 'yangın tahliye planı', detay: 'detay', tesisat: 'tesisat planı' };
+      const vTitles = texts.filter(t => { const n = norm(String(t.text).split('\n')[0]); return n.length <= 90 && (t.h || 0) >= 0.12 && !/^NOT\b|NOT\s*:|ESAS|ALINACAK|MALZEME/.test(n) && viewTypeOf(n) && /PLAN|KESIT|GORUNUS|CEPHE|SECTION|ELEVATION|FACADE|DETAY|DETAIL|VAZIYET|APLIKASYON/.test(n); });
+      inSectionView({ x: 1e15, y: 1e15 });
+      const ov = (a2, b2) => a2.x0 <= b2.x1 && a2.x1 >= b2.x0 && a2.y0 <= b2.y1 && a2.y1 >= b2.y0;
+      const byKey = new Map(rooms.map(r => [r.key, r]));
+      const KOTCOL_RX = /^(%%P|±|\+|-)\s*\d{1,2}[.,]\d{2}\b/;
+      const ROOF_RX = /^EGIM\b|^%\s*\d|(^|\s)(MAHYA|DERE|OLUK)(\s|$)|SACAK/;
+      const SITE_RX = /(^|\s)YOL(\s|$)|Y O L|PARSEL|(^|\s)ADA(\s|$)|TAKS|KAKS|CEKME MESAFE|KOMSU PARSEL|IMAR/;
+      const drop = new Set(), skipped = [];
+      for (const pl of plans) {
+        const b = pl.bbox;
+        // planın içinde olduğu çizim kümesi (görünüşün tamamı); başlık bu kümenin altında ya da üstünde aranır
+        let E = { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 };
+        for (const v of (viewBoxes || [])) if (v.x1 - v.x0 < 200 && v.y1 - v.y0 < 200 && ov(v, b)) E = { x0: Math.min(E.x0, v.x0), y0: Math.min(E.y0, v.y0), x1: Math.max(E.x1, v.x1), y1: Math.max(E.y1, v.y1) };
+        const w = E.x1 - E.x0, h = E.y1 - E.y0;
+        const findTitle = B => {
+          const hB = B.y1 - B.y0; let bt = null, bdist = Infinity;
+          for (const t of vTitles) {
+            if (t.p.x < E.x0 - Math.max(3, w * 0.75) || t.p.x > E.x1 + Math.max(3, w * 0.75)) continue;
+            const dy = B.y0 - t.p.y, dyU = t.p.y - B.y1;
+            const okA = dy >= -1 && dy <= Math.max(15, hB * 0.6), okU = dyU >= -1 && dyU <= Math.max(8, hB * 0.3);
+            if (!okA && !okU) continue;
+            const d = Math.min(okA ? Math.abs(dy) : Infinity, okU ? Math.abs(dyU) : Infinity) + Math.abs(t.p.x - (E.x0 + E.x1) / 2) * 0.2;
+            if (d < bdist) { bdist = d; bt = t; }
+          }
+          return [bt, bdist];
+        };
+        let [best, bd] = findTitle(E);
+        // alt alta dizilmiş kesit ve görünüşler tek küme olabilir: başlık kümenin içinde kalır, planın kendi kutusuna göre aranır
+        if (!best && h > (b.y1 - b.y0) * 1.8) [best, bd] = findTitle(b);
+        let tur = best ? viewTypeOf(String(best.text).split('\n')[0]) : null, why = best ? 'başlık: ' + String(best.text).split('\n')[0].trim() : '';
+        // kat planı başlığı kendi araması bulduysa (pl.title) o daha güvenilir: yalnız daha yakın bir görünüş başlığı varsa değiştirilir
+        if (pl.title && tur !== 'plan' && best && norm(String(best.text)) !== norm(pl.title)) {
+          const tt = texts.find(t => String(t.text).split('\n')[0].trim() === pl.title);
+          if (tt) { const dT = Math.min(Math.abs(E.y0 - tt.p.y), Math.abs(tt.p.y - E.y1)); if (dT <= bd + 1) { tur = viewTypeOf(pl.title) || 'plan'; why = 'başlık: ' + pl.title; } }
+        }
+        // başlık yoksa kümenin içindeki başlıklar (bir paftada birkaç küçük görünüş: yangın tahliye planları, pafta listesi)
+        if (!tur) {
+          const ins = vTitles.filter(t => t.p.x >= E.x0 - Math.max(3, w * 0.75) && t.p.x <= E.x1 + Math.max(3, w * 0.75) && t.p.y >= E.y0 && t.p.y <= E.y1).map(t => viewTypeOf(String(t.text).split('\n')[0]));
+          const nonPlan = ins.filter(x => x && x !== 'plan');
+          if (ins.length >= 2 && nonPlan.length > ins.length / 2) { const f = {}; nonPlan.forEach(x => f[x] = (f[x] || 0) + 1); tur = Object.keys(f).sort((a2, c2) => f[c2] - f[a2])[0]; why = 'paftadaki başlıklar'; }
+        }
+        // içerik belirleyicileri
+        const inE = t => t.p.x >= E.x0 - 3 && t.p.x <= E.x1 + 3 && t.p.y >= E.y0 - 3 && t.p.y <= E.y1 + 3;
+        const nearT = texts.filter(inE);
+        const rs = pl.rooms.map(k => byKey.get(k)).filter(Boolean);
+        const strong = rs.filter(r => nameScore(r.name || r.autoName || '') >= 4).length;
+        const roofN = nearT.filter(t => ROOF_RX.test(norm(String(t.text).split('\n')[0]))).length;
+        const siteN = nearT.filter(t => SITE_RX.test(norm(String(t.text).split('\n')[0]))).length;
+        // görünüş ve kesitte kotlar düşey bir sütunda dizilir (±0.00, +3.00, +6.00 ...); kat planında dağınıktır
+        let kotCol = 0;
+        { const ks = nearT.filter(t => KOTCOL_RX.test(norm(String(t.text).split('\n')[0]))).map(t => t.p);
+          for (const k of ks) { const col = ks.filter(o => Math.abs(o.x - k.x) < 0.6); const ys = [...new Set(col.map(o => Math.round(o.y * 2)))]; const span = col.length ? Math.max(...col.map(o => o.y)) - Math.min(...col.map(o => o.y)) : 0; if (ys.length >= 4 && span >= 4 && ys.length > kotCol) kotCol = ys.length; } }
+        if (!tur || tur === 'plan') {
+          if (!pl.title && !tur && kotCol >= 4 && strong <= 3) { tur = 'gorunus'; why = `düşey kot sütunu (${kotCol} kot)`; }
+          else if (!pl.title && !tur && siteN >= 3 && strong <= 2) { tur = 'vaziyet'; why = 'yol, ada, parsel, TAKS yazıları'; }
+          else if (roofN >= 3 && strong === 0 && (!pl.title || viewTypeOf(pl.title) !== 'plan' || /CATI/.test(norm(pl.title)))) { tur = 'cati'; why = `eğim ve saçak yazıları (${roofN})`; }
+        }
+        if (tur === 'detay' && siteN >= 3) tur = 'vaziyet';
+        pl.tur = tur || 'plan'; pl.turNeden = why;
+        // başlığı bulunamamış kat planı: kümenin altındaki kat planı başlığı ad olur ("Pafta 8" yerine "Çatı Kat Planı")
+        if (pl.tur === 'plan' && !pl.title && best && viewTypeOf(String(best.text).split('\n')[0]) === 'plan' && /KAT|BODRUM|ZEMIN|CATI|NORMAL|ASMA/.test(norm(String(best.text)))) { pl.title = String(best.text).split('\n')[0].trim(); pl.name = titleCase(pl.title.replace(/\s*(OLCEK|ÖLÇEK)\s*:?.*$/i, '')); }
+        if (VT_LABEL[pl.tur]) {
+          pl.rooms.forEach(k => drop.add(k));
+          skipped.push({ id: pl.id, ad: pl.name, tur: pl.tur, turAd: VT_LABEL[pl.tur], neden: why, oda: pl.rooms.length, bbox: pl.bbox });
+        }
+      }
+      if (!drop.size) return;
+      for (let i = rooms.length - 1; i >= 0; i--) if (drop.has(rooms[i].key)) rooms.splice(i, 1);
+      for (const arr of [doors, windows]) for (let i = arr.length - 1; i >= 0; i--) { const o = arr[i]; if (o.rooms && o.rooms.length && o.rooms.every(k => drop.has(k))) arr.splice(i, 1); }
+      for (let i = plans.length - 1; i >= 0; i--) if (VT_LABEL[plans[i].tur]) plans.splice(i, 1);
+      skippedViews.push(...skipped);
+      for (let i = warnings.length - 1; i >= 0; i--) if (/Adı okunamayan alan/.test(warnings[i]) && !rooms.some(r => /Adı okunamayan/.test(r.name || r.autoName || ''))) warnings.splice(i, 1);
+      const grp = {}; skipped.forEach(sv => { grp[sv.turAd] = (grp[sv.turAd] || 0) + sv.oda; });
+      warnings.push(`Kat planı olmayan görünüşlerdeki alanlar oda sayılmadı: ${Object.entries(grp).map(([k, v]) => `${k} (${v})`).join(', ')}. Yanlışsa katman tablosundan ya da çizimden kontrol edin.`);
     }
 
     // toplam çizim sınırı (önizleme)
@@ -1949,7 +2049,8 @@
     let closure = null;
     if (closureSrc && mode !== 'kalip' && rooms.length) { try { closure = closureCheck(closureSrc, rooms, plans, prims, roleOf); } catch (e) { dbg('kapanış: ' + e.message); } }
     const ulke = ulkeBul(prims, opts && opts.unit);
-    return { mode, rooms, plans, checks, kalip, items, doors, windows, walls, closure, prims, inserts: fl.inserts, warnings, ulke, extent: allPts.length ? bbox(allPts) : { x0: 0, y0: 0, x1: 1, y1: 1 } };
+    let projeIpucu = null; try { projeIpucu = projeIpucuBul(prims, fl.inserts, kalip, rooms); } catch (e) { dbg('proje türü: ' + e.message); }
+    return { mode, rooms, plans, skippedViews, checks, kalip, items, doors, windows, walls, closure, prims, inserts: fl.inserts, warnings, ulke, projeIpucu, extent: allPts.length ? bbox(allPts) : { x0: 0, y0: 0, x1: 1, y1: 1 } };
   }
 
 
@@ -3298,7 +3399,8 @@
         bicim: 'metraj-mobil', surum: 1,
         proje: { id: meta.id || '', ad: meta.ad || 'Proje', kaynak: meta.kaynak || '', tarih: meta.tarih || '' },
         kalemler: [{ id: 'kalip', ad: 'Kalıp', birim: 'm2', duvarda: false }], toplam: { kalip: r3(top) },
-        bloklar: [{ ad: meta.blok || 'A Blok', katlar: katlarK }]
+        bloklar: [{ ad: meta.blok || 'A Blok', katlar: katlarK }],
+        ...(meta.analiz ? { analiz: meta.analiz } : {})
       };
     }
     const katlar = [...katMap].map(([ad, odalar]) => ({ ad, odalar }));
@@ -3311,7 +3413,8 @@
       bicim: 'metraj-mobil', surum: 1,
       proje: { id: meta.id || '', ad: meta.ad || 'Proje', kaynak: meta.kaynak || '', tarih: meta.tarih || '' },
       kalemler, toplam,
-      bloklar: [{ ad: meta.blok || 'A Blok', katlar }]
+      bloklar: [{ ad: meta.blok || 'A Blok', katlar }],
+      ...(meta.analiz ? { analiz: meta.analiz } : {})
     };
   }
 
@@ -3329,6 +3432,78 @@
     us: { kod: 'us', ad: 'ABD (ulusal kural yok)', siva: 0, fayans: 0, duvar: 0, cephe: 0, supBosluk: 0, yanakAyri: false, not: 'ABD de bağlayıcı ulusal ölçme kuralı yok; bütün boşluklar düşüldü' }
   };
   /** Çizimdeki oda adlarının dilinden ülke: Türkçe → tr, Almanca → de, İngilizce → uk (çizim birimi inç/fit ise us). */
+
+  // ---------------- proje türü: mimari, statik, elektrik, mekanik, vaziyet/peyzaj; blok ve ada/parsel ----------------
+  // Toplu yüklenen dosyalarda hangisinin hangi proje olduğunu anlamak için: dosya adı, katman adları (her katmandaki öğe sayısıyla
+  // ağırlıklı), antet ve pafta başlıkları, blok (INSERT) adları ve çizim içeriği (oda adları, kalıp elemanları) birlikte puanlanır.
+  const DISIPLIN = {
+    mimari: { ad: 'Mimari proje', katman: /DUVAR|WALL|KAPI|DOOR|PENCERE|WINDOW|DOGRAMA|TEFRIS|MOBILYA|MAHAL|(^|[^A-Z])GMM|A-WALL|A-DOOR|MERDIVEN|SIVA|KUPESTE|KORKULUK|FERFORJE|IZDUSUM|KORKASA|SUPURGELIK/, yazi: /MIMARI (UYGULAMA )?PROJE|MIMARI AVAN|MIMAR(LIK)? PROJE|ARCHITECTURAL|KAT PLANI|MAHAL LISTESI|YANGIN TAHLIYE/ },
+    statik: { ad: 'Statik (betonarme) proje', katman: /KOLON|COLUMN|KIRIS|BEAM|PERDE|DONATI|REBAR|(^|[^A-Z])LGP|SLAB|RADYE|S-COL|S-BEAM|ETRIYE|NERVUR|ASMOLEN|HASIR|PASPAYI|KALIP/, yazi: /STATIK PROJE|BETONARME (UYGULAMA )?PROJE|KALIP PLANI|TEMEL PLANI|DONATI|ST4|STA4|IDECAD|PROBINA|BETON SINIFI|C\d{2}\/\d{2}|S420|B420/ },
+    elektrik: { ad: 'Elektrik projesi', katman: /ELEKTRIK|(^|[^A-Z])ELK|AYDINLATMA|(^|[^A-Z])AYD|PRIZ|ANAHTAR|ARMATUR|LAMBA|(^|[^A-Z])PANO|KABLO|ZAYIF ?AKIM|(^|[^A-Z])DATA|TELEFON|CCTV|ALGILAMA|TOPRAKLAMA|PARAFUDR|E-LIGHT|E-POWER/, yazi: /ELEKTRIK (TESISAT )?PROJE|AYDINLATMA PLANI|PRIZ PLANI|ZAYIF AKIM|KUVVETLI AKIM|TEK HAT SEMASI|KOLON SEMASI|PANO SEMASI/ },
+    mekanik: { ad: 'Mekanik tesisat projesi', katman: /SIHHI|PIS ?SU|TEMIZ ?SU|KALORIFER|RADYATOR|DOGALGAZ|HAVALANDIRMA|(^|[^A-Z])KANAL|SPRINKLER|YANGIN TESISAT|(^|[^A-Z])BORU|VRF|KLIMA|ISITMA|SOGUTMA|M-HVAC|P-PIPE|TESISAT|(^|[^A-Z])HVL|TESHIN|MEKANIK|YAGMUR ?SUYU/, yazi: /MEKANIK (TESISAT )?PROJE|SIHHI TESISAT|ISITMA TESISAT|DOGALGAZ (TESISAT )?PROJE|HAVALANDIRMA PROJE|YANGIN TESISAT|KOLON SEMASI/ },
+    vaziyet: { ad: 'Vaziyet / harita / peyzaj', katman: /PARSEL|IMAR|KADASTRO|HALIHAZIR|NKOT|CEKME|PEYZAJ|BITKI|AGAC|SULAMA|LANDSCAPE|(^|[^A-Z])YOL([^A-Z]|$)/, yazi: /VAZIYET PLANI|APLIKASYON|HALIHAZIR|PEYZAJ PROJE|CEVRE DUZENLEME|KADASTRO|IMAR DURUMU/ }
+  };
+  function projeIpucuBul(prims, inserts, kalip, rooms) {
+    const lc = new Map(); let toplam = 0;
+    const metin = [];
+    for (const p of prims) {
+      lc.set(p.layer, (lc.get(p.layer) || 0) + 1); toplam++;
+      if (p.t === 'text' && metin.length < 60000) metin.push(norm(String(p.text).split('\n')[0]).slice(0, 120));
+    }
+    const katman = {}, yazi = {}, nedenK = {};
+    for (const [k, d] of Object.entries(DISIPLIN)) {
+      let n = 0; const ad = [];
+      for (const [L, c] of lc) if (d.katman.test(norm(L))) { n += c; if (ad.length < 4) ad.push(L); }
+      katman[k] = toplam ? n / toplam : 0; nedenK[k] = ad;
+      yazi[k] = metin.filter(t => t.length <= 80 && d.yazi.test(t)).length;
+    }
+    let blokAdi = 0;
+    if (inserts) { const re = /PRIZ|LAMBA|ARMATUR|ANAHTAR|SPOT|DUY|SOCKET|LIGHT|SWITCH/; for (const ins of inserts) if (re.test(norm(ins.name || ''))) blokAdi++; }
+    // blok harfi: "C BLOK", "BLOK B", "A-BLOK"
+    const bf = {};
+    metin.forEach(t => { const m = t.match(/(^|[^A-Z])([A-H])\s*-?\s*BLOK\b/) || t.match(/\bBLOK\s*-?\s*([A-H])\b/); if (m) { const h = m[2] || m[1]; bf[h] = (bf[h] || 0) + 1; } });
+    const bloklar = Object.keys(bf).sort((a, c) => bf[c] - bf[a]);
+    // ada / parsel
+    let adaParsel = null;
+    for (const t of metin) {
+      const m = t.match(/(\d{2,6})\s*ADA\s*[,/-]?\s*(\d{1,4})\s*(NOLU\s*)?PARSEL/) || t.match(/ADA\s*(NO)?\s*[:=]?\s*(\d{2,6})\s*[,/ ]+\s*PARSEL\s*(NO)?\s*[:=]?\s*(\d{1,4})/);
+      if (m) { adaParsel = m[4] ? m[2] + '/' + m[4] : m[1] + '/' + m[2]; break; }
+    }
+    const odaGuclu = rooms.filter(r => nameScore(r.name || r.autoName || '') >= 4).length;
+    return { katman, yazi, nedenK, blokAdi, bloklar, blokSay: bf, adaParsel, kalipN: (kalip && kalip.n) || 0, odaGuclu };
+  }
+  /** Dosya adı + çizim ipuçlarından proje türü. Döner: { tur, ad, guven (0-1), blok, adaParsel, grup, nedenler[] } */
+  function projeTuru(dosyaAdi, ip) {
+    ip = ip || { katman: {}, yazi: {}, nedenK: {}, bloklar: [] };
+    const n = norm(String(dosyaAdi || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' '));
+    const ADRX = { mimari: /MIMARI|MIMAR\b|ARCH|AVAN/, statik: /STATIK|BETONARME|KALIP|STRUCT|ST4|IDECAD/, elektrik: /ELEKTRIK|\bELK\b|AYDINLATMA|ELECTR/, mekanik: /MEKANIK|TESISAT|SIHHI|KALORIFER|DOGALGAZ|HVAC|SU TESISAT/, vaziyet: /VAZIYET|APLIKASYON|HARITA|HALIHAZIR|PEYZAJ|KADASTRO/ };
+    const puan = {}, neden = {};
+    for (const k of Object.keys(DISIPLIN)) {
+      puan[k] = 0; neden[k] = [];
+      if (ADRX[k].test(n)) { puan[k] += 5; neden[k].push('dosya adı'); }
+      const kp = (ip.katman || {})[k] || 0;
+      if (kp > 0.02) { puan[k] += Math.min(4, kp * 12); neden[k].push(`katmanlar (${(ip.nedenK[k] || []).slice(0, 3).join(', ')}: öğelerin %${Math.round(kp * 100)})`); }
+      const yz = (ip.yazi || {})[k] || 0;
+      if (yz) { puan[k] += Math.min(3, 1 + Math.log2(yz)); neden[k].push(`başlık ve antet yazıları (${yz})`); }
+    }
+    if (ip.kalipN >= 20) { puan.statik += Math.min(4, ip.kalipN / 50); neden.statik.push(`${ip.kalipN} kalıp elemanı (kolon, kiriş, perde, döşeme)`); }
+    if (ip.odaGuclu >= 5) { puan.mimari += Math.min(4, ip.odaGuclu / 10); neden.mimari.push(`${ip.odaGuclu} adlı oda`); }
+    if (ip.blokAdi >= 20) { puan.elektrik += Math.min(3, ip.blokAdi / 40); neden.elektrik.push(`${ip.blokAdi} priz/lamba/anahtar bloğu`); }
+    const sira = Object.keys(puan).sort((a, c) => puan[c] - puan[a]);
+    const tur = puan[sira[0]] >= 2 ? sira[0] : 'bilinmiyor';
+    const guven = tur === 'bilinmiyor' ? 0 : Math.max(0.3, Math.min(1, (puan[sira[0]] - (puan[sira[1]] || 0)) / Math.max(4, puan[sira[0]])));
+    // blok: önce dosya adı, sonra çizimdeki en sık "X BLOK"
+    let blok = null; const mb = n.match(/(^|[^A-Z])([A-H])\s*-?\s*BLOK\b/) || n.match(/\bBLOK\s*-?\s*([A-H])\b/);
+    if (mb) blok = (mb[2] || mb[1]); else if (ip.bloklar && ip.bloklar.length === 1) blok = ip.bloklar[0];
+    else if (ip.bloklar && ip.bloklar.length > 1 && ip.blokSay[ip.bloklar[0]] >= 3 * (ip.blokSay[ip.bloklar[1]] || 0)) blok = ip.bloklar[0];
+    let adaParsel = ip.adaParsel || null;
+    const ma = n.match(/(\d{3,6})\s*ADA\s*(\d{1,4})\s*PARSEL/) || n.match(/\b(\d{4,6})\s*-\s*(\d{1,4})\b/);
+    if (ma) adaParsel = ma[1] + '/' + ma[2];
+    // aynı projenin dosyaları: ada/parsel, yoksa dosya adından disiplin ve tarih sözcükleri atılmış kök
+    const kok = n.replace(/\b(MIMARI|MIMAR|STATIK|BETONARME|KALIP|ELEKTRIK|MEKANIK|TESISAT|SIHHI|VAZIYET|PEYZAJ|PROJE(SI)?|UYGULAMA|AVAN|ADA|PARSEL|SON|REV\w*|[A-H]\s*-?\s*BLOK)\b/g, ' ').replace(/\d{1,2}[.]\d{1,2}[.]\d{2,4}|\(\d+\)/g, ' ').replace(/\s+/g, ' ').trim();
+    const grup = adaParsel ? adaParsel + ' ada/parsel' : (kok || 'Proje');
+    return { tur, ad: tur === 'bilinmiyor' ? 'Türü anlaşılamadı' : DISIPLIN[tur].ad, guven: +guven.toFixed(2), blok, adaParsel, grup, nedenler: tur === 'bilinmiyor' ? [] : neden[tur], puan };
+  }
   function ulkeBul(prims, unit) {
     const W = {
       tr: /(^|[^A-Z])(SALON|OTURMA|YATAK ODASI|MUTFAK|BANYO|ANTRE|HOL|KORIDOR|ODA|ODASI|MERDIVEN|DEPO|KILER|TUVALET|LAVABO|ISLAK HACIM|TERAS|ASANSOR|YEMEK|GIYINME|CAMASIR|SIGINAK|KAZAN DAIRESI|BEKLEME|TOPLANTI|MUDUR|ARSIV|SINIF|MESCIT|ABDESTHANE|NEZARETHANE|SAHANLIK)([^A-Z]|$)/,
@@ -3857,7 +4032,7 @@
     return { doc, fl, stats, layerNames, roles, why, unitInfo: unit };
   }
 
-  const api = { wallPieces, openingOnWall, wallMaterial, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, inferWallLayers, mobilVeri, labelParts, ulkeBul, KURALLAR, setLocale };
+  const api = { wallPieces, openingOnWall, wallMaterial, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, inferWallLayers, mobilVeri, labelParts, ulkeBul, projeTuru, viewTypeOfTitle: t => null, KURALLAR, setLocale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

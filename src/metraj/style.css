@@ -220,3 +220,10 @@ div.kucuk { font-size: 12px; color: var(--muted, #667); margin-top: 3px; }
 .tanitimLink { margin: -2px 0 8px; font-size: .9rem; }
 .tanitimLink a { color: #9ec5ff; }
 @media print { .tanitimLink { display: none; } }
+.toplu { margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--line, #d0d7de); border-radius: 8px; }
+.toplu h3 { margin: 0 0 6px; font-size: 1rem; }
+.toplu-grup { margin: 6px 0; }
+.toplu-grup ul { margin: 4px 0 0; padding-left: 18px; }
+.toplu-grup li { margin: 2px 0; }
+.toplu-grup small { color: var(--muted, #57606a); }
+@media print { .toplu { display: none; } }
