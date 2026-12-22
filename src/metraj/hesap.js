@@ -4,22 +4,22 @@
   const $ = s => document.querySelector(s);
   if (!A.url || !A.anonKey) return;
   let sb = null, yuklen = null;
-  const istemci = () => yuklen || (yuklen = new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
-    s.onload = () => { sb = window.supabase.createClient(A.url, A.anonKey); ok(sb); };
-    s.onerror = () => no(new Error('Hesap kitaplığı yüklenemedi; internet bağlantısını deneyin.'));
-    document.head.appendChild(s);
-  }));
+  // kitaplık sitenin kendi kopyasından yüklenir; yoksa (araç başka yerde açıldıysa) paket deposundan
+  const betik = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => window.supabase ? ok() : no(new Error('yok')); s.onerror = () => no(new Error('yüklenemedi')); document.head.appendChild(s); });
+  const istemci = () => yuklen || (yuklen = betik('/assets/vendor/supabase/supabase.js').catch(() => betik('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'))
+    .then(() => (sb = window.supabase.createClient(A.url, A.anonKey)), () => { yuklen = null; throw new Error('Hesap kitaplığı yüklenemedi; internet bağlantısını deneyin.'); }));
+  // bu tarayıcıda hesap oturumu var mı: yoksa kitaplık hiç yüklenmez
+  const oturumVar = () => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token/.test(localStorage.key(i))) return true; } catch (_) { /* saklama kapalı */ } return /access_token=|[?&]code=/.test(location.hash + location.search); };
+  const duyur = () => { try { document.dispatchEvent(new CustomEvent('metraj:hesap')); } catch (_) { /* eski tarayıcı */ } };
   const btn = $('#hesabaKaydet'), dlg = $('#hesapDlg'), m = $('#hesapMsg'), durum = $('#hesapDurum');
   btn.classList.remove('hidden'); durum.classList.remove('hidden');
   const yaz = (t, cls) => { m.textContent = t || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); };
   async function durumGoster() {
-    const c = await istemci(); const { data } = await c.auth.getSession(); const u = data.session && data.session.user;
+    let u = null; if (oturumVar()) { const c = await istemci(); const { data } = await c.auth.getSession(); u = data.session && data.session.user; }
     durum.innerHTML = '';
     if (u) {
       durum.append('Hesap: ' + u.email + ' · ');
-      const a = document.createElement('a'); a.href = '#'; a.textContent = 'Çıkış'; a.onclick = async e => { e.preventDefault(); await c.auth.signOut(); durumGoster(); }; durum.append(a);
+      const a = document.createElement('a'); a.href = '#'; a.textContent = 'Çıkış'; a.onclick = async e => { e.preventDefault(); await sb.auth.signOut(); durumGoster(); duyur(); }; durum.append(a);
     } else {
       const a = document.createElement('a'); a.href = '#'; a.textContent = 'Giriş yap ya da hesap aç'; a.onclick = e => { e.preventDefault(); ac(false); }; durum.append(a);
     }
@@ -34,7 +34,7 @@
     const r = yeni ? await c.auth.signUp({ email, password: sifre, options: { emailRedirectTo: location.origin + location.pathname } }) : await c.auth.signInWithPassword({ email, password: sifre });
     if (r.error) { yaz(r.error.message === 'Invalid login credentials' ? 'E-posta ya da şifre yanlış.' : r.error.message, 'err'); return; }
     if (yeni && !r.data.session) { yaz('E-postana gelen bağlantıyla hesabını onayla, sonra giriş yap.'); return; }
-    dlg.close(); await durumGoster(); if (sonra) kaydet();
+    dlg.close(); await durumGoster(); duyur(); if (sonra) kaydet();
   }
   $('#hesapGiris').onclick = e => { e.preventDefault(); giris(false); };
   $('#hesapYeni').onclick = e => { e.preventDefault(); giris(true); };
@@ -66,9 +66,11 @@
     oto.addEventListener('change', () => localStorage.setItem('metraj.otoKaydet', oto.checked ? '1' : '0'));
     document.addEventListener('metraj:hesaplandi', async () => {
       if (!oto.checked) return;
-      try { const c = await istemci(); const { data } = await c.auth.getSession(); if (!data.session) return; } catch (_) { return; }
+      try { if (!oturumVar()) return; const c = await istemci(); const { data } = await c.auth.getSession(); if (!data.session) return; } catch (_) { return; }
       setTimeout(() => kaydet(true), 300);
     });
   }
+  // giris.js için: oturum jetonu (site sahibinin yönetim işleri) ve giriş penceresi
+  window.METRAJ_HESAP = { var: oturumVar, ac: () => ac(false), jeton: async () => { if (!oturumVar()) return null; const { data } = await (await istemci()).auth.getSession(); return data.session ? data.session.access_token : null; } };
   durumGoster().catch(() => { durum.textContent = ''; });
 })();

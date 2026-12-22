@@ -262,3 +262,18 @@ html.gez-kilit, html.gez-kilit body { overflow: hidden; }
 .gez-renk button { font: inherit; font-size: .88em; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: inherit; cursor: pointer; }
 @media (max-width: 640px) { .gez-bar { right: 126px; } .gez-bar > * { padding: 6px 9px; font-size: 13px; max-width: 170px; } .gez-harita { width: 108px; height: 81px; } .gez-bilgi { font-size: 13px; max-width: calc(100% - 184px); } }
 @media print { #gezKart { display: none; } }
+
+/* şifreli giriş ve yönetim */
+.kilitli main, .kilitli #hesapYeni { display: none; }
+.misafir #hesabaKaydet, .misafir #otoKaydetKutu { display: none; }
+.kapiKart { max-width: 460px; margin: 24px auto; }
+.kapiSatir { display: flex; gap: 8px; margin-top: 4px; }
+.kapiSatir input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+.kapiSatir .btn { white-space: nowrap; }
+#yonetimKart label.check { padding-top: 4px; }
+.yonTablo { max-height: 380px; overflow: auto; margin: 8px 0; }
+.yonTablo td { vertical-align: top; }
+.yonDug { white-space: nowrap; }
+.kayitDurum:empty { display: none; }
+.kayitDurum.ok { color: var(--ok); }
+.kayitDurum.err { color: var(--bad); }

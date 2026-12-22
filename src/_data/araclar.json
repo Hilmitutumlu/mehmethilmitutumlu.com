@@ -7,7 +7,7 @@
   {
     "url": "/metraj/",
     "ad": "Metraj Aracı",
-    "tanim": "AutoCAD çizimini (DWG/DXF) yükleyin: oda oda taban, tavan ve duvar alanı (m²), çevre ve süpürgelik (mtül), şüpheli kalemler her iki birimde, genel toplam ve Excel çıktısı. Çizim tarayıcıda okunur."
+    "tanim": "AutoCAD çizimini (DWG/DXF) yükleyin: oda oda taban, tavan ve duvar alanı (m²), çevre ve süpürgelik (mtül), şüpheli kalemler her iki birimde, genel toplam ve Excel çıktısı. Deneme sürecinde, şifreyle açılır."
   },
   {
     "url": "/hesaplamalar/",
