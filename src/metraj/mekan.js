@@ -1,0 +1,646 @@
+/* mekan.js : çizimin görünüşleri (pafta, başlık, kat), adsız mekânlar, küçük boşluklar, yaysız kapılar.
+ * core.js yardımcılarını kur() ile alır; tarayıcıda window.MetrajMekan, Node'da module.exports. */
+(function (root, factory) { const M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; root.MetrajMekan = M; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  let Y = {}; // core yardımcıları
+  const kur = y => { Y = y; };
+
+  // ---------------- görünüş başlıkları ----------------
+  /** Başlığın türü: plan, kesit, gorunus, cati, vaziyet, yangin, detay, tesisat; başlık değilse null. */
+  function baslikTuru(title) {
+    const n = Y.norm(String(title || ''));
+    if (!n) return null;
+    if (/YANGIN\s*(TAHLIYE|KACIS)|TAHLIYE PLANI|KACIS PLANI|YANGIN PLAN|EVACUATION/.test(n)) return 'yangin';
+    if (/VAZIYET|YERLESIM PLANI|APLIKASYON|HAFRIYAT PLANI|SITE PLAN|CEVRE DUZENLEME|PEYZAJ PLANI/.test(n) && !/KAT YERLESIM/.test(n)) return 'vaziyet';
+    if (/ELEKTRIK|AYDINLATMA|PRIZ PLANI|ZAYIF AKIM|SIHHI TESISAT|TEMIZ SU|PIS SU|ISITMA|KALORIFER|DOGALGAZ|HAVALANDIRMA PLANI|SPRINKLER|YANGIN SONDURME|MEKANIK TESISAT/.test(n)) return 'tesisat';
+    if (/KESIT|SECTION/.test(n) && !/KAT PLANI/.test(n)) return 'kesit';
+    if (/GORUNUS|CEPHE|ELEVATION|FACADE/.test(n) && !/PLAN/.test(n)) return 'gorunus';
+    if (/DETAY|DETAIL|BUYUTME|ISLAK HACIM/.test(n) && !/KAT PLANI/.test(n)) return 'detay';
+    if (/CATI PLANI|CATI ORTU|ROOF PLAN/.test(n) && !/CATI KAT|CATI ARASI KAT/.test(n)) return 'cati';
+    if (/PLAN|FLOOR/.test(n)) return 'plan';
+    return null;
+  }
+  const NOT_BASLIK = /^NOT\b|NOT\s*:|ESAS|ALINACAK|MALZEME/;
+  const BASLIK_RX = /PLAN|KESIT|GORUNUS|CEPHE|SECTION|ELEVATION|FACADE|DETAY|DETAIL|VAZIYET|APLIKASYON/;
+  const CIPLAK_KESIT = /^(KESIT|KESITI|SECTION)$/;
+  const KATLI = /KAT|BODRUM|ZEMIN|CATI|NORMAL|ASMA|FLOOR/;
+
+  /** Başlıktaki katlar: "2.,3. KAT PLANI" → ['2','3']; bodrum 'B1','B2'; zemin 'Z'; asma 'A'; çatı katı 'C'; normal kat 'N'. */
+  function katlar(title) {
+    const n = Y.norm(String(title || '').split('\n')[0]).replace(/OLCEK.*$/, '').replace(/\d+\s*[\/\\:]\s*\d+/g, ' ');
+    const out = [];
+    const ekle = k => { if (!out.includes(k)) out.push(k); };
+    let m;
+    if (/BODRUM|BASEMENT/.test(n)) { m = n.match(/(-?\d)\s*\.?\s*(?:VE\s*(\d)\s*\.?\s*)?BODRUM/); if (m) { ekle('B' + Math.abs(+m[1])); if (m[2]) ekle('B' + m[2]); } else ekle('B1'); }
+    if (/ZEMIN|GROUND/.test(n)) ekle('Z');
+    if (/ASMA ?KAT|MEZZANINE/.test(n) || /^ASMA$/.test(n.trim())) ekle('A');
+    if (/CATI (ARASI |KATI |KAT )|CATI KAT/.test(n) || /ATTIC/.test(n)) ekle('C');
+    if (!/BODRUM/.test(n)) {
+      const sira = { BIRINCI: 1, IKINCI: 2, UCUNCU: 3, DORDUNCU: 4, BESINCI: 5, ALTINCI: 6, YEDINCI: 7, SEKIZINCI: 8 };
+      for (const k in sira) if (new RegExp('(^|\\s)' + k + '\\s*(NORMAL\\s*)?KAT').test(n)) ekle(String(sira[k]));
+      // "1.2.3. KAT", "2.,3. KAT", "1-5. KATLAR", "2 VE 3. KAT"
+      m = n.match(/((?:\d{1,2}\s*\.?\s*(?:[-,&]|VE|\s)?\s*)+)(?:NORMAL\s*)?KAT/);
+      if (m) { const ar = m[1].match(/(\d{1,2})\s*\.?\s*-\s*(\d{1,2})/); if (ar && +ar[2] > +ar[1] && +ar[2] - +ar[1] < 40) for (let i = +ar[1]; i <= +ar[2]; i++) ekle(String(i)); else (m[1].match(/\d{1,2}/g) || []).forEach(x => { if (+x < 60) ekle(String(+x)); }); }
+    }
+    if (!out.length && /NORMAL KAT|TIP KAT|TYPICAL/.test(n)) ekle('N');
+    return out;
+  }
+
+  const KOT_BAS = /^\s*(%%P|±|\+|-)?\s*(\d{1,2}[.,]\d{2})(?!\d)(.*)$/;
+  /** "+3.97 1.KAT(1166.00)", "+3.70 (1K.K.)", "+0.50 (SBK)", "-3.80 B.KAT": kot yazısının yanındaki kat adı → kat anahtarı (Z, 1, B1, C, S: saçak). */
+  function kotKati(ek) {
+    const n = Y.norm(String(ek || '')).replace(/\(?\+?\d{3,4}[.,]?\d*\)?/g, ' '); let m;
+    if (/M\.?\s*K\b|MAKINE|KUYU|PENCERE|LENTO|KIRIS|PARAPET|DENIZLIK|TAVAN ALT|YOL|TRETUVAR|KALDIRIM|ARAZI|TABII|ZEMIN KOTU|BAHCE|HAVUZ/.test(n) && !/KAT/.test(n)) return null;
+    if (/C(ATI)?\.?\s*M\.?\s*K/.test(n)) return null;
+    if (/S\.?\s*B\.?\s*K|SU ?BASMAN/.test(n)) return 'Z';
+    if ((m = n.match(/(-?)\s*(\d)?\s*\.?\s*B(ODRUM)?\s*\.?\s*K(AT|\.|\b)/))) return 'B' + (m[2] || '1');
+    if ((m = n.match(/-\s*(\d)\s*\.?\s*K(AT|\.?\s*K)/))) return 'B' + m[1];
+    if ((m = n.match(/(\d{1,2})\s*\.?\s*(NORMAL\s*|N\.?\s*)?K(AT|\.?\s*K)/))) return String(+m[1]);
+    if (/ZEMIN\s*KAT|(^|[^A-Z])Z\s*\.?\s*K(AT|\.|\b)|S\.?\s*B\.?\s*K|SU ?BASMAN/.test(n)) return 'Z';
+    if (/ASMA\s*KAT|(^|[^A-Z])A\s*\.\s*K(AT|\b)/.test(n)) return 'A';
+    if (/(CATI|(^|[^A-Z])C)\s*\.?\s*(ARASI\s*)?K(AT|\.|\b)/.test(n)) return 'C';
+    if (/SACAK|TERAS|CATI (DOSEME|KOTU)/.test(n)) return 'S';
+    return null;
+  }
+  /** Kesit ve görünüşlerdeki kot sütunları: yazının çizimdeki yüksekliği ile yazdığı kot birlikte artar (y − kot sabit). En az üç ayrı kotta
+   *  tutan yazı kümesi kesit ya da görünüştür. Dönüş: [{ x0, x1, y0, y1, olcek, L: [{ v, kat, n }] }] (kotlar küçükten büyüğe, tekilleştirilmiş). */
+  function kotSutunlari(texts) {
+    const K = []; for (const t of texts) { if (!t.p) continue; const s = Y.norm(String(t.text).split('\n')[0]).trim(), m = s.match(KOT_BAS); if (!m) continue; if (!m[1] && !/^0[.,]00/.test(m[2]) && !(m[3] && kotKati(m[3]))) continue; if (/M2|M²|CM|\/|X/.test(m[3].slice(0, 6))) continue;
+      const v = (m[1] === '-' ? -1 : 1) * +m[2].replace(',', '.'); const rt = Math.round((t.rot || 0) / 2) * 2 % 360, a = (t.rot || 0) * Math.PI / 180, dn = Math.abs(rt) < 3 || Math.abs(Math.abs(rt) - 360) < 3; // yan ya da eğik çizilmiş kesit: yazının yönüne göre döndürülür
+      K.push({ v, x: dn ? t.p.x : t.p.x * Math.cos(a) + t.p.y * Math.sin(a), y: dn ? t.p.y : -t.p.x * Math.sin(a) + t.p.y * Math.cos(a), gx: t.p.x, gy: t.p.y, rt: dn ? 0 : (rt + 360) % 360, kat: kotKati(m[3]), h: t.h || 0.1 }); }
+    const out = [], kul = new Set();
+    for (const olcek of [1, 2, 0.5]) {
+      const g = new Map(); K.forEach((k, i) => { if (kul.has(i)) return; const c = k.y - k.v * olcek, a = Math.floor(c / 0.6); for (const q of [a + ':' + k.rt, (a + 1) + ':' + k.rt]) { let l = g.get(q); if (!l) g.set(q, l = []); l.push(i); } });
+      const aday = []; for (const l of g.values()) { if (l.length < 3) continue; l.sort((a, b) => K[a].x - K[b].x); let s = [l[0]]; const bit = () => { if (new Set(s.map(i => Math.round(K[i].v * 5))).size >= 3) aday.push(s); }; for (let i = 1; i < l.length; i++) { if (K[l[i]].x - K[l[i - 1]].x > 28) { bit(); s = []; } s.push(l[i]); } bit(); }
+      aday.sort((a, b) => new Set(b.map(i => Math.round(K[i].v * 5))).size - new Set(a.map(i => Math.round(K[i].v * 5))).size || b.length - a.length);
+      for (const s0 of aday) { const s = s0.filter(i => !kul.has(i)); const say = new Set(s.map(i => Math.round(K[i].v * 5))).size; if (say < (olcek === 1 ? 3 : 4)) continue;
+        // aralık en az 2,4 m olmalı (kapı detayı, merdiven basamak kotları değil)
+        const vs = s.map(i => K[i].v); if (Math.max(...vs) - Math.min(...vs) < 2.4) continue; s.forEach(i => kul.add(i));
+        const L = []; for (const i of s.slice().sort((a, b) => K[a].v - K[b].v)) { const e = L[L.length - 1]; if (e && Math.abs(e.v - K[i].v) < 0.015) { e.n++; if (K[i].kat) e.kat = e.kat || K[i].kat; } else L.push({ v: +K[i].v.toFixed(2), kat: K[i].kat, n: 1 }); }
+        { const cs = s.map(i => K[i].y - K[i].v * olcek).sort((a, b) => a - b); s.c = cs[cs.length >> 1]; }
+        out.push({ olcek, rt: K[s[0]].rt, c: s.c, x0: Math.min(...s.map(i => K[i].gx)), x1: Math.max(...s.map(i => K[i].gx)), y0: Math.min(...s.map(i => K[i].gy)), y1: Math.max(...s.map(i => K[i].gy)), L, say: s.length }); } }
+    return out;
+  }
+  // ---------------- görünüşlerden pencere ve kapı yükseklikleri ----------------
+  /** Cephe görünüşlerindeki pencere ve kapı dikdörtgenleri: [{ ad, m (orta x), w, h, alt, ust }] – alt ve ust kot (m). */
+  function gorunusAciklik(prims, basliklar, sut) {
+    const out = []; const kutu = p => { const q = p.t === 'seg' ? [p.a, p.b] : p.pts; if (!q || !q.length) return null; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const t of q) { if (t.x < x0) x0 = t.x; if (t.x > x1) x1 = t.x; if (t.y < y0) y0 = t.y; if (t.y > y1) y1 = t.y; } return { x0, y0, x1, y1 }; };
+    const BG = basliklar.filter(t => baslikTuru(String(t.text).split('\n')[0]) === 'gorunus' && !/DUVARI|DETAY|KAPI|PENCERE|TEFRIS|MOBILYA/.test(Y.norm(t.text)) && Math.abs(((t.rot || 0) + 360) % 360) < 3);
+    if (!BG.length || !sut.length) return out; const S1 = sut.filter(s => s.rt === 0); if (!S1.length) return out;
+    const kb = []; prims.forEach((p, i) => { if (p.t === 'text' || p.t === 'dim' || p.t === 'hatch') return; const b = kutu(p); if (!b) return; const w = Math.max(b.x1 - b.x0, b.y1 - b.y0); if (w > 60 || w < 0.02) return; b.i = i; kb.push(b); });
+    // görünüş başlıklarının üstündeki ve yanındaki çizim; yan yana görünüşler birbirine değse de sorun olmaz, eşleme yerden yapılır
+    const uye = new Set(); for (const t of BG) { const L = kb.filter(b => b.x1 > t.p.x - 35 && b.x0 < t.p.x + 45 && b.y1 > t.p.y - 25 && b.y0 < t.p.y + 32); if (L.length < 20) continue; let en = null; for (const c of Y.clusterBoxes(L, 0.35)) { const w = c.x1 - c.x0, h = c.y1 - c.y0; if (w < 4 || h < 2.5 || w * h < 15 || c.members.length < 20) continue; const d = Math.hypot(Math.max(c.x0 - t.p.x - 1, 0, t.p.x - c.x1), t.p.y < c.y0 ? c.y0 - t.p.y : t.p.y > c.y1 ? (t.p.y - c.y1) * 1.5 : 0); if (d > 9) continue; if (!en || d < en.d) en = { d, c }; } if (en) for (const m of en.c.members) uye.add(L[m].i); }
+    if (!uye.size) return out;
+    // dikdörtgenin kotu: aynı yükseklikteki, en yakın kot sütunundan
+    const kotu = (x, y0, y1) => { let en = null; for (const q of S1) { if (y0 < q.y0 - 4 || y1 > q.y1 + 4) continue; const d = Math.max(q.x0 - x, 0, x - q.x1) + Math.max(q.y0 - y0, 0, y1 - q.y1) * 2 - Math.min(3, q.say * 0.1); if (d < 40 && (!en || d < en.d)) en = { q, d }; } return en && en.q; };
+    const D = [], Yt = [], R = []; const ekle = (a, b) => { const w = Math.abs(a.x - b.x), h = Math.abs(a.y - b.y); if (h < 0.012 && w >= 0.25) Yt.push({ y: (a.y + b.y) / 2, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x) }); else if (w < 0.012 && h >= 0.25) D.push({ x: (a.x + b.x) / 2, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }); };
+    for (const m of uye) { const p = prims[m]; if (p.t === 'seg') ekle(p.a, p.b); else if (p.t === 'poly') { const q = p.closed ? p.pts.concat([p.pts[0]]) : p.pts; if (q.length > 80) continue; for (let i = 0; i + 1 < q.length; i++) ekle(q[i], q[i + 1]); } }
+    if (D.length > 40000) return out; const yk = new Map(); for (const h of Yt) { const k = Math.round(h.y / 0.02); for (const q of [k - 1, k, k + 1]) { let l = yk.get(q); if (!l) yk.set(q, l = []); l.push(h); } }
+    const kapsar = (y, x0, x1) => { const l = (yk.get(Math.round(y / 0.02)) || []).filter(h => h.x1 > x0 - 0.02 && h.x0 < x1 + 0.02).sort((a, b) => a.x0 - b.x0); let q = x0, tam = false; for (const h of l) { if (Math.abs(h.x0 - x0) < 0.03 && Math.abs(h.x1 - x1) < 0.03) tam = true; if (h.x0 <= q + 0.03) q = Math.max(q, h.x1); } return tam ? 2 : q >= x1 - 0.03 ? 1 : 0; };
+    const dg = new Map(); for (const d of D) { const k = Math.round(d.y0 / 0.03) + ',' + Math.round(d.y1 / 0.03); let l = dg.get(k); if (!l) dg.set(k, l = []); l.push(d); }
+    for (let l of dg.values()) { l.sort((a, b) => a.x - b.x); l = l.filter((d, i) => !i || d.x - l[i - 1].x > 0.008); const ks = kotu(l[0].x, l[0].y0, l[0].y1); if (!ks) continue; const O = ks.olcek; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < Math.min(l.length, i + 14); j++) { const w = (l[j].x - l[i].x) / O, h = (l[i].y1 - l[i].y0) / O; if (w < 0.35) continue; if (w > 6.5 || h < 0.35 || h > 3.6) break; const u = kapsar(l[i].y1, l[i].x, l[j].x), a = kapsar(l[i].y0, l[i].x, l[j].x); if (!u || !a) break; if (u + a === 4 || j === i + 1) R.push({ ks, x0: l[i].x, x1: l[j].x, y0: l[i].y0, y1: l[i].y1, w, h }); } }
+    // içteki kanat ve kayıt çizgileri atılır, en dıştaki pencere çerçevesi kalır; içinde ayrı pencereler olan pano pencere değildir
+    const ic = (a, b) => a !== b && a.x0 >= b.x0 - 0.01 && a.x1 <= b.x1 + 0.01 && a.y0 >= b.y0 - 0.01 && a.y1 <= b.y1 + 0.01 && a.w * a.h < b.w * b.h * 0.995;
+    R.sort((a, b) => a.x0 - b.x0); const yakin = r => { const o2 = []; let i = 0, n = R.length; while (i < n) { const m = (i + n) >> 1; if (R[m].x0 < r.x0 - 7) i = m + 1; else n = m; } for (; i < R.length && R[i].x0 <= r.x1; i++) o2.push(R[i]); return o2; };
+    const pano = new Set(); for (const r of R) { const q = yakin(r).filter(x => ic(x, r) && x.x0 - r.x0 > 0.22 && r.x1 - x.x1 > 0.22 && x.y0 - r.y0 > 0.22); if (q.length && (r.w > 3.2 || q.some((x, i) => q.some((y, j) => j > i && (y.x0 > x.x1 + 0.2 || x.x0 > y.x1 + 0.2))))) pano.add(r); }
+    const kal = R.filter(r => !pano.has(r)), atla = new Set(); for (const r of kal) for (const q of yakin(r)) { if (q === r || pano.has(q) || atla.has(q)) continue; if (ic(r, q)) { atla.add(r); break; } if (Math.abs(q.x0 - r.x0) < 0.03 && Math.abs(q.x1 - r.x1) < 0.03 && Math.abs(q.y0 - r.y0) < 0.03 && Math.abs(q.y1 - r.y1) < 0.03 && R.indexOf(q) < R.indexOf(r)) { atla.add(r); break; } }
+    for (const r of kal) { if (atla.has(r)) continue; const ks = r.ks, k = y => (y - ks.c) / ks.olcek; const b = BG.map(t => ({ t, d: Math.abs(t.p.x - (r.x0 + r.x1) / 2) + (t.p.y < r.y0 ? r.y0 - t.p.y : 40) })).sort((x, y) => x.d - y.d)[0]; out.push({ m: (r.x0 + r.x1) / 2 / ks.olcek, x: (r.x0 + r.x1) / 2, y: r.y0, w: r.w, h: r.h, alt: +k(r.y0).toFixed(3), ust: +k(r.y1).toFixed(3), O: ks.olcek, c: ks.c, ad: String(b.t.text).split('\n')[0].trim() }); }
+    return out;
+  }
+  /** Görünüşlerdeki pencere ve kapıları plandaki açıklıklarla yerlerine göre eşler; yüksekliği yazılmamış açıklığa görünüşteki yüksekliği verir.
+   *  Dönüş: { es: eşlenen, yaz: yüksekliği görünüşten alınan, fark: [yazısı görünüşle tutmayan] } */
+  function gorunustenYukseklik(o) {
+    const { plans, windows, doors, walls, rooms, gor } = o, sonuc = { es: 0, yaz: 0, fark: [], yok: [], gor: 0 }; if (!gor.length) return sonuc;
+    const adlar = new Set();
+    for (const pl of plans) {
+      const kot = pl.kotPair ? Math.max(...pl.kotPair) : pl.kot; if (kot === null || kot === undefined || !pl.bbox) continue; const H = pl.H || 3; const b = pl.bbox;
+      const icinde = q => q.x > b.x0 - 2.5 && q.x < b.x1 + 2.5 && q.y > b.y0 - 2.5 && q.y < b.y1 + 2.5; const RM = rooms.filter(r => r.plan === pl.id || (r.pts && r.pts.length && icinde(r.pts[0])));
+      const odada = q => RM.some(r => r.pts && Y.inPoly(q, r.pts));
+      // dış yüzdeki açıklıklar: duvar doğrultusu ve dışarı bakan yön
+      const A = []; for (const [L, tip] of [[windows, 'p'], [doors, 'k']]) for (const w of L) { if (!w.mid || !(w.w > 0.3) || !icinde(w.mid)) continue; let ux, uy; const pc = w.wall !== undefined && walls[w.wall]; if (pc) { const l = pc.len || 1; ux = (pc.b.x - pc.a.x) / l; uy = (pc.b.y - pc.a.y) / l; } else if (w.quad && w.quad.length >= 2) { const l = Math.hypot(w.quad[1].x - w.quad[0].x, w.quad[1].y - w.quad[0].y) || 1; ux = (w.quad[1].x - w.quad[0].x) / l; uy = (w.quad[1].y - w.quad[0].y) / l; } else continue;
+        const nx = -uy, ny = ux; let y1 = 0, y2 = 0; for (const d of [0.35, 0.6, 1]) { if (odada({ x: w.mid.x + nx * d, y: w.mid.y + ny * d })) y1++; if (odada({ x: w.mid.x - nx * d, y: w.mid.y - ny * d })) y2++; } if ((y1 > 0) === (y2 > 0)) { if (!w.dis) continue; }
+        const s = y1 > 0 ? -1 : 1; A.push({ w, tip, nx: nx * s, ny: ny * s }); }
+      if (!A.length) continue;
+      const alt0 = kot - 0.35, ust0 = kot + H - 0.05;
+      const R = gor.filter(r => r.alt > alt0 && r.alt < ust0 - 0.3 && r.ust < ust0 + 0.6); if (!R.length) continue;
+      for (const a0 of [0, 90, 180, 270]) { const c = Math.cos(a0 * Math.PI / 180), s = Math.sin(a0 * Math.PI / 180); const Q = A.filter(a => a.nx * c + a.ny * s > 0.96); if (!Q.length) continue; let en = null; // dışarı bakan yön (c,s); karşıdan bakan için sağ taraf (-s, c)
+        const u = a => -s * a.w.mid.x + c * a.w.mid.y; for (const ay of [1, -1]) { const oy = new Map(); for (const a of Q) for (const r of R) { if (Math.abs(a.w.w - r.w) > 0.07 + 0.02 * r.w || (a.tip === 'k' && r.alt > kot + 0.4)) continue; const d = r.m - ay * u(a), k = Math.round(d / 0.12) + '|' + Math.round(r.c); const k0 = Math.round(d / 0.12); for (const z of [k0 - 1, k0, k0 + 1]) { const kk = z + '|' + Math.round(r.c); let e = oy.get(kk); if (!e) oy.set(kk, e = []); e.push({ a, r, d }); } }
+          for (const l of oy.values()) { if (l.length < 1 || (en && l.length + 1.1 < en.sk)) continue; const ka = new Set(), kr = new Set(), P = []; const md = l.map(e => e.d).sort((x, y) => x - y)[l.length >> 1]; for (const e of l.slice().sort((x, y) => Math.abs(x.d - md) - Math.abs(y.d - md))) { if (ka.has(e.a) || kr.has(e.r)) continue; ka.add(e.a); kr.add(e.r); P.push(e); } const oran = P.length / Q.length; const sk = P.length + oran - (ay < 0 ? 0.6 : 0); if (!en || sk > en.sk) en = { sk, P, oran, Q, ay }; } }
+        if (!en || !en.P.length) continue; const n = en.P.length; if (!((n >= 3 && en.oran >= 0.4) || (n === 2 && en.oran >= 0.6))) continue;
+        if (n >= 3 && en.oran >= 0.6 && en.oran < 1) { const ka = new Set(en.P.map(e => e.a)); for (const a of Q) if (a.tip === 'p' && !ka.has(a)) sonuc.yok.push({ w: a.w, plan: pl, ad: en.P[0].r.ad }); }
+        for (const e of en.P) { adlar.add(e.r.ad); (e.a.g = e.a.g || []).push({ r: e.r, n, ad: e.r.ad }); } }
+      // parapet yüksekliği ancak kot doğrulanınca yazılır: aynı katta en az bir balkon kapısı (2,05 m'den yüksek açıklık) görünüşte döşeme kotuna oturmalı
+      const kotDogru = A.some(a => (a.g || []).some(g => g.r.h >= 2.05 && Math.abs(g.r.alt - kot) <= 0.25));
+      for (const a of A) { const l = (a.g || []).sort((x, y) => y.n - x.n); if (!l.length) continue; sonuc.es++; const r = l[0].r, w = a.w, sill = Math.max(0, r.alt - kot); const h = +r.h.toFixed(3); w.gorH = h; if (kotDogru) w.gorSill = +sill.toFixed(3); w.gorAd = l[0].ad;
+        if (!(w.h > 0)) { w.h = Math.round(h * 100) / 100; w.hKaynak = 'görünüşten: ' + l[0].ad; if (kotDogru && a.tip === 'p' && w.sill == null) w.sill = +sill.toFixed(2); sonuc.yaz++; } else { if (kotDogru && a.tip === 'p' && w.sill == null && Math.abs(w.h - h) < 0.08) w.sill = +sill.toFixed(2); if (Math.abs(w.h - h) > 0.08) sonuc.fark.push({ w, h, ad: l[0].ad, plan: pl }); } }
+      // yeri eşleşmeyen ama aynı genişlikteki pencereler görünüşte hep aynı yükseklikteyse o yükseklik
+      const RK = R.filter(r => r.alt > kot + 0.25); for (const a of A) { const w = a.w; if (w.h > 0 || a.tip !== 'p') continue; const E = A.filter(q => q.tip === 'p' && q.w.gorH && Math.abs(q.w.w - w.w) < 0.05).map(q => ({ h: q.w.gorH, s: q.w.gorSill })); const F = E.length ? E : RK.filter(r => Math.abs(r.w - w.w) < 0.04).map(r => ({ h: r.h, s: r.alt - kot })); if (F.length < (E.length ? 1 : 2)) continue; const hs = F.map(f => f.h).sort((x, y) => x - y), m = hs[hs.length >> 1]; if (F.filter(f => Math.abs(f.h - m) < 0.06).length < 0.8 * F.length) continue; w.h = Math.round(m * 100) / 100; if (kotDogru && w.sill == null) w.sill = +F.map(f => f.s).sort((x, y) => x - y)[F.length >> 1].toFixed(2); w.hKaynak = 'görünüşteki aynı genişlikte pencereden'; sonuc.yaz++; }
+    }
+    sonuc.gor = adlar.size; return sonuc;
+  }
+  const KAT_SIRA = k => k === 'Z' ? 0 : /^B/.test(k) ? -(+k.slice(1) || 1) : k === 'A' ? 0.5 : k === 'C' ? 900 : k === 'S' ? 950 : k === 'N' ? 1.01 : +k;
+  /** Kat yüksekliği: kesit ve görünüşlerdeki kot sütunlarından. Planın kendi kotu kesitte de varsa ona, yoksa kesitte kat adıyla yazılmış
+   *  kota ("+3.70 1.KAT") uyulur; yükseklik bir üst katın kotuna kadardır. Dönüş: değişen plan sayısı. plans: { title, prefix, kot, kotPair, H, Hsrc, katlar? } */
+  function katYuksekligi(plans, sut, fk, sbk) {
+    if (!sut.length || !plans.length) return 0;
+    const SE = new Map(); // kot → { n, sutun sayısı }
+    const iyi = sut.filter(s => s.L.length >= 4 || s.say >= 6); const S = iyi.length ? iyi : sut;
+    for (const s of S) for (const l of s.L) { const k = l.v.toFixed(2); const e = SE.get(k) || { v: l.v, n: 0, s: 0 }; e.n += l.n; e.s++; SE.set(k, e); }
+    const K = [...SE.values()].sort((a, b) => a.v - b.v), var0 = v => K.find(e => Math.abs(e.v - v) < 0.021) || null, enN = Math.max(...K.map(e => e.n));
+    // kat adıyla yazılmış kotlar
+    const ad = {}; for (const s of S) for (const l of s.L) if (l.kat) { const m = ad[l.kat] = ad[l.kat] || new Map(); const k = l.v.toFixed(2); m.set(k, (m.get(k) || 0) + l.n); }
+    const katKot = {}; for (const k in ad) katKot[k] = +[...ad[k].entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const nmK = { B: 'B1', Z: 'Z', A: 'A', C: 'C', N: 'N' };
+    const P = plans.map(p => { const ks = katlar(p.title || ''); if (!ks.length && p.prefix) { const q = nmK[p.prefix] || (/^\d{1,2}$/.test(p.prefix) ? String(+p.prefix) : /^B\d$/.test(p.prefix) ? p.prefix : null); if (q) ks.push(q); } return { p, ks, k: ks[0] || null, taban: null, src: '' }; });
+    // planın kendi kotu: kesitte de görülmeli; iki ayrı katta aynı kot varsa (denizlik, kapı kotu okunmuş) güvenilmez
+    for (const o of P) { const p = o.p; if (p.kot === null || p.kot === undefined) continue; const ayni = P.some(q => q !== o && q.k && o.k && q.k !== o.k && !(q.ks.includes(o.k) || o.ks.includes(q.k)) && q.p.kot !== null && Math.abs(q.p.kot - p.kot) < 0.02); if (ayni) continue;
+      const e = var0(p.kot) || (p.kotPair && (var0(p.kotPair[0]) || var0(p.kotPair[1]))); if (e && (e.n >= 3 || e.n >= enN * 0.25)) { o.taban = e.v; o.src = 'plan'; } }
+    for (const o of P) if (o.taban === null && o.k && katKot[o.k] !== undefined) { o.taban = katKot[o.k]; o.src = 'ad'; }
+    // kat → kot haritası: plan kotları, yoksa kesitteki adlar
+    const harita = new Map(); for (const o of P.slice().sort((a, b) => ((b.p.rooms || []).length) - ((a.p.rooms || []).length))) if (o.k && o.taban !== null && !harita.has(o.k)) harita.set(o.k, o.taban); for (const k in katKot) if (!harita.has(k) && ![...harita.values()].some(v => Math.abs(v - katKot[k]) < 0.5)) harita.set(k, katKot[k]);
+    // planlarda ve kesitte kat adıyla yazılmış kot hiç yoksa: kesitte düzenli aralıkla yinelenen, en çok yazılmış kot dizisi katlardır (su basman kotu yazılıysa zemin kat odur)
+    if (!harita.size) { const no = [...new Set(P.map(o => o.k).filter(k => k && Number.isInteger(KAT_SIRA(k)) && KAT_SIRA(k) >= 0 && KAT_SIRA(k) < 60))].map(k => KAT_SIRA(k)), ust = no.length ? Math.max(...no) : -1;
+      if (no.includes(0)) { let en = null; for (const b of K) { if (b.v < -0.35 || b.v > 2.6 || b.n < 2) continue; for (const ilk of K) { const g = ilk.v - b.v; if (g < 2.6 || g > 5.2 || ilk.n < 2) continue; const z = [b, ilk]; let ok = true; for (let i = 2; i <= ust + 1; i++) { const h = z[i - 1].v, c = K.filter(e => e.v - h >= 2.6 && e.v - h <= 4.6 && e.n >= (i > ust ? 1 : 2)).sort((p, q) => Math.abs(p.v - h - (z[i - 1].v - z[i - 2].v)) - Math.abs(q.v - h - (z[i - 1].v - z[i - 2].v)) || q.n - p.n)[0]; if (!c) { ok = i > ust; break; } z.push(c); } if (!ok) continue; const p = z.reduce((t, e) => t + e.n, 0) / z.length + (sbk !== null && sbk !== undefined && Math.abs(sbk - b.v) < 0.02 ? 100 : 0); if (!en || p > en.p) en = { p, z }; } }
+        if (en) en.z.forEach((e, i) => { if (i <= ust) harita.set(i ? String(i) : 'Z', e.v); else if (!harita.has('S')) harita.set('S', e.v); }); } }
+    // zemin katın kotu yazılmamışsa: bodrum ile 1. kat arasında kesitte görülen kot
+    if (!harita.has('Z') && harita.has('B1') && harita.has('1')) { const a = harita.get('B1'), b = harita.get('1'); const c = K.filter(e => e.v - a >= 2.3 && b - e.v >= 2.3).sort((x, y) => y.n - x.n)[0]; if (c) harita.set('Z', c.v); }
+    // arası boş kalan katlar: iki bilinen katın arası eşit bölünür, bulunan değerler kesitte de görülmelidir
+    { const L = [...harita.entries()].filter(e => KAT_SIRA(e[0]) < 900 && Number.isInteger(KAT_SIRA(e[0]))).sort((a, b) => KAT_SIRA(a[0]) - KAT_SIRA(b[0])); for (let i = 0; i + 1 < L.length; i++) { const a = KAT_SIRA(L[i][0]), b = KAT_SIRA(L[i + 1][0]), d = b - a, g = (L[i + 1][1] - L[i][1]) / d; if (d < 2 || g < 2.3 || g > 6) continue; for (let q = 1; q < d; q++) { const v = L[i][1] + g * q, e = K.filter(e => Math.abs(e.v - v) <= 0.3).sort((x, y) => Math.abs(x.v - v) - Math.abs(y.v - v))[0]; const ky = a + q === 0 ? 'Z' : a + q < 0 ? 'B' + (-(a + q)) : String(a + q); if (!harita.has(ky)) harita.set(ky, e ? e.v : +v.toFixed(2)); } } }
+    for (const o of P) if (o.taban === null && o.k && harita.has(o.k)) { o.taban = harita.get(o.k); o.src = 'harita'; }
+    const siraK = [...harita.entries()].sort((a, b) => KAT_SIRA(a[0]) - KAT_SIRA(b[0]));
+    const adim = []; for (let i = 0; i + 1 < siraK.length; i++) { const g = siraK[i + 1][1] - siraK[i][1], ds = KAT_SIRA(siraK[i + 1][0]) - KAT_SIRA(siraK[i][0]); if (g >= 2.3 && g <= 6 && ds <= 1.01) adim.push(g); } adim.sort((a, b) => a - b); const tip = adim.length ? adim[adim.length >> 1] : null;
+    let n = 0;
+    for (const o of P) { if (o.taban === null) continue; const t = o.taban; let u = null, not = '';
+      const benim = o.k && harita.has(o.k) && Math.abs(harita.get(o.k) - t) < 0.02;
+      if (benim) { const i = siraK.findIndex(e => e[0] === o.k), j = siraK.slice(i + 1).find(e => e[1] - t >= 2.2); if (j) { const ds = KAT_SIRA(j[0]) - KAT_SIRA(o.k), g = j[1] - t; if (g <= 6.5 && (ds <= 1.01 || KAT_SIRA(j[0]) >= 900) && !(ds > 1.01 && tip && g > tip * 1.45)) { u = j[1]; not = j[0] === 'S' ? 'saçak ya da teras kotu' : j[0] === 'C' ? 'çatı katı' : /^B/.test(j[0]) ? j[0].slice(1) + '. bodrum kat' : j[0] === 'Z' ? 'zemin kat' : j[0] === 'A' ? 'asma kat' : j[0] + '. kat'; } } }
+      if (u === null) { // en üst kat ya da ayrı yapı: bu kotu içeren kesitte tipik kat yüksekliğine en yakın, yoksa en çok tekrar eden kot
+        const kes = S.filter(s => s.L.some(l => Math.abs(l.v - t) < 0.021)).sort((a, b) => { const f = s => s.L.find(l => Math.abs(l.v - t) < 0.021).n / Math.max(...s.L.map(l => l.n)); return f(b) - f(a) || b.say - a.say; }); const m = new Map(); (kes.length && !benim ? kes.slice(0, 1) : kes).forEach(s => s.L.forEach(l => { const d = l.v - t; if (d >= 2.35 && d <= 6.5) m.set(l.v, (m.get(l.v) || 0) + l.n); }));
+        const c = [...m.entries()]; if (c.length) { const yk = benim && tip ? c.filter(e => Math.abs(e[0] - t - tip) <= 0.36).sort((a, b) => Math.abs(a[0] - t - tip) - Math.abs(b[0] - t - tip) || b[1] - a[1])[0] : null; const mx = Math.max(...c.map(e => e[1])); const e = yk || c.filter(q => q[1] >= mx * 0.8).sort((a, b) => a[0] - b[0])[0]; u = e[0]; not = 'üst döşeme'; } }
+      if (u === null) continue; const H = +(u - t).toFixed(2); if (!(H >= 2.2 && H <= 6.5)) continue;
+      if (o.p.H && Math.abs(o.p.H - H) < 0.011) { o.p.Hsrc = `kesitteki kotlardan (${fk(t)} → ${fk(u)}, ${not})`; o.p.Hkesit = true; if (o.src !== 'plan' && o.p.kot !== null && o.p.kot !== undefined && Math.abs(o.p.kot - t) > 0.05) { o.p.kotPlan = o.p.kot; o.p.kot = t; } continue; }
+      if (o.p.H && Math.abs(o.p.H - H) > 0.1) o.p.Heski = o.p.H; o.p.H = H; o.p.Hkesit = true; o.p.Hsrc = `kesitteki kotlardan (${fk(t)} → ${fk(u)}, ${not})`; if (o.src !== 'plan') { if (o.p.kot !== null && o.p.kot !== undefined && Math.abs(o.p.kot - t) > 0.05) o.p.kotPlan = o.p.kot; o.p.kot = t; } n++; }
+    return n;
+  }
+  /** Pafta çerçeveleri: içinde görünüş başlığı bulunan, en az 7 × 5 m, eksene paralel dikdörtgenler. */
+  function cerceveler(prims, basliklar) {
+    const R = [];
+    for (const p of prims) {
+      if (p.t !== 'poly' || !p.pts || p.pts.length < 4 || p.pts.length > 7) continue;
+      const a = p.pts[0], z = p.pts[p.pts.length - 1];
+      if (!p.closed && Math.hypot(a.x - z.x, a.y - z.y) > 0.05) continue;
+      const b = Y.bbox(p.pts), w = b.x1 - b.x0, h = b.y1 - b.y0; if (w < 7 || h < 5) continue;
+      if (Math.abs(Y.polyArea(p.pts)) < w * h * 0.97) continue;
+      R.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, A: w * h });
+    }
+    // dört ayrı çizgiyle çizilmiş çerçeveler
+    { const Hz = [], V = [];
+      for (const p of prims) if (p.t === 'seg') { const dx = Math.abs(p.a.x - p.b.x), dy = Math.abs(p.a.y - p.b.y); if (dy < 0.01 && dx >= 7) Hz.push({ y: p.a.y, x0: Math.min(p.a.x, p.b.x), x1: Math.max(p.a.x, p.b.x) }); else if (dx < 0.01 && dy >= 5) V.push({ x: p.a.x, y0: Math.min(p.a.y, p.b.y), y1: Math.max(p.a.y, p.b.y) }); }
+      if (Hz.length < 1500 && V.length < 1500) for (const u of Hz) for (const o of Hz) { if (o.y - u.y < 5 || Math.abs(o.x0 - u.x0) > 0.05 || Math.abs(o.x1 - u.x1) > 0.05) continue;
+        const l = V.some(v => Math.abs(v.x - u.x0) < 0.05 && Math.abs(v.y0 - u.y) < 0.05 && Math.abs(v.y1 - o.y) < 0.05), r = V.some(v => Math.abs(v.x - u.x1) < 0.05 && Math.abs(v.y0 - u.y) < 0.05 && Math.abs(v.y1 - o.y) < 0.05);
+        if (l && r) R.push({ x0: u.x0, y0: u.y, x1: u.x1, y1: o.y, A: (u.x1 - u.x0) * (o.y - u.y) }); } }
+    R.sort((a, b) => a.A - b.A);
+    const out = [];
+    for (const r of R) {
+      if (out.some(q => Math.abs(q.x0 - r.x0) < 0.05 && Math.abs(q.y0 - r.y0) < 0.05 && Math.abs(q.A - r.A) < 0.5)) continue;
+      r.basliklar = basliklar.filter(t => t.p.x > r.x0 && t.p.x < r.x1 && t.p.y > r.y0 && t.p.y < r.y1);
+      if (r.basliklar.length) out.push(r);
+      if (out.length > 400) break;
+    }
+    return out; // küçükten büyüğe
+  }
+
+  /** Bütün başlıklar ve çerçeveler; bir kutunun başlığını bulan işlev. */
+  function gorunusler(prims, texts) {
+    let B = texts.filter(t => { const n = Y.norm(String(t.text).split('\n')[0]); return n.length <= 90 && (t.h || 0) >= 0.12 && !NOT_BASLIK.test(n) && BASLIK_RX.test(n) && baslikTuru(n); });
+    const C = cerceveler(prims, B);
+    const ilk = t => String(t.text).split('\n')[0].trim();
+    // kesit işareti başlık değildir: yalnız "KESİTİ" yazan ya da aynı paftadaki kat planı başlığından belirgin küçük kesit yazısı
+    const isaret = new Set();
+    for (const t of B) if (CIPLAK_KESIT.test(Y.norm(ilk(t)).trim())) isaret.add(t);
+    for (const c of C) {
+      const kp = c.basliklar.filter(t => baslikTuru(ilk(t)) === 'plan' && KATLI.test(Y.norm(ilk(t)))); if (!kp.length) continue;
+      const hp = Math.min(...kp.map(t => t.h || 0));
+      for (const t of c.basliklar) if (baslikTuru(ilk(t)) === 'kesit' && (t.h || 0) < hp * 0.85) isaret.add(t);
+    }
+    // her paftanın antetinde aynen tekrar eden yazı ("DETAYLAR / DETAILS") görünüş başlığı değildir
+    { const say = new Map(); for (const c of C) for (const ad of new Set(c.basliklar.map(t => Y.norm(ilk(t)).trim()))) say.set(ad, (say.get(ad) || 0) + 1);
+      const ayri = C.filter((c, i) => !C.some((o, j) => j < i && o.x0 < c.x1 && o.x1 > c.x0 && o.y0 < c.y1 && o.y1 > c.y0)).length;
+      if (ayri >= 4) for (const t of B) { const ad = Y.norm(ilk(t)).trim(); if (!KATLI.test(ad) && C.filter((c, i) => c.basliklar.includes(t)).length && (say.get(ad) || 0) >= Math.max(4, ayri * 0.5)) isaret.add(t); } }
+    B = B.filter(t => !isaret.has(t));
+    for (const c of C) c.basliklar = c.basliklar.filter(t => !isaret.has(t));
+    const CC = C.filter(c => c.basliklar.length);
+    const cerceve = (x, y) => CC.find(c => x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1) || null;
+    /** Kutunun (kat planı, kesit...) paftası: kutunun ortasını ve en az %80'ini içeren en küçük başlıklı çerçeve. */
+    const pafta = b => { const w = b.x1 - b.x0, h = b.y1 - b.y0, A = Math.max(1e-6, w * h); return CC.find(c => { const ix = Math.min(c.x1, b.x1) - Math.max(c.x0, b.x0), iy = Math.min(c.y1, b.y1) - Math.max(c.y0, b.y0); return ix > 0 && iy > 0 && (w * h < 1e-6 ? true : ix * iy >= A * 0.8); }) || null; };
+    return { basliklar: B, cerceveler: CC, cerceve, pafta, isaret };
+  }
+
+  // ---------------- küçük boşluklar ve açıklıklar ----------------
+  /** Çizgi ızgarası: [x0,y0,x1,y1] kutusuna değen çizgi numaraları. */
+  function izgara(segs, C) {
+    const g = new Map(), uzun = [];
+    segs.forEach((s, i) => { const x0 = Math.floor(Math.min(s.a.x, s.b.x) / C), x1 = Math.floor(Math.max(s.a.x, s.b.x) / C), y0 = Math.floor(Math.min(s.a.y, s.b.y) / C), y1 = Math.floor(Math.max(s.a.y, s.b.y) / C);
+      // eğik uzun çizgi bütün kutuyu değil geçtiği hücreleri doldurur
+      const n = (x1 - x0 + 1) * (y1 - y0 + 1); if (n > 4000) { uzun.push(i); return; }
+      if (n <= 4) { for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) { const k = a + ',' + b; let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); } return; }
+      const L = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y), m = Math.ceil(L / C * 2), gor = new Set();
+      for (let q = 0; q <= m; q++) { const a = Math.floor((s.a.x + (s.b.x - s.a.x) * q / m) / C), b = Math.floor((s.a.y + (s.b.y - s.a.y) * q / m) / C), k = a + ',' + b; if (gor.has(k)) continue; gor.add(k); let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); } });
+    return (x0, y0, x1, y1) => { const s = new Set(uzun); for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(y0 / C); b <= Math.floor(y1 / C); b++) for (const i of g.get(a + ',' + b) || []) s.add(i); return s; };
+  }
+  /** Duvar çizgilerinin serbest uçları: çizgi bu uçta aynı doğrultuda devam etmiyor. deg: uca değen başka çizgi sayısı. */
+  function serbestUclar(segs, sorgu) {
+    const out = [];
+    segs.forEach((s, i) => { const L = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y); if (L < 0.03) return;
+      for (const [E, O] of [[s.a, s.b], [s.b, s.a]]) {
+        const ux = (E.x - O.x) / L, uy = (E.y - O.y) / L; let devam = false, deg = 0;
+        for (const j of sorgu(E.x - 0.006, E.y - 0.006, E.x + 0.006, E.y + 0.006)) { if (j === i) continue; const q = segs[j];
+          if (Y.distSeg(E, q.a, q.b) > 0.006) continue; deg++;
+          const ql = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) || 1e-9, c = ((q.b.x - q.a.x) * ux + (q.b.y - q.a.y) * uy) / ql;
+          if (Math.abs(c) > 0.999) { const t = Math.max((q.a.x - E.x) * ux + (q.a.y - E.y) * uy, (q.b.x - E.x) * ux + (q.b.y - E.y) * uy); if (t > 0.01) { devam = true; break; } } }
+        if (!devam) out.push({ E, O, ux, uy, L, i, deg });
+      } });
+    return out;
+  }
+  /** Işının (E'den u yönünde) ilk kestiği çizgi: { t, j, dik }. */
+  function isin(E, ux, uy, maxD, segs, sorgu, haric) {
+    let best = null; const X = E.x + ux * maxD, Yy = E.y + uy * maxD;
+    for (const j of sorgu(Math.min(E.x, X) - 0.01, Math.min(E.y, Yy) - 0.01, Math.max(E.x, X) + 0.01, Math.max(E.y, Yy) + 0.01)) {
+      if (haric && haric.has(j)) continue; const q = segs[j], sx = q.b.x - q.a.x, sy = q.b.y - q.a.y, sl = Math.hypot(sx, sy); if (sl < 0.02) continue;
+      const den = ux * sy - uy * sx;
+      if (Math.abs(den) / sl < 0.02) { // aynı doğrultuda devam eden duvar parçası
+        const o = (q.a.x - E.x) * -uy + (q.a.y - E.y) * ux; if (Math.abs(o) > 0.015) continue;
+        const t = Math.min((q.a.x - E.x) * ux + (q.a.y - E.y) * uy, (q.b.x - E.x) * ux + (q.b.y - E.y) * uy); if (t > 0.003 && t <= maxD && (!best || t < best.t)) best = { t, j, dik: false }; continue; }
+      const t = ((q.a.x - E.x) * sy - (q.a.y - E.y) * sx) / den, w = ((q.a.x - E.x) * uy - (q.a.y - E.y) * ux) / den, e = 0.006 / sl;
+      if (w < -e || w > 1 + e || t <= 0.003 || t > maxD) continue;
+      if (!best || t < best.t) best = { t, j, dik: Math.abs(den) / sl > 0.7 };
+    }
+    return best;
+  }
+  /** Baskın duvar kalınlığı (m): karşılıklı paralel duvar çizgilerinin uzunluk ağırlıklı aralığı. */
+  function duvarKalinligi(segs, sorgu) {
+    const h = new Map(); let n = 0;
+    for (let i = 0; i < segs.length && n < 6000; i += Math.max(1, Math.floor(segs.length / 6000))) { const s = segs[i], L = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y); if (L < 0.6) continue; n++;
+      const ux = (s.b.x - s.a.x) / L, uy = (s.b.y - s.a.y) / L, m = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }; let t = 9;
+      for (const j of sorgu(m.x - 0.45, m.y - 0.45, m.x + 0.45, m.y + 0.45)) { if (j === i) continue; const q = segs[j], ql = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y); if (ql < 0.4 || Math.abs((q.b.x - q.a.x) * uy - (q.b.y - q.a.y) * ux) / ql > 0.02) continue;
+        const o = Math.abs((q.a.x - m.x) * -uy + (q.a.y - m.y) * ux), t0 = (q.a.x - m.x) * ux + (q.a.y - m.y) * uy, t1 = (q.b.x - m.x) * ux + (q.b.y - m.y) * uy; if (Math.min(t0, t1) > 0 || Math.max(t0, t1) < 0) continue; if (o > 0.055 && o < t) t = o; }
+      if (t < 0.45) { const k = Math.round(t * 200); h.set(k, (h.get(k) || 0) + L); } }
+    if (!h.size) return 0.2;
+    return [...h.entries()].map(([k, v]) => [k, v + (h.get(k - 1) || 0) + (h.get(k + 1) || 0)]).sort((a, b) => b[1] - a[1])[0][0] / 200;
+  }
+  /** Çizim hatası olan küçük boşluklar: duvar çizgisinin serbest ucu kendi doğrultusunda en çok g kadar uzatılınca bir duvar çizgisine
+   *  değiyorsa ya da iki serbest ucun uzantısı köşede buluşuyorsa arası kapatılır. Dönen: ek çizgiler (bos: boşluk, m). */
+  /** Duvar katmanına çizilmiş boşluk çarpısı (orta noktaları çakışan, eşit boylu iki köşegen): duvar değildir, boşluk işaretidir. */
+  function carpilar(segs) {
+    const g = new Map(), sil = new Set(), merkez = [];
+    segs.forEach((s, i) => { const dx = Math.abs(s.b.x - s.a.x), dy = Math.abs(s.b.y - s.a.y), L = Math.hypot(dx, dy); if (L < 0.35 || L > 14) return; const m = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }, e = { i, m, L, ux: (s.b.x - s.a.x) / L, uy: (s.b.y - s.a.y) / L };
+      const gx = Math.floor(m.x * 2), gy = Math.floor(m.y * 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of g.get((gx + a) + ',' + (gy + b)) || []) { if (Math.hypot(q.m.x - m.x, q.m.y - m.y) > 0.02 + 0.01 * L || Math.abs(q.L - L) > 0.03 * L || Math.abs(q.ux * e.uy - q.uy * e.ux) < 0.15) continue; sil.add(i); sil.add(q.i); merkez.push({ x: m.x, y: m.y, L }); }
+      const k = gx + ',' + gy; let l = g.get(k); if (!l) g.set(k, l = []); l.push(e); });
+    return { sil, merkez };
+  }
+  function kucukBosluk(segs, g) {
+    const sorgu = izgara(segs, 1), uc = serbestUclar(segs, sorgu).filter(u => u.deg === 0 && u.L >= 0.05), out = [], don = new Set();
+    const ug = new Map(); uc.forEach((u, i) => { const k = Math.floor(u.E.x / 0.5) + ',' + Math.floor(u.E.y / 0.5); let l = ug.get(k); if (!l) ug.set(k, l = []); l.push(i); });
+    uc.forEach((u, i) => { if (don.has(i)) return;
+      // köşede kavuşamayan iki uç: uzantıları birbirine g'den yakın kesişir
+      let best = null; const gx = Math.floor(u.E.x / 0.5), gy = Math.floor(u.E.y / 0.5);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of ug.get((gx + a) + ',' + (gy + b)) || []) { if (j === i || don.has(j)) continue; const v = uc[j]; const d = Math.hypot(v.E.x - u.E.x, v.E.y - u.E.y); if (d > g * 1.5 || d < 0.001) continue;
+        const den = u.ux * v.uy - u.uy * v.ux;
+        if (Math.abs(den) < 0.05) { const o = Math.abs((v.E.x - u.E.x) * -u.uy + (v.E.y - u.E.y) * u.ux); if (o > 0.02 || u.ux * v.ux + u.uy * v.uy > 0 || d > g) continue; if (!best || d < best.d) best = { d, j, X: null }; continue; }
+        const t = ((v.E.x - u.E.x) * v.uy - (v.E.y - u.E.y) * v.ux) / den, w = ((v.E.x - u.E.x) * u.uy - (v.E.y - u.E.y) * u.ux) / den;
+        if (t < -0.02 || w < -0.02 || t > g || w > g) continue; const dd = Math.max(t, w); if (!best || dd < best.d) best = { d: dd, j, X: { x: u.E.x + u.ux * t, y: u.E.y + u.uy * t } }; }
+      const h = isin(u.E, u.ux, u.uy, g, segs, sorgu, new Set([u.i]));
+      if (h && (!best || h.t <= best.d + 0.005)) { out.push({ a: u.E, b: { x: u.E.x + u.ux * h.t, y: u.E.y + u.uy * h.t }, bos: h.t }); don.add(i); return; }
+      if (best) { const v = uc[best.j]; don.add(i); don.add(best.j); if (best.X) out.push({ a: u.E, b: best.X, bos: best.d }, { a: best.X, b: v.E, bos: best.d }); else out.push({ a: u.E, b: v.E, bos: best.d }); }
+    });
+    return out;
+  }
+  /** Duvar açıklıkları: duvarın bittiği yer (iki yüzü aynı hizada biten duvar ucu) ile karşısındaki duvar ucu ya da dik duvar arasındaki boşluk.
+   *  Kapı yayı, kanadı, etiketi aranmaz; yalnız duvar çizgilerine bakılır. */
+  function acikliklar(segs, enAz, enCok, kal) {
+
+    const sorgu = izgara(segs, 1), uc = serbestUclar(segs, sorgu), out = [], ug = new Map();
+    uc.forEach((u, i) => { const k = Math.floor(u.E.x / 0.6) + ',' + Math.floor(u.E.y / 0.6); let l = ug.get(k); if (!l) ug.set(k, l = []); l.push(i); });
+    const gor = new Set();
+    uc.forEach((u, i) => { const gx = Math.floor(u.E.x / 0.6), gy = Math.floor(u.E.y / 0.6); let es = null, et = 9;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of ug.get((gx + a) + ',' + (gy + b)) || []) { if (j === i) continue; const v = uc[j]; if (u.ux * v.ux + u.uy * v.uy < 0.9995) continue;
+        const dx = v.E.x - u.E.x, dy = v.E.y - u.E.y, al = dx * u.ux + dy * u.uy, o = -dx * u.uy + dy * u.ux; if (Math.abs(al) > 0.03 || o < 0.04 || o > 0.6) continue; if (o < et) { et = o; es = v; } }
+      if (!es) return;
+      // pencere camı çizgileri duvar ucu değildir; boyundan kalın kısa çizgi çifti pencere yanağıdır
+      if (segs[u.i].pen && segs[es.i].pen) return; if (et < 0.06) return; if (et > Math.max(0.3, (kal || 0.2) * 1.6) && Math.max(u.L, es.L) < et * 0.6) return;
+      // Duvar ucunun iki yanı boştur: uçlardan dışarı doğru duvar çizgisi gidiyorsa bu bir uç değil, duvarın yüzüdür (duvar içindeki kolon kenarı).
+      // Boyu kısa ve arkası da boş olan parça (iki kapı arasındaki duvar parçası, kolon) da karşı duvara doğru açıklık sayılmaz.
+      { const nx = (es.E.x - u.E.x) / et, ny = (es.E.y - u.E.y) / et, uz = (P, sx, sy) => { const Q = { x: P.x + sx * 0.04, y: P.y + sy * 0.04 }; for (const j of sorgu(Q.x - 0.006, Q.y - 0.006, Q.x + 0.006, Q.y + 0.006)) if (Y.distSeg(Q, segs[j].a, segs[j].b) < 0.005 && Y.distSeg(P, segs[j].a, segs[j].b) < 0.005) return true; return false; };
+        if (uz(u.E, -nx, -ny) || uz(es.E, nx, ny)) return;
+        if (Math.max(u.L, es.L) <= 0.42 && !uz(u.O, -nx, -ny) && !uz(es.O, nx, ny) && !uz(u.O, -u.ux, -u.uy) && !uz(es.O, -u.ux, -u.uy)) return; }
+      const har = new Set([u.i, es.i]);
+      const h1 = isin(u.E, u.ux, u.uy, enCok, segs, sorgu, har), h2 = isin(es.E, u.ux, u.uy, enCok, segs, sorgu, har); if (!h1 || !h2 || Math.abs(h1.t - h2.t) > 0.05) return;
+      const d = Math.min(h1.t, h2.t); if (d < enAz) return;
+      if (h1.dik !== h2.dik && Math.abs(h1.t - h2.t) > 0.02) return;
+      const P = (E, t) => ({ x: E.x + u.ux * t, y: E.y + u.uy * t });
+      const q = [u.E, P(u.E, h1.t), P(es.E, h2.t), es.E], mid = { x: (q[0].x + q[1].x + q[2].x + q[3].x) / 4, y: (q[0].y + q[1].y + q[2].y + q[3].y) / 4 };
+      const kk = Math.round(mid.x * 10) + ',' + Math.round(mid.y * 10); if (gor.has(kk)) return;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) gor.add((Math.round(mid.x * 10) + a) + ',' + (Math.round(mid.y * 10) + b));
+      out.push({ quad: q, w: d, depth: et, ux: u.ux, uy: u.uy, mid, karsi: h1.dik ? 'dik duvar' : 'duvar ucu', kisa: Math.min(u.L, es.L) });
+    });
+    return out;
+  }
+
+  /** Açıklığın içindeki ve çevresindeki çizgilerden kanıt: { yay: kapı nesnesi, pencere: boy oranı, kanat: kanat çizgisi, kiris }. */
+  /** İki komşu parçanın karşılıklı, duvarsız ortak kenarı: { i, j, s0, s1, d } (R'nin i., U'nun j. kenarı). Halkalar saat yönünün tersinedir. */
+  function ortakAcik(R, U, duvarVar) {
+    let en = null; const n = R.length, m = U.length;
+    for (let i = 0; i < n; i++) { const a = R[i], b = R[(i + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.5) continue; const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+      for (let j = 0; j < m; j++) { const c = U[j], e = U[(j + 1) % m], M = Math.hypot(e.x - c.x, e.y - c.y); if (M < 0.5) continue; if (((e.x - c.x) * ux + (e.y - c.y) * uy) / M > -0.998) continue; // karşı yönlü
+        const nn = p => -(p.x - a.x) * uy + (p.y - a.y) * ux, t = p => (p.x - a.x) * ux + (p.y - a.y) * uy, d = -(nn(c) + nn(e)) / 2; if (d < -0.03 || d > 0.6) continue; // U, R'nin dış yanında
+        const s0 = Math.max(0, Math.min(t(c), t(e))), s1 = Math.min(L, Math.max(t(c), t(e))); if (s1 - s0 < 0.6) continue;
+        let duv = 0; const N = Math.max(3, Math.round((s1 - s0) / 0.25)); for (let k = 0; k < N; k++) { const q = s0 + (s1 - s0) * (k + 0.5) / N, P0 = { x: a.x + ux * q, y: a.y + uy * q }; if (duvarVar(P0, ux, uy) || (d > 0.03 && duvarVar({ x: P0.x + uy * d, y: P0.y - ux * d }, ux, uy))) duv++; }
+        const tek = duv > N * 0.25; if (tek && d > 0.03) continue; // iki yüzü olan duvar
+        if (!en || (tek ? 0 : 1) > (en.tek ? 0 : 1) || (tek === en.tek && s1 - s0 > en.s1 - en.s0)) en = { i, j, s0, s1, d, ux, uy, tek }; } }
+    return en;
+  }
+  /** R ile U'yu ortak açık kenardan tek halkaya ekler. */
+  function halkaEkle(R, U, k) {
+    const a = R[k.i], P = t => ({ x: a.x + k.ux * t, y: a.y + k.uy * t }), Q = t => { const p = P(t), d = Math.max(0, k.d); return { x: p.x + k.uy * d, y: p.y - k.ux * d }; };
+    const out = []; for (let q = 0; q <= k.i; q++) out.push(R[q]); out.push(P(k.s0), Q(k.s0)); const m = U.length; for (let q = 1; q <= m; q++) out.push(U[(k.j + q) % m]); out.push(Q(k.s1), P(k.s1)); for (let q = k.i + 1; q < R.length; q++) out.push(R[q]);
+    const t = []; for (const p of out) { const l = t[t.length - 1]; if (!l || Math.hypot(p.x - l.x, p.y - l.y) > 0.004) t.push(p); } if (t.length > 2 && Math.hypot(t[0].x - t[t.length - 1].x, t[0].y - t[t.length - 1].y) < 0.004) t.pop();
+    return t;
+  }
+  /**
+   * Projede alanı yazılı oda parçalanmışsa (geniş geçişte kesilmiş, kolon hizasında bölünmüş) adsız ve duvarsız komşu parçalarla birleştirilir;
+   * yalnız toplam, yazılı alanı parçanın kendisinden belirgin biçimde iyi tutuyorsa. o: { rooms, yazili(r)→m²|null, adli(r)→bool, duvar(p,ux,uy)→bool }
+   * Dönüş: [{ r, parca:[oda], alan, pts }]
+   */
+  /** Birleşen parçaların halkada iki kez geçen ortak kenarlarının toplam boyu (oda çevresinden düşülür). */
+  function yarikBoy(P) {
+    let T = 0; const n = P.length;
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.05) continue; const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+      for (let j = i + 1; j < n; j++) { const c = P[j], e = P[(j + 1) % n], M = Math.hypot(e.x - c.x, e.y - c.y); if (M < 0.05 || ((e.x - c.x) * ux + (e.y - c.y) * uy) / M > -0.998) continue;
+        const nn = p => Math.abs(-(p.x - a.x) * uy + (p.y - a.y) * ux); if (nn(c) > 0.02 || nn(e) > 0.02) continue; const t = p => (p.x - a.x) * ux + (p.y - a.y) * uy, s = Math.min(L, Math.max(t(c), t(e))) - Math.max(0, Math.min(t(c), t(e))); if (s > 0.02) T += 2 * s; } }
+    return T;
+  }
+  function yaziliBirlestir(o) {
+    const alan = P => { let s = 0; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; s += a.x * b.y - b.x * a.y; } return s / 2; };
+    const ccw = P => alan(P) < 0 ? P.slice().reverse() : P.slice(), kul = new Set(), son = [];
+    const L = o.rooms.map(r => ({ r, A: o.yazili(r) })).filter(x => x.A && x.r.area < x.A * 0.93 && x.r.area > x.A * 0.08).sort((a, b) => a.r.area / a.A - b.r.area / b.A);
+    for (const { r, A } of L) { if (kul.has(r)) continue; let P = ccw(r.pts), top = r.area, parca = [], en = null; const den = new Set([r]);
+      let tekVar = false; // tek çizgiyle ayrılmış parça ancak yazılı alanı %2,5 içinde tutturursa katılır
+      for (let tur = 0; tur < 10; tur++) { let sec = null; const b = Y.bbox(P);
+        for (const u of o.ek ? o.rooms.concat(o.ek) : o.rooms) { if (den.has(u) || kul.has(u) || o.adli(u, r) || o.yazili(u)) continue; const c = u.bbox; if (c.x0 > b.x1 + 0.6 || c.x1 < b.x0 - 0.6 || c.y0 > b.y1 + 0.6 || c.y1 < b.y0 - 0.6) continue; if (top + u.area > A * 1.06) continue;
+          const U = ccw(u.pts), k = ortakAcik(P, U, o.duvar); if (!k) continue; const g = (k.s1 - k.s0) * (k.tek ? 0.01 : 1); if (!sec || g > sec.g) sec = { u, U, k, g }; }
+        if (!sec) break; den.add(sec.u); P = halkaEkle(P, sec.U, sec.k); top += sec.u.area + Math.max(0, sec.k.d) * (sec.k.s1 - sec.k.s0); parca = parca.concat(sec.u); if (sec.k.tek) tekVar = true; if (tekVar && Math.abs(top - A) > A * 0.025) continue; if (!en || Math.abs(top - A) < Math.abs(en.top - A)) en = { P: P.slice(), top, parca: parca.slice() }; }
+      if (!en || Math.abs(en.top - A) > A * 0.08 || Math.abs(en.top - A) > Math.abs(r.area - A) * 0.5) continue; const al = Math.abs(alan(en.P)); if (Math.abs(al - en.top) > en.top * 0.05) continue; // halka kendini kesmiş
+      en.parca.forEach(u => kul.add(u)); kul.add(r); son.push({ r, parca: en.parca, alan: al, pts: en.P, yazili: A, yarik: yarikBoy(en.P) }); }
+    return son;
+  }
+  function surguKapilar(kapiSegs, duvar, sorgu, kapilar) {
+    // kapı katmanındaki çizgiler iki duvar arasını boydan boya kapatıyorsa ve yanında dönen kanat yoksa sürgülü kapıdır (paneller birbirinden birkaç cm kaymış çizilir)
+    const G = new Map(), out = [];
+    for (const e of kapiSegs) { let dx = e.b.x - e.a.x, dy = e.b.y - e.a.y; const L = Math.hypot(dx, dy); if (L < 0.25 || L > 3.2) continue; if (dx < -1e-6 || (Math.abs(dx) <= 1e-6 && dy < 0)) { dx = -dx; dy = -dy; } const ux = dx / L, uy = dy / L, ac = Math.round(Math.atan2(uy, ux) / 0.01);
+      const n = -e.a.x * uy + e.a.y * ux, t0 = Math.min(e.a.x * ux + e.a.y * uy, e.b.x * ux + e.b.y * uy); if (!G.has(ac)) G.set(ac, []); G.get(ac).push({ n, t0, t1: t0 + L, ux, uy, m: !!e.m }); }
+    for (const l of G.values()) { l.sort((a, b) => a.n - b.n); const kul = new Set();
+      for (let i = 0; i < l.length; i++) { if (kul.has(i)) continue; const A = l[i], grup = [A]; let t0 = A.t0, t1 = A.t1, deg = true;
+        const aday = []; for (let j = i + 1; j < l.length && l[j].n - A.n <= 0.08; j++) aday.push(j);
+        while (deg) { deg = false; for (const j of aday) { if (kul.has(j) || grup.includes(l[j])) continue; const B = l[j]; if (B.t0 > t1 + 0.05 || B.t1 < t0 - 0.05) continue; grup.push(B); t0 = Math.min(t0, B.t0); t1 = Math.max(t1, B.t1); kul.add(j); deg = true; } }
+        const w = t1 - t0; if (w < 0.6 || w > 3.2 || grup.length < 2) continue;
+        const nk = [...new Set(grup.map(g => Math.round(g.n / 0.01)))]; const n = (Math.min(...grup.map(g => g.n)) + Math.max(...grup.map(g => g.n))) / 2, d = Math.max(0.03, Math.max(...grup.map(g => g.n)) - Math.min(...grup.map(g => g.n))); if (nk.length < 2) continue;
+        // panel: en az biri açıklığın tamamından kısa (kayan kanat), yoksa pencere ya da eşik çizgisidir
+        if (!grup.some(g => g.t1 - g.t0 < w * 0.8 && g.t1 - g.t0 > w * 0.35)) continue;
+        const ux = A.ux, uy = A.uy, pt = t => ({ x: ux * t - uy * n, y: uy * t + ux * n }), a = pt(t0), b = pt(t1);
+        const dik = p => { for (const k of sorgu(p.x - 0.1, p.y - 0.1, p.x + 0.1, p.y + 0.1)) { const q = duvar[k], sx = q.b.x - q.a.x, sy = q.b.y - q.a.y, sl = Math.hypot(sx, sy); if (sl < 0.05 || Math.abs((sx * ux + sy * uy) / sl) > 0.3) continue; const w2 = ((p.x - q.a.x) * sx + (p.y - q.a.y) * sy) / (sl * sl); if (w2 < -0.06 / sl || w2 > 1 + 0.06 / sl) continue; if (Math.abs((p.x - q.a.x) * sy - (p.y - q.a.y) * sx) / sl < 0.07) return true; } return false; };
+        if (!dik(a) || !dik(b)) continue;
+        if ((kapilar || []).some(k => { const c = k.c || k.mid; return c && k.mid && [a, b].some(p => Math.hypot(c.x - p.x, c.y - p.y) < 0.15) && Math.abs(k.w - w) < 0.25; })) continue; // dönen kapının kanadı
+        { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if ((kapilar || []).some(k => { if (!k.mid) return false; const al = (k.mid.x - mx) * ux + (k.mid.y - my) * uy, ac = Math.abs(-(k.mid.x - mx) * uy + (k.mid.y - my) * ux); return Math.abs(al) < (w + k.w) / 2 - 0.1 && ac < 0.3; })) continue; } // aynı boşlukta yayı çizilmiş kapı var: kasa ve kanat çizgileri
+        out.push({ a, b, w, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, ux, uy, depth: d, karsi: 'dik duvar', kisa: 0, quad: [{ x: a.x + uy * d / 2, y: a.y - ux * d / 2 }, { x: b.x + uy * d / 2, y: b.y - ux * d / 2 }, { x: b.x - uy * d / 2, y: b.y + ux * d / 2 }, { x: a.x - uy * d / 2, y: a.y + ux * d / 2 }], kanit: { yay: null, pencere: 0, kanat: null, surgu: true, surguCift: grup.every(g => g.m) } }); } }
+    return out;
+  }
+  function aciklikKaniti(o, izg, kapilar, izg2, duvar, dSorgu) {
+    // geniş "kanat" duvara yapışık gidiyorsa kanat değil, o duvardaki doğramanın çizgisidir (teras korkuluğu camı gibi)
+    const boyunca = (e, L, vx, vy) => { if (!duvar) return false; const mx = (e.a.x + e.b.x) / 2, my = (e.a.y + e.b.y) / 2;
+      for (const i of dSorgu(mx - 0.3, my - 0.3, mx + 0.3, my + 0.3)) { const q = duvar[i], sx = q.b.x - q.a.x, sy = q.b.y - q.a.y, sl = Math.hypot(sx, sy); if (sl < L * 0.5 || Math.abs((sx * vy - sy * vx) / sl) > 0.05) continue; if (Math.abs((mx - q.a.x) * sy - (my - q.a.y) * sx) / sl > 0.2) continue; const w = ((mx - q.a.x) * sx + (my - q.a.y) * sy) / (sl * sl); if (w > 0 && w < 1) return true; } return false; };
+    const k = { yay: null, pencere: 0, kanat: null }, q = o.quad, m = o.mid, D = o.w;
+    for (const d of kapilar || []) { if (!d.mid) continue; if (Math.abs(d.mid.x - m.x) > 2 || Math.abs(d.mid.y - m.y) > 2) continue; const c = d.c || d.mid; const al = (c.x - m.x) * o.ux + (c.y - m.y) * o.uy, ac = Math.abs(-(c.x - m.x) * o.uy + (c.y - m.y) * o.ux); if (Math.abs(al) <= D / 2 + 0.25 && ac <= o.depth / 2 + 0.3 && d.w > D * 0.35) { k.yay = d; break; } }
+    const genis = [null, null]; let tot = 0, kapiTot = 0, penTot = 0, ciftTot = 0; const R = D + 0.3;
+    for (let a = Math.floor(m.x - R); a <= Math.floor(m.x + R); a++) for (let b = Math.floor(m.y - R); b <= Math.floor(m.y + R); b++) for (const e of izg.get(a + ',' + b) || []) {
+      const ex = e.b.x - e.a.x, ey = e.b.y - e.a.y, L = Math.hypot(ex, ey); if (L < 0.05) continue;
+      const c = Math.abs(ex * o.ux + ey * o.uy) / L;
+      const la = p => (p.x - m.x) * o.ux + (p.y - m.y) * o.uy, na = p => -(p.x - m.x) * o.uy + (p.y - m.y) * o.ux;
+      if (c > 0.95) { const s0 = Math.max(-D / 2, Math.min(la(e.a), la(e.b))), s1 = Math.min(D / 2, Math.max(la(e.a), la(e.b))); if (Math.abs((na(e.a) + na(e.b)) / 2) <= o.depth / 2 + 0.03 && s1 > s0) { tot += s1 - s0; if (e.k) kapiTot += s1 - s0; if (e.m) ciftTot += s1 - s0; if (e.p) penTot += s1 - s0; } continue; }
+      // kanat ya da köşegen: boyu açıklık kadar, bir ucu açıklığın yanağında, öbür ucu duvarın dışında
+      if (((L > D * 0.86 && L < D * 1.14) || (L > D * 1.3 && L < D * 1.5 && c > 0.5)) && D <= 2.6 && D >= 0.55 && c < 0.87) for (const [p1, p2] of [[e.a, e.b], [e.b, e.a]]) {
+        const a1 = la(p1), n1 = Math.abs(na(p1)), n2 = Math.abs(na(p2)); if (Math.abs(Math.abs(a1) - D / 2) < 0.09 && n1 < o.depth / 2 + 0.06 && n2 > o.depth / 2 + D * 0.4) { k.kanat = e; break; } }
+      // iki kanatlı kapı: kanat yarım açıklık kadar
+      if (!k.kanat && D > 1 && (L <= 1.35 || !boyunca(e, L, ex / L, ey / L)) && L > D * 0.4 && L < D * 0.62 && c < 0.6) for (const [p1, p2] of [[e.a, e.b], [e.b, e.a]]) if (Math.abs(Math.abs(la(p1)) - D / 2) < 0.12 && Math.abs(na(p1)) < o.depth / 2 + 0.08 && Math.abs(na(p2)) > o.depth / 2 + D * 0.25) { if (L > 1.35) { genis[la(p1) > 0 ? 1 : 0] = e; if (genis[0] && genis[1]) k.kanat = e; } else k.kanat = e; break; } // 1,35 m'den geniş kanat ancak iki yanakta da varsa kabul edilir
+    }
+    // dik duvara ya da uzak duvara bakan açıklıkta yalnız kapı, pencere ve cam katmanlarının çizgileri kanıttır (döşeme, eşya çizgisi değil)
+    if (izg2 && tot >= D * 0.5 && (o.karsi === 'dik duvar' || D > 3.5)) { tot = 0;
+      for (let a = Math.floor(m.x - R); a <= Math.floor(m.x + R); a++) for (let b = Math.floor(m.y - R); b <= Math.floor(m.y + R); b++) for (const e of izg.get(a + ',' + b) || []) {
+        const bilinen = e.k || e.p; const ex = e.b.x - e.a.x, ey = e.b.y - e.a.y, L = Math.hypot(ex, ey); if (L < 0.05 || Math.abs(ex * o.ux + ey * o.uy) / L < 0.95) continue;
+        const la = p => (p.x - m.x) * o.ux + (p.y - m.y) * o.uy, na = p => -(p.x - m.x) * o.uy + (p.y - m.y) * o.ux;
+        const s0 = Math.max(-D / 2, Math.min(la(e.a), la(e.b))), s1 = Math.min(D / 2, Math.max(la(e.a), la(e.b))); if (!bilinen && (L < D - 0.04 || L > D + 0.04 || s1 - s0 < D - 0.04)) continue; // katmanı tanınmayan çizgi iki yanağa tam oturmalı
+        if (Math.abs((na(e.a) + na(e.b)) / 2) <= o.depth / 2 + 0.03 && s1 > s0) tot += s1 - s0; } }
+    // açıklık boyunca kapı katmanında çizgi: sürgülü ya da kanadı çizilmemiş kapı
+    if (kapiTot >= D * 0.5 && kapiTot >= tot * 0.5 && D <= 3) k.surgu = true;
+    if (ciftTot >= D * 0.5 && ciftTot >= kapiTot * 0.9) { k.surguCift = true; if (D > 3 && !k.kanat) k.surgu = true; }
+    if (k.kanat && !k.kanat.k && tot >= D * 1.5 && D < 0.75) k.kanat = null; // dar pencere: yanındaki vitrifiye çizgisi kanat sanılmasın
+    if (tot >= D * 0.5) k.pencere = +(tot / D).toFixed(2); if (penTot >= D * 0.4) k.penKat = true;
+    return k;
+  }
+
+  // ---------------- adsız mekânlar ----------------
+  /** Çokgenin içine sığan en büyük dairenin yarıçapı ve merkezi (ızgara + iki kez sıklaştırma). */
+  function enIc(pts) {
+    const b = Y.bbox(pts); let best = { r: 0, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, w = b.x1 - b.x0, h = b.y1 - b.y0, cx = best.x, cy = best.y;
+    for (let tur = 0; tur < 3; tur++) { const n = tur ? 6 : 12;
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const q = { x: cx - w / 2 + w * (i + 0.5) / (n + 1), y: cy - h / 2 + h * (j + 0.5) / (n + 1) }; if (!Y.inPoly(q, pts)) continue; const r = Y.distToBoundary(q, pts); if (r > best.r) best = { r, x: q.x, y: q.y }; }
+      cx = best.x; cy = best.y; w /= 5; h /= 5; }
+    return best;
+  }
+  /** Oda adından mekân türü (denetim ve yazılı/yazısız karşılaştırma için). */
+  function adTuru(ad) {
+    const n = Y.norm(String(ad || '')).replace(/^\s*[A-Z0-9.,]{1,5}\s*-\s*\d{1,3}[A-Z]?\s+/, '');
+    if (/ASANSOR|(^|\s)ASN\b|ELEVATOR|LIFT/.test(n)) return 'asansor';
+    if (/MERDIVEN|(^|\s)MRD|STAIR|SAHANLIK/.test(n)) return 'merdiven';
+    if (/HAVA BOSLUGU|AYDINLIK|GALERI BOS|ISIKLIK|(^|\s)H\.?B\.?(\s|$)/.test(n)) return 'havabosluk';
+    if (/SAFT|BACA/.test(n)) return 'saft';
+    if (/BALKON|TERAS|VERANDA|LOGIA|LOJYA/.test(n)) return 'balkon';
+    if (/MUTFAK|KITCHEN|CAY OCAGI/.test(n)) return 'mutfak';
+    if (/BANYO|(^|[^A-Z])WC([^A-Z]|$)|TUVALET|DUS|LAVABO|LVB|LWB|BATH|TOILET/.test(n)) return 'islak';
+    if (/YATAK|EBEVEYN|COCUK|YURT ODA|OGR|KISILIK ODA|BEDROOM/.test(n)) return 'yatak';
+    if (/SALON|OTURMA|LIVING/.test(n)) return 'salon';
+    if (/HOL|KORIDOR|ANTRE|GIRIS|FUAYE|LOBI|CORRIDOR|HALL|KAT$/.test(n)) return 'hol';
+    return 'oda';
+  }
+  const TUR_AD = { asansor: 'Asansör kuyusu', merdiven: 'Merdiven', havabosluk: 'Hava boşluğu', saft: 'Şaft', balkon: 'Balkon', mutfak: 'Mutfak', islak: 'Islak hacim', yatak: 'Yatak odası', salon: 'Salon', hol: 'Hol', oda: 'Oda', depo: 'Depo' };
+  const ESYA = [
+    ['yatak', /YATAK|\bBED|KARYOLA|DOUBLE ?BED|SINGLE ?BED|QUEEN|KING ?SIZE|KOMIDIN|GARDIROP|WARDROBE/],
+    ['klozet', /KLOZET|TOILET|\bWC\b|TUVALET|ALATURKA|HELA|REZERVUAR|PISUVAR|URINAL|BIDE/],
+    ['lavabo', /LAVABO|WASHBASIN|BASIN|LVB|LWB/],
+    ['dus', /(^|[^A-Z])DUS([^A-Z]|$)|DUSAKABIN|DUS TEKNE|SHOWER|KUVET|BATHTUB|\bBATH|JAKUZI/],
+    ['evye', /EVYE|EVIYE|SINK|BANKO/], ['ocak', /OCAK|STOVE|COOK|FIRIN|OVEN|DAVLUMBAZ|ASPIRATOR/], ['buzdolabi', /BUZDOLAB|FRIDGE|REFRIG|BULASIK|DISHWASH/],
+    ['koltuk', /KOLTUK|KANEPE|SOFA|COUCH|BERJER|ARMCHAIR|\bTV\b|TELEVIZYON/], ['masa', /MASA|TABLE|DESK|SANDALYE|CHAIR/],
+    ['asansor', /ASANSOR|ELEVATOR|LIFT/], ['merdiven', /MERDIVEN|STAIR/], ['araba', /ARABA|\bCAR\b|OTOMOBIL|ARAC/]
+  ];
+  /** Mekânın içindeki çizimlerden kanıt toplar: eşya blokları (ad ya da biçim), basamaklar, çapraz çizgiler, tezgâh, yatak. */
+  /** Adı boşluk olan mekân (döşemesi, tavanı yapılmaz): hava boşluğu, şaft, baca, asansör kuyusu. "Asansör holü", "şaft odası" boşluk değildir. */
+  function boslukTuru(ad, kod) {
+    let n = Y.norm(String(ad || '')); if (kod) n = n.replace(Y.norm(String(kod)), ''); n = n.replace(/[^A-Z0-9. ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!n || /HOL|ODA|DAIRE|MAKINE|KORIDOR|ONU|MERDIVEN|SAHANLIK/.test(n)) return null;
+    if (/^(ENGELLI |HASTA |YUK |SEDYE |SERVIS )?(ASANSOR|ASN\.?|LIFT)( KUYUSU| BOSLUGU| KABINI)?( ?\d{1,2})?$/.test(n)) return 'asansor';
+    if (/^(HAVA|HAVALANDIRMA|AYDINLIK|GALERI|ISIK) ?(BOSLUGU|BOS\.?|BOSL\.?|B\.?)?( ?\d{1,2})?$|^H\.? ?B\.?( ?\d{1,2})?$|^AYDINLIK$|^ISIKLIK$/.test(n)) return 'havabosluk';
+    if (/(^| )(SAFT|SAFTI|BACA|BACASI)( ?\d{1,2})?$/.test(n)) return 'saft';
+    return null;
+  }
+  function icerik(f, ic, roleOf, inserts) {
+    const k = { esya: {}, basamak: 0, capraz: false, kabin: null, yatak: [], tezgah: 0, gozler: 0, sayi: 0, notlar: [] };
+    const ekle = (ad, not) => { k.esya[ad] = (k.esya[ad] || 0) + 1; if (not && k.notlar.length < 6 && !k.notlar.includes(not)) k.notlar.push(not); };
+    const blok = new Map(), cizgi = [], dikd = [], daire = [];
+    const cizgiEkle = (a, b, layer) => { const L = Math.hypot(b.x - a.x, b.y - a.y); if (L >= 0.05) cizgi.push({ a, b, L, layer }); };
+    for (const p of ic) { const r = roleOf(p.layer), nl = Y.norm(p.layer);
+      if (p.t === 'text' || p.t === 'dim') continue; k.sayi++;
+      if (p.ins) { let b = blok.get(p.ins.id); if (!b) blok.set(p.ins.id, b = { ad: Y.norm(p.ins.name || ''), kat: nl, pr: [] }); b.pr.push(p); }
+      if (p.t === 'seg') cizgiEkle(p.a, p.b, p.layer);
+      else if (p.t === 'circle') daire.push({ c: p.c, r: p.r });
+      else if (p.pts && p.t !== 'hatch' && p.t !== 'arc') { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) cizgiEkle(p.pts[i], p.pts[i + 1], p.layer); if (p.closed) cizgiEkle(p.pts[n - 1], p.pts[0], p.layer);
+        if ((p.closed || (n === 5 && Math.hypot(p.pts[0].x - p.pts[4].x, p.pts[0].y - p.pts[4].y) < 0.01)) && n >= 4 && n <= 9) { const o = dondurulmusKutu(p.pts); if (Math.abs(Y.polyArea(p.pts)) > o.w * o.h * 0.88) dikd.push(Object.assign(o, { p })); } }
+      if (/BASAMAK/.test(nl) || r === 'stair') k.stairKat = (k.stairKat || 0) + 1;
+    }
+    // bloklar: önce ad, sonra katman adı, en son biçim
+    for (const b of blok.values()) { const e = ESYA.find(q => q[1].test(b.ad)) || ESYA.find(q => q[1].test(b.kat)); if (e) { ekle(e[0]); continue; } const pts = []; for (const p of b.pr) { if (p.pts) pts.push(...p.pts); else if (p.a) pts.push(p.a, p.b); } if (pts.length < 3) continue; const o = dondurulmusKutu(pts, b.pr); dikd.push(Object.assign(o, { blok: b })); }
+    for (const p of ic) if (!p.ins && p.t !== 'text') { const nl = Y.norm(p.layer); if (/VITRIFIYE|SIHHI|KLOZET|LAVABO|SANITARY|PLUMB/.test(nl)) { k.vitr = (k.vitr || 0) + 1; } }
+    // adı anlamsız bloklar ve dağınık çizgiler: birbirine değen çizgiler tek parça sayılır, boyuna ve eğrisine bakılır
+    { const P = []; for (const b of blok.values()) { const pts = [], dr = []; let eg = 0; for (const p of b.pr) { if (p.pts) pts.push(...p.pts); else if (p.a) pts.push(p.a, p.b); if (p.t === 'arc' || p.t === 'circle' || p.t === 'spline' || p.t === 'ellipse' || (p.pts && p.pts.length > 9)) eg++; if (p.t === 'circle') dr.push(p); } if (pts.length > 1) P.push({ pts, eg, n: b.pr.length, dr, pr: b.pr, blok: b, kat: b.kat }); }
+      const gev = ic.filter(p => !p.ins && p.t !== 'text' && p.t !== 'dim' && p.t !== 'hatch').map(p => ({ p, b: Y.bbox(p.pts || [p.a, p.b]) })).filter(o => Math.max(o.b.x1 - o.b.x0, o.b.y1 - o.b.y0) <= 1.9);
+      if (gev.length && gev.length < 1500) for (const g of Y.clusterBoxes(gev.map(o => o.b), 0.01)) { const L = g.members.map(i => gev[i].p), pts = [], dr = []; let eg = 0; for (const p of L) { pts.push(...(p.pts || [p.a, p.b])); if (p.t === 'arc' || p.t === 'circle' || p.t === 'spline' || p.t === 'ellipse' || (p.pts && p.pts.length > 9)) eg++; if (p.t === 'circle') dr.push(p); } P.push({ pts, eg, n: L.length, dr, pr: L, kat: Y.norm(L[0].layer) }); }
+      k.vit = { klozet: 0, lavabo: 0, dus: 0, kuvet: 0 }; k.kanepe = 0;
+      const vm = { klozet: 0, lavabo: 0, dus: 0, kuvet: 0 };
+      for (const q of P) { const o = dondurulmusKutu(q.pts, q.pr), en = Math.min(o.w, o.h), boy = Math.max(o.w, o.h); const mob = /MOBILYA|FURN|KOLTUK|OTURMA/.test(q.kat || '');
+        // kanepe: 0,6–1,05 m derin, 1,1–2,6 m uzun, duvara dayalı
+        if (en >= 0.58 && en <= 1.08 && boy >= 1.1 && boy <= 2.6 && q.n >= 6 && !/ISLAK|VITRIF|SIHHI/.test(q.kat || '') && Math.min(...q.pts.map(t => Y.distToBoundary(t, f.pts))) < 0.35 && !q.dr.some(c => c.r > 0.02)) k.kanepe++;
+        const V = mob ? vm : k.vit; if (en < 0.27 || boy > 2) continue;
+        const duv = Math.min(...q.pts.filter((_, i) => i % Math.max(1, Math.floor(q.pts.length / 60)) === 0).map(t => Y.distToBoundary(t, f.pts))); if (duv > (f.area <= 4 ? 0.5 : 0.16)) continue; // duvara dayalı olmayan (sandalye, sehpa); küçük hacimde (tuvalet) taş ortada olabilir
+        k.parca = k.parca || []; k.parca.push({ x: o.x, y: o.y, en, boy, eg: q.eg });
+        if (q.dr.filter(c => c.r >= 0.04 && c.r <= 0.14).length >= 4 && boy < 1) { k.gozler = 4; continue; }
+        if (q.eg && en >= 0.28 && en <= 0.48 && boy >= Math.max(0.5, en * 1.2) && boy <= 0.8) V.klozet++;
+        else if (q.eg && en >= 0.3 && en <= 0.6 && boy >= 0.34 && boy <= 0.75) V.lavabo++;
+        else if (en >= 0.65 && en <= 0.9 && boy >= 1.35 && boy <= 1.9 && q.eg) V.kuvet++;
+        else if (en >= 0.68 && boy <= 1.15 && boy < en * 1.35 && q.n <= 30) V.dus++; }
+      // mobilya katmanındaki parçalar: klozet biçimi de varsa vitrifiye sayılır (sandalye, puf değil)
+      if (vm.klozet && (vm.lavabo || vm.dus || vm.kuvet || k.vit.lavabo || f.area < 3.6)) for (const t in vm) k.vit[t] += vm[t]; }
+    // yatak: 0,85–2,1 × 1,85–2,3 m dikdörtgen, bir kısa kenarında yastık (0,3–0,8 × 0,25–0,55)
+    for (const d of dikd) { const en = Math.min(d.w, d.h), boy = Math.max(d.w, d.h); const bl = d.blok && boy <= 2.8; if (en < 0.8 || (en > 2.2 && !bl) || boy < 1.8 || (boy > 2.4 && !bl)) continue;
+      const ys = dikd.filter(q => q !== d && Math.min(q.w, q.h) >= 0.2 && Math.min(q.w, q.h) <= 0.6 && Math.max(q.w, q.h) >= 0.35 && Math.max(q.w, q.h) <= 0.95 && Math.hypot(q.x - d.x, q.y - d.y) < boy / 2 && Math.hypot(q.x - d.x, q.y - d.y) > boy * 0.22);
+      let yastik = ys.length; if (!yastik && d.blok) { const q = d.blok.pr.filter(p => p.pts && p.pts.length >= 4).map(p => dondurulmusKutu(p.pts)).filter(o => Math.min(o.w, o.h) >= 0.2 && Math.min(o.w, o.h) <= 0.6 && Math.max(o.w, o.h) >= 0.35 && Math.max(o.w, o.h) <= 0.95); yastik = q.length; if (!yastik && en <= 2.75 && boy <= 2.8 && !/MASA|TABLE/.test(d.blok.ad)) { // yastığı yay ve çizgiyle çizilmiş yatak bloğu: eğriler kısa kenarlardan birinde toplanır
+          const eg = d.blok.pr.filter(p => p.t === 'arc' || (p.pts && p.pts.length > 9)).map(p => Y.bbox(p.pts)).map(b => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 })); if (eg.length >= 3 && en >= 0.85 && boy >= 1.85) { const cx = eg.reduce((a, q) => a + q.x, 0) / eg.length, cy = eg.reduce((a, q) => a + q.y, 0) / eg.length; if (Math.hypot(cx - d.x, cy - d.y) > boy * 0.2) yastik = 1; } } }
+      const std = !yastik && d.blok && en >= 0.85 && en <= 2.05 && boy >= 1.85 && boy <= 2.15; // yastığı seçilemeyen ama yatak ölçüsünde blok
+      if (std && !k.yatakMi) k.yatakMi = { en, boy };
+      if (yastik && !k.yatak.some(y => Math.hypot(y.x - d.x, y.y - d.y) < 0.8)) k.yatak.push({ x: d.x, y: d.y, en, boy }); }
+    // ocak: aynı karede 4 göz; lavabo/evye: 0,35–0,9 m kutu içinde daire ya da elips
+    { const kg = daire.filter(c => c.r >= 0.04 && c.r <= 0.13); for (const c of kg) { const g = kg.filter(o => Math.hypot(o.c.x - c.c.x, o.c.y - c.c.y) < 0.55); if (g.length >= 4 && g.length <= 12) { k.gozler = 4; break; } } }
+    // basamak: 24–34 cm arayla dizilmiş, boyu 0,7–3 m, birbirine paralel en az 5 çizgi
+    { const adim = cizgi.filter(c => c.L >= 0.7 && c.L <= 3.2); const yon = new Map();
+      for (const c of adim) { let t = Math.atan2(c.b.y - c.a.y, c.b.x - c.a.x); if (t < 0) t += Math.PI; if (t > Math.PI - 0.02) t = 0; const kk = Math.round(t / 0.035); let l = yon.get(kk); if (!l) yon.set(kk, l = []); l.push(c); }
+      for (const l of yon.values()) { if (l.length < 5) continue; const c0 = l[0], ux = (c0.b.x - c0.a.x) / c0.L, uy = (c0.b.y - c0.a.y) / c0.L; const P = l.map(c => ({ o: -(c.a.x - c0.a.x) * uy + (c.a.y - c0.a.y) * ux, m: ((c.a.x + c.b.x) / 2 - c0.a.x) * ux + ((c.a.y + c.b.y) / 2 - c0.a.y) * uy })).sort((a, b) => a.o - b.o);
+        for (let i = 0; i < P.length; i++) { let n = 1, son = P[i].o, ad = null; const sira = []; for (let j = i + 1; j < P.length; j++) if (Math.abs(P[j].m - P[i].m) <= 0.45) sira.push(P[j].o);
+          // çift çizilen basamak burnu (5 cm'ye kadar) tek sayılır; arada başka sıklıkta çizgi varsa (ızgara, bank, tarama) basamak değildir
+          for (const o1 of sira) { const g = o1 - son; if (g < 0.055) continue; if (g >= 0.23 && g <= 0.36 && (ad === null || Math.abs(g - ad) < 0.045)) { n++; ad = ad === null ? g : ad; son = o1; } else break; }
+          if (n > k.basamak) { k.basamak = n; const g = ad || 0.28, uz = l.map(c => c.L).sort((a, b) => a - b)[l.length >> 1], ay = new Set(P.map(q => Math.round(q.o / (g * 0.6)) + ':' + Math.round(q.m / 0.6)));
+            k.basamakAlan = Math.min(ay.size, 60) * g * uz; k.basamakYon = { ux, uy, L: uz, o0: P[0].o, o1: P[P.length - 1].o, hiza: [...new Set(P.map(q => Math.round(q.o * 100) / 100))], P: { x: c0.a.x, y: c0.a.y } }; } } } }
+    // çapraz: mekânın iki köşegeni (boşluk, şaft işareti)
+    { const bb = Y.bbox(f.pts), D = Math.hypot(bb.x1 - bb.x0, bb.y1 - bb.y0); const cap = cizgi.filter(c => c.L > D * 0.55 && c.L < D * 1.1 && Math.abs(c.b.x - c.a.x) > 0.12 && Math.abs(c.b.y - c.a.y) > 0.12);
+      for (let i = 0; i < cap.length && !k.capraz; i++) for (let j = i + 1; j < cap.length; j++) { const u = cap[i], v = cap[j], s1 = (u.b.y - u.a.y) / (u.b.x - u.a.x), s2 = (v.b.y - v.a.y) / (v.b.x - v.a.x); if (s1 * s2 < 0 && Math.hypot((u.a.x + u.b.x - v.a.x - v.b.x) / 2, (u.a.y + u.b.y - v.a.y - v.b.y) / 2) < D * 0.2) { k.capraz = true; break; } }
+      if (!k.capraz && cap.length === 1 && k.sayi <= 6) k.tekCapraz = true; }
+    // asansör kabini: 0,8–2,6 m kutu, mekânın %35–88'i
+    for (const d of dikd) { const A = d.w * d.h, en = Math.min(d.w, d.h), boy = Math.max(d.w, d.h); if (en >= 0.75 && boy <= 2.8 && A > f.area * 0.33 && A < f.area * 0.9 && f.area < 9) { k.kabin = d; break; } }
+    // tezgâh: duvara 55–65 cm paralel, en az 1,2 m çizgi
+    { let L = 0; k.tezgahParca = 0; for (const c of cizgi) { if (c.L < 1.0) continue; const m = { x: (c.a.x + c.b.x) / 2, y: (c.a.y + c.b.y) / 2 }; const d = kenaraParalel(m, c, f.pts); if (d < 0.5 || d > 0.7) continue; if (c.L > L) L = c.L;
+        const ux = (c.b.x - c.a.x) / c.L, uy = (c.b.y - c.a.y) / c.L; let n = 0; for (const q of k.parca || []) { const al = (q.x - m.x) * ux + (q.y - m.y) * uy, ac = Math.abs(-(q.x - m.x) * uy + (q.y - m.y) * ux); if (Math.abs(al) < c.L / 2 && ac < d - 0.08 && Y.distToBoundary(q, f.pts) < d) n++; } if (n > k.tezgahParca) k.tezgahParca = n; } k.tezgah = L; }
+    return k;
+  }
+  /** Bir çizginin çokgende kendine paralel en yakın kenara uzaklığı. */
+  function kenaraParalel(m, c, pts) { let best = 9; const ux = (c.b.x - c.a.x) / c.L, uy = (c.b.y - c.a.y) / c.L;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.6 || Math.abs((b.x - a.x) * uy - (b.y - a.y) * ux) / L > 0.05) continue; const t0 = (a.x - m.x) * ux + (a.y - m.y) * uy, t1 = (b.x - m.x) * ux + (b.y - m.y) * uy; if (Math.min(t0, t1) > 0.2 || Math.max(t0, t1) < -0.2) continue; const d = Math.abs(-(a.x - m.x) * uy + (a.y - m.y) * ux); if (d < best) best = d; }
+    return best; }
+  /** Noktaların en uzun kenar doğrultusundaki sınır kutusu: merkez, en, boy. */
+  /** Döndürülmüş en küçük kutu. pr verilirse yön yalnız gerçek kenarlardan seçilir (farklı çizgilerin uçları arasından değil). */
+  function dondurulmusKutu(pts, pr) {
+    const K = []; const kn = (a, b) => { const d = Math.hypot(b.x - a.x, b.y - a.y); if (d > 0.01) K.push({ d, ux: (b.x - a.x) / d, uy: (b.y - a.y) / d }); };
+    if (pr) { for (const p of pr) { if (p.t === 'seg') kn(p.a, p.b); else if (p.pts && p.t !== 'arc' && p.t !== 'circle' && p.t !== 'text') { const n = p.pts.length; for (let i = 0; i + 1 < n; i++) kn(p.pts[i], p.pts[i + 1]); if (p.closed) kn(p.pts[n - 1], p.pts[0]); } } }
+    else for (let i = 0; i + 1 < pts.length; i++) kn(pts[i], pts[i + 1]);
+    K.sort((a, b) => b.d - a.d); const yon = pr ? K.slice(0, 5) : K.slice(0, 1); if (pr || !yon.length) yon.push({ ux: 1, uy: 0 }); let en = null;
+    for (const { ux, uy } of yon) { let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (const p of pts) { const a = p.x * ux + p.y * uy, b = -p.x * uy + p.y * ux; if (a < a0) a0 = a; if (a > a1) a1 = a; if (b < b0) b0 = b; if (b > b1) b1 = b; }
+      const am = (a0 + a1) / 2, bm = (b0 + b1) / 2, A = (a1 - a0) * (b1 - b0); if (!en || A < en.A * 0.98) en = { w: a1 - a0, h: b1 - b0, x: am * ux - bm * uy, y: am * uy + bm * ux, A }; }
+    return en; }
+
+  /** Mekân türünü kanıtlarla puanlar. o: { area, r (en büyük iç daire), kapi, pencere, gecis, disPay, kolonMax, ic }.
+   *  Dönüş: { tur, ad, guven, kanit: [...] }. */
+  function turBul(o) {
+    const yatakVar = o.ic.yatak.length || o.ic.esya.yatak; const P = {}, N = {}; const ver = (t, p, not) => { P[t] = (P[t] || 0) + p; if (not) (N[t] = N[t] || []).push(not); };
+    const k = o.ic, e = k.esya, f2 = v => Y.fmt(v), genis = 2 * o.r, sec = [];
+    const kapiNot = o.kapi ? `${o.kapi} kapı` : 'kapısı yok', penNot = o.pencere ? `${o.pencere} pencere` : 'penceresi yok';
+    if (e.asansor) ver('asansor', 8, 'asansör çizimi');
+    if (k.kabin && !o.pencere && !k.yatak.length && k.basamak < 5) ver('asansor', o.area >= 1.55 && o.area <= 7.5 && !o.kapi ? 7.5 : o.area >= 1.8 && o.area <= 7.5 && o.kapi === 1 ? 4.5 : 1, `içinde ${f2(k.kabin.w)}×${f2(k.kabin.h)} m kabin kutusu`);
+    if (e.merdiven && k.basamak >= 3) ver('merdiven', 5, 'merdiven bloğu');
+    const azPay = k.basamak >= 5 && o.area > 14 && (k.basamakAlan || 0) * 1.4 < o.area * 0.25 && o.pencere; // salonun içindeki dubleks merdiveni
+    const damMi = o.area > 60 && (k.basamakAlan || 0) * 1.4 < o.area * 0.2; // teras ya da çatı döşemesindeki merdiven çıkışı
+    if (k.basamak >= 5) ver('merdiven', azPay || damMi ? 1 : 8 + Math.min(3, (k.basamak - 5) * 0.3), `${k.basamak} paralel basamak çizgisi`);
+    else if ((k.stairKat || 0) >= 6) ver('merdiven', 4, 'merdiven katmanındaki çizgiler');
+    if (!o.kapi && !o.gecis && o.asnKapi && o.area >= 1.6 && o.area <= 8 && genis >= 1.05) ver('asansor', 7, `kanatsız ${f2(o.asnKapi)} m kapı boşluğu hole açılıyor`);
+    if (o.islakPen) ver('havabosluk', 2, `${o.islakPen} iç pencere bu boşluğa açılıyor`);
+    if (!o.kapi && !o.gecis) {
+      const buyuk = o.area > Math.max(1.0, (o.kolonMax || 0) * 1.3);
+      if (buyuk) ver('havabosluk', 5, `kapısı yok, alanı (${f2(o.area)} m²) en büyük kolondan (${f2(o.kolonMax || 0)} m²) büyük`); else ver('saft', 5, `kapısı yok, küçük kapalı alan (${f2(o.area)} m²)`);
+      if (k.capraz) ver(buyuk ? 'havabosluk' : 'saft', 3, 'çapraz boşluk işareti');
+      if (k.sayi > 25 && !k.capraz) { ver('havabosluk', -2); ver('saft', -1); }
+    } else if (k.capraz && o.area < 12) ver(o.area > 1.5 ? 'havabosluk' : 'saft', 4, 'çapraz boşluk işareti');
+    if (o.parapet) ver('balkon', 6, 'dışa açık, parapet/korkuluk çizgisiyle çevrili');
+    else if (o.disPay > 0.45 && (o.disInce === undefined || o.disInce > 0.3) && genis < 3 && !o.pencere && o.kapi >= 1 && !e.klozet) ver('balkon', 2.5, `kenarının %${Math.round(o.disPay * 100)}'i dışarıda`);
+    const kl = e.klozet || 0, lv = e.lavabo || 0, du = e.dus || 0;
+    { const v = k.vit || {}, sn = (v.klozet || 0) + (v.lavabo || 0); if (!kl && !lv && !k.gozler && !e.ocak && !yatakVar && !k.tezgahParca && k.kanepe < 2 && o.area <= (v.klozet ? 14 : 8)) { if (sn >= 2 || (sn && (v.dus || v.kuvet)) || (sn && o.area <= 3.6)) ver('islak', 6, [v.klozet ? v.klozet + ' klozet' : '', v.lavabo ? v.lavabo + ' lavabo' : '', v.dus ? 'duş teknesi' : '', v.kuvet ? 'küvet' : ''].filter(Boolean).join(', ') + ' biçiminde çizim'); else if (sn) ver('islak', 2.5, 'duvara dayalı vitrifiye biçiminde çizim'); } }
+    if (kl) ver('islak', 6, 'klozet çizimi'); if (du) ver('islak', 5, 'duş ya da küvet çizimi'); if (lv) ver('islak', kl || du ? 2 : 3, 'lavabo çizimi'); if (k.vitr && !kl && !lv && !du) ver('islak', 4, 'vitrifiye katmanında çizim');
+    if (e.evye) ver('mutfak', 4, 'evye çizimi'); if (e.ocak || k.gozler) ver('mutfak', 5.5, 'ocak çizimi'); if (e.buzdolabi) ver('mutfak', 3, 'buzdolabı ya da bulaşık makinesi çizimi'); if (k.tezgah >= 1.4 && !kl && !yatakVar) ver('mutfak', k.tezgahParca ? (k.kanepe >= 2 ? 4 : 6.5) : 1.2, `duvar boyunca 60 cm derinlikte ${f2(k.tezgah)} m tezgâh çizgisi${k.tezgahParca ? ', içinde evye/ocak biçiminde çizim' : ''}`);
+    const yn = Math.max(k.yatak.length, e.yatak || 0); if (yn && o.area >= 5.5) ver('yatak', 6, k.yatak.length ? `${k.yatak.length} yatak (${f2(k.yatak[0].en)}×${f2(k.yatak[0].boy)} m)` : 'yatak çizimi');
+    if (!yn && k.yatakMi && o.area >= 6 && !e.masa) ver('yatak', 0.8, `yatak ölçüsünde blok (${f2(k.yatakMi.en)}×${f2(k.yatakMi.boy)} m)`);
+    if (!e.koltuk && k.kanepe >= 2 && !yn && o.area >= 9) ver('salon', 5, `${k.kanepe} kanepe ya da koltuk biçiminde çizim`);
+    if (e.koltuk) ver('salon', 3 + (o.area > 14 ? 1.5 : 0), 'koltuk çizimi'); if (e.masa && o.area > 14) ver('salon', 0.5);
+    if (o.area < 0.9 && !kl && !lv && !(k.vit && (k.vit.klozet || k.vit.lavabo))) ver('saft', 5, `çok küçük kapalı alan (${f2(o.area)} m²)`);
+    const uzun = o.perim > 0 ? (o.area / (genis * genis)) : 1;
+    if (o.kapi + (o.gecis || 0) >= 3) ver('hol', Math.min(5, 1.5 + (o.kapi + (o.gecis || 0)) * 0.7) - (o.pencere ? 1.5 : 0), `${o.kapi} kapı${o.gecis ? ' ve ' + o.gecis + ' geçiş' : ''} açılıyor`);
+    if (!o.pencere && o.kapi + (o.gecis || 0) >= 2 && uzun > 2.2 && genis < 3.2) ver('hol', 2, `dar ve uzun (${f2(genis)} m geniş), penceresiz`);
+    if (o.kapi >= 2 && !o.pencere && genis < 2.6 && o.area < 25) ver('hol', 1.5, `${o.kapi} kapı, penceresiz`);
+    if (o.kapi === 1 && !o.gecis && !o.pencere && o.area < 12 && k.sayi <= 2) ver('depo', o.area < 6 ? 2.5 : 1.8, 'tek kapılı, penceresiz, içi boş');
+    if (o.pencere && o.kapi) ver('oda', 1.6, `${kapiNot}, ${penNot}`);
+    ver('oda', 1);
+    for (const t in P) sec.push([t, P[t]]); sec.sort((a, b) => b[1] - a[1]);
+    const [t, p] = sec[0], p2 = sec[1] ? sec[1][1] : 0; let ad = TUR_AD[t];
+    if (t === 'islak') ad = du || (k.vit && (k.vit.dus || k.vit.kuvet)) || o.area >= 3.2 ? 'Banyo' : kl || (k.vit && k.vit.klozet) ? 'WC' : 'Lavabo'; if (t === 'salon' && P.mutfak > 3) ad = 'Salon ve mutfak'; if (t === 'merdiven' && o.kapi >= 3 && o.area > 14) ad = 'Merdiven ve kat holü';
+    const kanit = (N[t] || []).slice(0, 3); if (t !== 'hol' && t !== 'oda' && t !== 'havabosluk' && t !== 'saft') kanit.push(kapiNot); if (!kanit.length) kanit.push(kapiNot, penNot);
+    return { tur: t, ad, guven: +Math.max(0.3, Math.min(0.95, 0.35 + p * 0.06 + (p - p2) * 0.05)).toFixed(2), kanit, puan: P };
+  }
+
+  /** Merdivenin bulunduğu mekân hol ile tek parçaysa ilk ya da son basamak çizgisinden ikiye ayırır. kapiN: kapı yan noktaları.
+   *  Dönüş: { merdiven, hol } çokgenleri ya da null. */
+  function merdivenAyir(f, k, kapiN, kirp) {
+    const b = k.basamakYon; if (!b || k.basamak < 5) return null; const nx = -b.uy, ny = b.ux; let en = null;
+    // çok kollu merdivende kollar farklı hizada biter: her basamak hizası denenir, kapısız kalan en büyük parça merdivendir
+    const L = []; for (const o of b.hiza) { L.push([o, 1], [o, -1]); }
+    for (const [o, sg] of L) { const P = { x: b.P.x + nx * (o - sg * 0.02), y: b.P.y + ny * (o - sg * 0.02) };
+      const M = Y.cleanPoly(kirp(f.pts, P, nx * sg, ny * sg)), H = Y.cleanPoly(kirp(f.pts, P, -nx * sg, -ny * sg)); if (M.length < 3 || H.length < 3) continue;
+      const am = Math.abs(Y.polyArea(M)), ah = Math.abs(Y.polyArea(H)); if (ah < 2 || am < k.basamakAlan * 0.7 || am < 3) continue;
+      const km = kapiN.filter(p => Y.inPoly(p, M)).length, kh = kapiN.filter(p => Y.inPoly(p, H)).length; if (km > 0 || kh < 1 || (kh < 2 && ah < 8)) continue; if (b.hiza.filter(q => (q - o) * sg >= -0.03).length < b.hiza.length * 0.8) continue; if (!en || am > en.am) en = { merdiven: M, hol: H, am, ah }; }
+    return en; }
+  /** Aynı kapılardan ulaşılan odalar bir dairedir: mutfağı ve ıslak hacmi olan dairede eşyası çizilmemiş odaların en büyüğü salon, ötekiler yatak odası
+   *  sayılır (düşük güvenle). L: [{ t: turBul sonucu, area, kom: [{ o, tur }] }] */
+  function daireTahmini(L) {
+    const gor = new Set();
+    for (const b of L) { if (gor.has(b) || !b.t || /merdiven|asansor|havabosluk|saft/.test(b.t.tur)) continue; const G = [], q = [b]; gor.add(b);
+      while (q.length) { const c = q.pop(); G.push(c); for (const k of c.kom || []) { if (!k.o || k.tur === 'pencere' || gor.has(k.o) || !k.o.t || /merdiven|asansor|havabosluk|saft/.test(k.o.t.tur)) continue; gor.add(k.o); q.push(k.o); } }
+      if (G.length < 4 || G.length > 40 || !G.some(c => c.t.tur === 'mutfak') || !G.some(c => c.t.tur === 'islak')) continue;
+      const penli = G.filter(c => c.ek && c.ek.pencere).length >= 3; // yatak odası ve salon penceresiz olmaz
+      const od = G.filter(c => c.t.tur === 'oda' && c.area >= 7 && !(penli && c.ek && !c.ek.pencere)).sort((a, c) => c.area - a.area); if (!od.length) continue;
+      const salonVar = G.some(c => c.t.tur === 'salon');
+      od.forEach((c, i) => { const s0 = !salonVar && i === 0 && c.area >= 14; if (!s0 && c.area > 32) return; c.t.tur = s0 ? 'salon' : 'yatak'; c.t.ad = s0 ? 'Salon' : 'Yatak ya da oturma odası'; c.t.guven = 0.55; c.t.kanit.unshift(s0 ? `mutfağı ve banyosu olan ${G.length} mekânlık dairenin eşyasız en büyük odası` : `mutfağı ve banyosu olan ${G.length} mekânlık dairenin odası`); });
+    }
+  }
+
+  return { yaziliBirlestir, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
+});

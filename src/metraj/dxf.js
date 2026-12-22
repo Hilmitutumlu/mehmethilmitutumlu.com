@@ -50,6 +50,7 @@
         .replace(/[{}]/g, '')
         .replace(/\u0000/g, '');
     }
+    s = s.replace(/\^J/g, '\n').replace(/\^M/g, '').replace(/\^I/g, ' '); // denetim karakterleri: satır sonu, sekme
     return s.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
   }
 
@@ -130,15 +131,95 @@
 
   // ---------- varlık okuyucular ----------
   function common(g) {
-    let layer = '0', handle = '', color = 256, invisible = false, paper = false;
+    let layer = '0', handle = '', color = 256, invisible = false, paper = false, lt;
     for (const [c, v] of g) {
       if (c === 8) layer = v.trim();
+      else if (c === 6) { const t = v.trim(); if (t && !/^bylayer$/i.test(t)) lt = ltName(t); }
       else if (c === 5) handle = v.trim();
       else if (c === 62) color = parseInt(v, 10);
       else if (c === 60) invisible = parseInt(v, 10) === 1;
       else if (c === 67) paper = parseInt(v, 10) === 1;
     }
-    return { layer, handle, color, invisible, paper };
+    const o = { layer, handle, color, invisible, paper };
+    if (lt !== undefined) o.lt = lt; // çizgi tipi yalnız katmandan farklıysa yazılır
+    return o;
+  }
+  // çizgi tipi adları az sayıda ve çok tekrarlı: tek kopya tutulur
+  const LTN = new Map();
+  function ltName(t) { const k = t.toUpperCase(); let v = LTN.get(k); if (!v) LTN.set(k, v = k); return v; }
+
+  /** NURBS eğrisi (de Boor): düğüm, ağırlık ve kontrol noktalarından gerçek eğri noktaları. */
+  function splinePoints(deg, knots, ctrl, w) {
+    const n = ctrl.length, p = Math.max(1, Math.min(deg || 3, n - 1));
+    if (n < 2) return ctrl;
+    if (!knots || knots.length < n + p + 1) { // düğüm yoksa uçlardan geçen eşit aralıklı düğüm
+      knots = []; for (let i = 0; i < n + p + 1; i++) knots.push(i <= p ? 0 : i >= n ? n - p : i - p);
+    }
+    const t0 = knots[p], t1 = knots[n];
+    if (!(t1 > t0)) return ctrl;
+    const spans = new Set(); for (let i = p; i < n; i++) if (knots[i + 1] > knots[i] + 1e-12) spans.add(i);
+    const per = p === 1 ? 1 : n > 200 ? 3 : 8, out = [];
+    const at = (t, k) => {
+      const d = [];
+      for (let j = 0; j <= p; j++) { const c = ctrl[j + k - p], ww = (w && w[j + k - p]) || 1; d.push([c.x * ww, c.y * ww, ww]); }
+      for (let r = 1; r <= p; r++) for (let j = p; j >= r; j--) {
+        const a = knots[j + k - p], b = knots[j + 1 + k - r], q = b > a ? (t - a) / (b - a) : 0;
+        d[j] = [d[j - 1][0] * (1 - q) + d[j][0] * q, d[j - 1][1] * (1 - q) + d[j][1] * q, d[j - 1][2] * (1 - q) + d[j][2] * q];
+      }
+      return { x: d[p][0] / d[p][2], y: d[p][1] / d[p][2], bulge: 0 };
+    };
+    for (const k of spans) for (let i = 0; i < per; i++) out.push(at(knots[k] + (knots[k + 1] - knots[k]) * i / per, k));
+    const last = Math.max(...spans); out.push(at(t1, last));
+    return out;
+  }
+  /** Yalnız uyum noktaları verilmiş eğri: noktalardan geçen yumuşak eğri (Catmull-Rom). */
+  function fitPoints(f, closed) {
+    if (f.length < 3) return f;
+    const n = f.length, g = i => closed ? f[(i + n) % n] : f[Math.max(0, Math.min(n - 1, i))], out = [], m = closed ? n : n - 1;
+    const per = n > 200 ? 2 : 6;
+    for (let i = 0; i < m; i++) { const a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2);
+      for (let k = 0; k < per; k++) { const t = k / per, t2 = t * t, t3 = t2 * t;
+        const h = q => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3);
+        out.push({ x: h('x'), y: h('y'), bulge: 0 }); } }
+    if (!closed) out.push({ x: f[n - 1].x, y: f[n - 1].y, bulge: 0 });
+    return out;
+  }
+
+  /**
+   * MLINE (çoklu çizgi): duvarı tek nesneyle, iki ya da daha çok paralel çizgi olarak çizer. Her köşede gönye yönü (13)
+   * ve her çizgi için gönye boyunca uzaklık ile kesikler (74/41) yazılıdır. Çizgiler tek tek, uçlar kapaklı döner.
+   */
+  function readMline(g) {
+    const base = common(g), V = []; let cur = null, el = null;
+    for (const [c, v] of g) {
+      if (c === 11) { cur = { x: num(v), y: 0, dx: 0, dy: 0, mx: 0, my: 0, els: [] }; el = null; V.push(cur); }
+      else if (!cur) continue;
+      else if (c === 21) cur.y = num(v); else if (c === 12) cur.dx = num(v); else if (c === 22) cur.dy = num(v);
+      else if (c === 13) cur.mx = num(v); else if (c === 23) cur.my = num(v);
+      else if (c === 74) { el = []; cur.els.push(el); } else if (c === 41 && el) el.push(num(v));
+      else if (c === 75) el = null;
+    }
+    const flag = parseInt(first(g, 71, '0'), 10) || 0, closed = !!(flag & 2), n = V.length, out = [];
+    const merkez = () => [Object.assign({}, base, { type: 'POLY', src: 'MLINE', verts: V.map(q => ({ x: q.x, y: q.y, bulge: 0 })), closed })];
+    if (n < 2) return [];
+    const ne = Math.min(...V.map(q => q.els.length));
+    if (!ne || !V.every(q => q.mx || q.my)) return merkez();
+    const P = (q, e) => { const o = q.els[e][0] || 0; return { x: q.x + q.mx * o, y: q.y + q.my * o }; };
+    const line = (a, b) => { if (Math.hypot(b.x - a.x, b.y - a.y) > 1e-9) out.push(Object.assign({}, base, { type: 'LINE', src: 'MLINE', a, b })); };
+    const m = closed ? n : n - 1;
+    for (let i = 0; i < m; i++) {
+      const u = V[i], w = V[(i + 1) % n];
+      for (let e = 0; e < ne; e++) {
+        const a = P(u, e), b = P(w, e), L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-9) continue;
+        const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, k = u.els[e], at = t => ({ x: a.x + ux * t, y: a.y + uy * t });
+        if (k.length <= 2) { line(a, b); continue; }
+        for (let j = 1; j < k.length; j += 2) { const s = Math.max(0, k[j]), t = j + 1 < k.length ? Math.min(L, k[j + 1]) : L; if (t > s + 1e-9) line(at(s), at(t)); } // kesikler (MLEDIT)
+      }
+    }
+    if (!closed && ne > 1) for (const [q, k] of [[V[0], 16], [V[n - 1], 32]]) { void k; // uç kapağı: en dıştaki iki çizgi arası
+      let lo = 0, hi = 0; for (let e = 1; e < ne; e++) { if ((q.els[e][0] || 0) < (q.els[lo][0] || 0)) lo = e; if ((q.els[e][0] || 0) > (q.els[hi][0] || 0)) hi = e; }
+      if (lo !== hi) line(P(q, lo), P(q, hi)); }
+    return out.length ? out : merkez();
   }
 
   function first(g, code, d) { for (const [c, v] of g) if (c === code) return v; return d; }
@@ -178,11 +259,14 @@
         const p = { x: f(10), y: f(20) };
         // ekleme noktasından yaklaşık metin merkezine kaydır
         const col = (ap - 1) % 3, row = Math.floor((ap - 1) / 3);
-        const lines = cleanText(t, true).split('\n').length;
-        const cx = p.x + (col === 0 ? w / 2 : col === 2 ? -w / 2 : 0) * (w ? 1 : 0);
-        const cy = p.y + (row === 0 ? -hgt * lines / 2 : row === 2 ? hgt * lines / 2 : 0);
-        const dx = f(11), dy = f(21);
-        const drot = (dx || dy) ? Math.atan2(dy, dx) * 180 / Math.PI : f(50);
+        // yazının kendi genişliği: sarma genişliği (kod 41) çoğu zaman yazıdan çok daha büyüktür (3 m yerine 149 m olabilir)
+        const sat = cleanText(t, true).split('\n'), lines = sat.length;
+        const est = Math.max(...sat.map(l => l.length)) * hgt * 0.6, orta = /\\pxq?[cr]|\\px[^;]*q[crj]/.test(t);
+        const we = w ? (orta ? w : Math.min(w, est)) : est;
+        const drot = (f(11) || f(21)) ? Math.atan2(f(21), f(11)) * 180 / Math.PI : f(50);
+        const ox = col === 0 ? we / 2 : col === 2 ? -we / 2 : 0, oy = row === 0 ? -hgt * lines / 2 : row === 2 ? hgt * lines / 2 : 0;
+        const ra = drot * Math.PI / 180, ca = Math.cos(ra), sa = Math.sin(ra);
+        const cx = p.x + ox * ca - oy * sa, cy = p.y + ox * sa + oy * ca;
         // çizim için: ekleme noktası, bağlama (1–9), sarma genişliği, satır aralığı katsayısı
         return Object.assign(base, { type: 'TEXT', src: 'MTEXT', p: { x: cx, y: cy }, h: hgt, rot: 0, drot, al: [w ? 0.5 : col / 2, 0.5], mt: { p, ap, w, ls: f(44, 1) || 1 }, text: cleanText(t, true) });
       }
@@ -221,18 +305,25 @@
           else if (c === 11) fit.push({ x: num(v), y: 0, bulge: 0 });
           else if (c === 21 && fit.length) fit[fit.length - 1].y = num(v);
         }
-        const flag = parseInt(first(g, 70, '0'), 10) || 0;
-        const verts = fit.length >= 2 ? fit : ctrl;
-        return Object.assign(base, { type: 'POLY', src: 'SPLINE', verts, closed: !!(flag & 1), approx: true });
+        const flag = parseInt(first(g, 70, '0'), 10) || 0, closed = !!(flag & 1);
+        const knots = [], w = []; for (const [c, v] of g) { if (c === 40) knots.push(num(v)); else if (c === 41) w.push(num(v, 1)); }
+        const verts = ctrl.length >= 2 ? splinePoints(parseInt(first(g, 71, '3'), 10) || 3, knots, ctrl, w) : fitPoints(fit, closed);
+        return Object.assign(base, { type: 'POLY', src: 'SPLINE', verts, closed, approx: true });
       }
-      case 'MLINE': {
-        const verts = [];
-        for (const [c, v] of g) {
-          if (c === 11) verts.push({ x: num(v), y: 0, bulge: 0 });
-          else if (c === 21 && verts.length) verts[verts.length - 1].y = num(v);
-        }
-        const flag = parseInt(first(g, 71, '0'), 10) || 0;
-        return Object.assign(base, { type: 'POLY', src: 'MLINE', verts, closed: !!(flag & 2) });
+      case 'ACAD_TABLE': // tablo: görünümü adsız bloktadır (mahal listesi, lejant, doğrama tablosu)
+        return Object.assign(base, { type: 'INSERT', src: 'TABLE', name: first(g, 2, '').trim(), p: { x: f(10), y: f(20) }, sx: 1, sy: 1, rot: 0, cols: 1, rows: 1, dc: 0, dr: 0, ez: 1, attribs: [] });
+      case '3DFACE': {
+        const q = [0, 1, 2, 3].map(i => ({ x: f(10 + i), y: f(20 + i), bulge: 0 })).filter((a, i, A) => !A.slice(0, i).some(b => Math.hypot(a.x - b.x, a.y - b.y) < 1e-9));
+        return q.length >= 2 ? Object.assign(base, { type: 'POLY', src: '3DFACE', verts: q, closed: q.length > 2 }) : null;
+      }
+      case 'MULTILEADER': { // oklu not: yalnız yazısı
+        let i = g.findIndex(([c, v]) => c === 300 && /CONTEXT_DATA/.test(v)); if (i < 0) return null;
+        let t = '', p = null, h = 0, son = false;
+        for (; i < g.length && !son; i++) { const [c, v] = g[i];
+          if (c === 304 && !/^[A-Z_]+\{$/.test(v.trim()) && !t) { t = v; for (let j = i + 1; j < Math.min(g.length, i + 14); j++) if (g[j][0] === 12) { p = { x: num(g[j][1]), y: num((g[j + 1] || [0, 0])[1]) }; break; } }
+          else if (c === 41 && !h && !t) h = num(v); else if (c === 302 || c === 301) son = true; }
+        const text = cleanText(t, true); if (!text || !p) return null;
+        return Object.assign(base, { type: 'TEXT', src: 'MULTILEADER', p, h: h || 1, rot: 0, al: [0, 1], text });
       }
       case 'DIMENSION': {
         // ölçü: tanım noktaları, ölçülen değer (42) ve yazı (1); geometri *D bloğunda (çizilmez)
@@ -384,6 +475,7 @@
         if (t && c.lastInsert && !(flags & 1) && t.text) c.lastInsert.attribs.push(t);
         return;
       }
+      if (type === 'MLINE') { for (const e of readMline(g)) if (!e.paper || c.blockCtx) c.target.push(e); c.lastInsert = null; return; }
       const e = type === 'HATCH' ? readHatch(g) : readEntity(type, g);
       if (!e) return;
       if (e.paper && !c.blockCtx) return; // kağıt alanı
@@ -420,7 +512,7 @@
           if (nm !== null) {
             const col = parseInt(first(g, 62, '7'), 10);
             const flags = parseInt(first(g, 70, '0'), 10) || 0;
-            layers[nm.trim()] = { color: Math.abs(col), off: col < 0, frozen: !!(flags & 1) };
+            layers[nm.trim()] = { color: Math.abs(col), off: col < 0, frozen: !!(flags & 1), lt: ltName((first(g, 6, 'CONTINUOUS') || 'CONTINUOUS').trim()) };
           }
         }
         return;
@@ -430,6 +522,7 @@
           closeBlock();
           const nm = (first(g, 2, '') || '').trim();
           curBlock = { name: nm, base: { x: num(first(g, 10, 0)), y: num(first(g, 20, 0)) }, entities: [], layer: (first(g, 8, '0') || '0').trim() };
+          if ((parseInt(first(g, 70, '0'), 10) || 0) & 4) curBlock.xref = (first(g, 1, '') || nm).trim(); // dış dosyaya bağlı (XREF)
           ctx = newCtx(curBlock.entities, true);
           return;
         }
@@ -529,7 +622,7 @@
     return P.finish();
   }
 
-  const api = { parse, parseBytes, createParser, createByteDecoder, decodeBytes, cleanText, bulgeToPoints, bulgeLength, arcPoints };
+  const api = { parse, parseBytes, createParser, createByteDecoder, decodeBytes, cleanText, splinePoints, fitPoints, bulgeToPoints, bulgeLength, arcPoints };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajDXF = api;
 })(typeof window !== 'undefined' ? window : globalThis);

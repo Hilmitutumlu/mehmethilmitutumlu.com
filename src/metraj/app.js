@@ -14,7 +14,7 @@
   const S = {
     fileName: '', fileKey: '', doc: null, prep: null, model: null, res: null,
     roles: {}, unit: 'cm', mode: 'auto', H: NaN, doorH: 2.1, winH: 1.5, t: 0.15, yanak: 0.10, yanakDuvar: true, sade: true,
-    roomOv: {}, itemMove: {}, planOv: {}, sel: null, view: null, colorOf: {}
+    roomOv: {}, itemMove: {}, planOv: {}, tesOv: {}, sel: null, view: null, colorOf: {}
   };
 
   const TUR = { on: false, i: 0, el: null };
@@ -43,7 +43,7 @@
       if (kayit) {
         if (S.model && S.fileName === f.name) {
           const t = S.tur || {};
-          Object.assign(kayit, { durum: 'tamam', tur: t.ad || '', turK: t.tur, blok: t.blok, grup: t.grup || 'Diğer', oda: S.model.rooms.length, kat: S.model.plans.length, kalip: (S.model.kalip && S.model.kalip.plans || []).length, mode: S.model.mode });
+          Object.assign(kayit, { durum: 'tamam', tur: t.ad || '', turK: t.tur, blok: t.blok, grup: t.grup || 'Diğer', oda: S.model.rooms.length, kat: S.model.plans.length, kalip: (S.model.kalip && S.model.kalip.plans || []).length, mode: S.model.mode, kalem: S.model.tesisat ? S.model.tesisat.satir.length : 0 });
         } else kayit.durum = 'okunamadı';
         topluCiz();
       }
@@ -61,7 +61,7 @@
       h += `<div class="toplu-grup"><b>${escH(g)}</b><ul>`;
       xs.forEach(x => {
         const i = TOPLU.liste.indexOf(x);
-        const ayr = x.durum === 'tamam' ? `${escH(x.tur)}${x.blok ? ' · ' + escH(x.blok) + ' Blok' : ''} · ${x.mode === 'kalip' ? x.kalip + ' kalıp/temel planı' : x.oda + ' oda, ' + x.kat + ' kat planı'}` : escH(x.durum);
+        const ayr = x.durum === 'tamam' ? `${escH(x.tur)}${x.blok ? ' · ' + escH(x.blok) + ' Blok' : ''} · ${x.mode === 'kalip' ? x.kalip + ' kalıp/temel planı' : x.mode === 'tesisat' ? x.kalem + ' kalem' : x.oda + ' oda, ' + x.kat + ' kat planı'}` : escH(x.durum);
         h += `<li><button type="button" class="linklike" data-toplu="${i}">${escH(x.ad)}</button> <small>${ayr}</small></li>`;
       });
       h += '</ul></div>';
@@ -293,7 +293,7 @@
       S.roles = Object.assign({}, info.roles);
       S.unit = info.unitInfo.unit;
       if (req.pdf) { S.unit = 'm'; Object.assign(S.roles, req.pdf.roller || {}); }
-      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.finAd = {}; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
+      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.katRep = {}; S.tesOv = {}; S.altlik = false; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.finAd = {}; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
       // bu dosya için daha önce yapılan düzeltmeler
       try { applySaved(JSON.parse(localStorage.getItem(S.fileKey) || 'null')); } catch (_) { /* yok say */ }
       S.doorH = parseNum(localStorage.getItem(LS + 'doorH')) || 2.1;
@@ -320,7 +320,7 @@
         }
       }
       busy(false);
-      let okMsg = (S.model.mode === 'kalip' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`);
+      let okMsg = (S.model.mode === 'tesisat' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Tesisat projesi: ${S.model.tesisat.gorunum.filter(v => v.say).length} pafta, ${S.model.tesisat.satir.length} kalem okundu.` : S.model.mode === 'kalip' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`);
       if (req.pdf) okMsg += ' ' + pdfNot(req.pdf);
       msg(okMsg, 'ok');
       pdfKutu(req.pdf);
@@ -338,6 +338,8 @@
         S.H = hs[Math.floor(hs.length / 2)];
       } else if (S.savedH > 0) {
         S.H = S.savedH;
+      } else if (S.model.tesisat && S.model.tesisat.satir.length) {
+        S.H = 3; // tesisat metrajı kat yüksekliğine bağlı değildir; sorulmaz
       } else {
         S.H = await askHeight(plans.length ? missing.map(pl => pl.name) : null);
       }
@@ -379,7 +381,7 @@
       if (saved.mode) S.mode = saved.mode;
     } else if (saved.roles) S.legacyRoles = true;
     if (saved.unit) S.unit = saved.unit;
-    S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {};
+    S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {}; S.katRep = saved.katRep || {}; S.tesOv = saved.tesOv || {};
     S.manual = Array.isArray(saved.manual) ? saved.manual : [];
     S.blokMal = saved.blokMal || {};
     S.donatiOff = saved.donatiOff || {};
@@ -446,7 +448,7 @@
   }
   function workState() {
     const userRoles = {}; Object.keys(S.roles || {}).forEach(l => { if (!S.prep || !S.prep.roles || S.roles[l] !== S.prep.roles[l]) userRoles[l] = S.roles[l]; });
-    return { rolesV: 2, roles: userRoles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, H: S.H };
+    return { rolesV: 2, roles: userRoles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, katRep: S.katRep, tesOv: S.tesOv, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, H: S.H };
   }
   $('#katH').addEventListener('change', e => {
     const v = parseNum(e.target.value);
@@ -493,7 +495,7 @@
   let buildSeq = 0;
   async function buildOnly() {
     const my = ++buildSeq;
-    const m = window.MetrajEngine.expandItems(await ENG.build({ unit: S.unit, roles: S.roles, mode: S.mode }, p => busy(true, p)));
+    const m = window.MetrajEngine.expandItems(await ENG.build({ unit: S.unit, roles: S.roles, mode: S.mode, altlik: !!S.altlik, katRep: S.katRep || {} }, p => busy(true, p)));
     if (my !== buildSeq) { const e = new Error('eski'); e.code = 'STALE'; throw e; }
     S.model = m;
   }
@@ -510,17 +512,20 @@
     w.innerHTML = ws.map(t => `<li>${escH(t)}</li>`).join('');
     renderPlans();
     renderChecks();
+    oturumaEkle();
     renderPlan();
     recompute();
+    renderBirlesik();
   }
 
   function recompute() {
     if (!S.model) return;
-    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, fayansH: S.fayansH || 0, kural: S.kural || 'oto', onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove }, S.roles);
+    S.res = C.compute(S.model, { H: S.H, t: S.t, yanak: S.yanak, yanakDuvar: S.yanakDuvar, supH: S.supH, fayansH: S.fayansH || 0, kural: S.kural || 'oto', onlyExplicit: S.sade, plans: S.planOv, doorH: S.doorH, winH: S.winH, rooms: S.roomOv, itemMove: S.itemMove, tesisat: S.tesOv }, S.roles);
     { const po = id => { const k = (S.model.plans || []).findIndex(p => p.id === id); return k < 0 ? 999 : k; };
       S.res.rooms.sort((a, b) => po(a.plan) - po(b.plan) || (a.code ? 0 : 1) - (b.code ? 0 : 1) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true })); }
     { const kb = $('#kuralBilgi'), K = S.res.kural; if (kb && K) { kb.textContent = K.oto ? K.ad : ''; kb.title = (K.oto ? K.why + ' · ' : '') + K.not; } }
     renderRooms();
+    renderTesisat();
     renderKalip();
     renderDonati();
     renderDuvar();
@@ -540,12 +545,18 @@
     const box = $('#katlar');
     const pls = S.model.plans || [];
     if (!pls.length) { box.innerHTML = ''; return; }
-    box.innerHTML = `<table><thead><tr><th>Kat planı</th><th>Oda</th><th>Döşeme kotu</th><th>Kat yüksekliği (m)</th><th>Nereden</th></tr></thead><tbody>${pls.map(pl => {
+    box.innerHTML = `<table><thead><tr><th>Kat planı</th><th>Oda</th><th>Döşeme kotu</th><th>Kat yüksekliği (m)</th><th title="Aynı çizilmiş katlar tek paftadaysa (2.,3. kat, normal kat) kaç kat sayılacağı">Kaç kat</th><th>Nereden</th></tr></thead><tbody>${pls.map(pl => {
       const ov = S.planOv[pl.id] && S.planOv[pl.id].H;
       return `<tr><td>${escH(pl.name)}</td><td>${pl.rooms.length}</td><td>${pl.kotPair ? fmtKot(pl.kotPair[0]) + ' / ' + fmtKot(pl.kotPair[1]) : fmtKot(pl.kot)}</td>
         <td><input type="text" inputmode="decimal" data-plan="${pl.id}" value="${ov ? fmtIn(ov) : (pl.H ? fmtIn(pl.H) : '')}" placeholder="${fmtIn(S.H)}"></td>
+        <td>${pl.kopyaOf ? '<small>aynı pafta</small>' : `<input type="number" min="1" max="60" step="1" data-krep="${pl.id}" value="${pl.katSay || 1}" aria-label="Kaç kat">`}</td>
         <td class="note">${escH(ov ? 'elle girildi' : pl.H ? pl.Hsrc : 'bulunamadı, üstteki kat yüksekliği kullanılıyor')}</td></tr>`;
     }).join('')}</tbody></table><p class="hint">Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı (${fmt(S.t)} m). Kotlar planlardaki kot yazılarından okunur; çift yazılan kotlarda (kaba/bitmiş) küçük olan alınır.</p>`;
+    box.querySelectorAll('input[data-krep]').forEach(inp => inp.addEventListener('change', () => {
+      const id = inp.dataset.krep, v = Math.round(parseNum(inp.value)), pl = pls.find(q => q.id === id); S.katRep = S.katRep || {};
+      if (v >= 1 && v <= 60 && !(pl && v === pl.katOto)) S.katRep[id] = v; else delete S.katRep[id];
+      save(); rebuild();
+    }));
     box.querySelectorAll('input[data-plan]').forEach(inp => inp.addEventListener('change', () => {
       const id = inp.dataset.plan, v = parseNum(inp.value);
       const pl = pls.find(q => q.id === id);
@@ -567,6 +578,64 @@
       ${rdi.length ? `<strong>Ölçü çizgisi ile oda kenarı farklı</strong><ul>${li(rdi.slice(0, 30), 'bad')}${rdi.length > 30 ? `<li>… ve ${rdi.length - 30} oda daha</li>` : ''}</ul>` : ''}
       ${ch.dimIssues.length ? `<strong>Elle değiştirilmiş ölçü yazıları</strong><ul>${li(ch.dimIssues.slice(0, 30), 'bad')}${ch.dimIssues.length > 30 ? `<li>… ve ${ch.dimIssues.length - 30} ölçü daha</li>` : ''}</ul>` : ''}
     </div>`;
+  }
+
+  // ---------------- katlar üst üste: 3 boyutlu denetim, mimari ile statiğin karşılaştırması ----------------
+  const OTURUM = []; // bu oturumda açılan dosyaların katları (yalnız kolon yerleri); mimari ve statik ayrı dosyalardaysa karşılaştırmak için
+  const K3 = { aci: 35, ara: 1 };
+  function oturumaEkle() {
+    const B = S.model && S.model.birlesik; if (!B || !B.kat.some(k => k.kolon.length >= 4)) return;
+    const k = { dosya: S.fileName, tur: B.tur, kat: B.kat.map(q => ({ id: q.id, ad: q.ad, kot: q.kot, kotTahmin: q.kotTahmin, H: q.H, kolon: q.kolon, L: [], oda: [] })) };
+    const i = OTURUM.findIndex(o => o.dosya === k.dosya); if (i >= 0) OTURUM[i] = k; else OTURUM.push(k);
+  }
+  /** Mimari ve statik dosyalardan aynı binaya ait olanlar: kolonların çoğu üst üste geliyorsa aynı binadır. */
+  function dosyaKarsilastir() {
+    const B = window.MetrajBirlesik, son = []; if (!B) return son;
+    for (const m of OTURUM) if (m.tur === 'mimari') for (const s of OTURUM) if (s.tur === 'statik') {
+      const r = B.karsilastir(m.kat.map(k => Object.assign({}, k, { kolon: k.kolon.map(z => Object.assign({}, z)) })), s.kat); const iyi = r.hiza.filter(h => h.kolon >= 6 && h.kolon >= 0.6 * h.kolonN || h.kolon >= 4 && h.kolon === h.kolonN);
+      if (iyi.length) son.push({ m, s, hiza: iyi, bulgu: r.bulgu.filter(b => iyi.some(h => h.alt === b.kat)) }); }
+    return son;
+  }
+  function kat3B(B) {
+    const K = B.kat.filter(k => k.bagli); if (K.length < 2) return '';
+    const rm = new Map(); S.model.rooms.forEach(r => { if (!r.off && r.pts && r.pts.length > 2) { if (!rm.has(r.plan)) rm.set(r.plan, []); rm.get(r.plan).push(r); } });
+    const kt = K.map(k => ({ k, P: (rm.get(k.id) || []).map(r => ({ r, p: r.pts.map(q => [q.x - k.ox, q.y - k.oy]) })), C: k.kolon.map(z => [z.x - k.ox, z.y - k.oy, z.w, z.h]) }));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const gen = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+    kt.forEach(q => { q.P.forEach(o => o.p.forEach(p => gen(p[0], p[1]))); q.C.forEach(c => gen(c[0], c[1])); }); if (!(x1 > x0)) return '';
+    const a = K3.aci * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - x0, y1 - y0), W = 680, sc = (W - 40) / R, EG = 0.45;
+    // kat aralığı: gerçek kot farkı, katlar birbirini örtmesin diye açılır
+    const z = [0]; for (let i = 1; i < K.length; i++) z.push(z[i - 1] + Math.max(2.5, Math.min(6, K[i].kot - K[i - 1].kot || 3)) * sc * K3.ara * Math.max(1, 0.3 * R / 3.2 / Math.sqrt(K.length)));
+    const top = z[z.length - 1], Hh = R * sc * EG + top + 40, Y0 = Hh - 20 - R * sc * EG / 2;
+    const pr = (x, y, h) => { const u = x - mx, v = y - my; return (W / 2 + (u * ca - v * sa) * sc).toFixed(1) + ',' + (Y0 - (u * sa + v * ca) * sc * EG - h).toFixed(1); };
+    let g = '';
+    const isaret = []; (B.bulgu || []).forEach((b, i) => (b.yer || []).slice(0, 20).forEach(q => { const j = kt.findIndex(o => q.x > o.k.b.x0 - 1 && q.x < o.k.b.x1 + 1 && q.y > o.k.b.y0 - 1 && q.y < o.k.b.y1 + 1); if (j >= 0) isaret.push({ j, x: q.x - kt[j].k.ox, y: q.y - kt[j].k.oy, onem: b.onem, i }); }));
+    kt.forEach((q, i) => {
+      if (i) g += '<g stroke="#0f766e" stroke-width=".8" opacity=".45">' + q.C.map(c => { const e = kt[i - 1].C.find(d => Math.abs(d[0] - c[0]) < 0.6 && Math.abs(d[1] - c[1]) < 0.6); if (!e) return ''; const p = pr(e[0], e[1], z[i - 1]).split(','), r = pr(c[0], c[1], z[i]).split(','); return `<line x1="${p[0]}" y1="${p[1]}" x2="${r[0]}" y2="${r[1]}"/>`; }).join('') + '</g>';
+      g += '<g fill="#eef4ff" fill-opacity=".82" stroke="#64748b" stroke-width=".6">' + q.P.map(o => `<polygon points="${o.p.map(p => pr(p[0], p[1], z[i])).join(' ')}"${o.r.boslukTur || (o.r.tahmin && o.r.tahmin.bosluk) ? ' fill="#fde68a"' : ''}><title>${escH(o.r.autoName || '')}</title></polygon>`).join('') + '</g>';
+      g += '<g fill="#0f766e">' + q.C.map(c => `<polygon points="${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(e => pr(c[0] + e[0] * c[2] / 2, c[1] + e[1] * c[3] / 2, z[i])).join(' ')}"/>`).join('') + '</g>';
+      g += isaret.filter(m => m.j === i).map(m => { const p = pr(m.x, m.y, z[i]).split(','); return `<circle cx="${p[0]}" cy="${p[1]}" r="${m.onem > 1 ? 6 : 4}" fill="${m.onem > 2 ? '#dc2626' : m.onem > 1 ? '#ea580c' : '#ca8a04'}" stroke="#fff" stroke-width="1.5" data-bul="${m.i}" style="cursor:pointer"/>`; }).join('');
+      g += `<text x="6" y="${(Y0 - z[i]).toFixed(1)}" font-size="12" fill="#334155" stroke="#fff" stroke-width="3" paint-order="stroke">${escH(q.k.ad.slice(0, 26))}</text>`; });
+    return `<svg viewBox="0 0 ${W} ${Hh.toFixed(0)}" role="img" aria-label="Katlar üst üste, 3 boyutlu görünüm" style="width:100%;max-height:560px">${g}</svg>`;
+  }
+  function bulguGoster(b) { const y = (b.yer || []).slice(); if (!y.length) return; S.hl = { ad: 'denetim', pts: y }; renderHighlight(); const q = C.bbox(y); zoomTo([{ x: q.x0 - 4, y: q.y0 - 4 }, { x: q.x1 + 4, y: q.y1 + 4 }]); planEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  function renderBirlesik() {
+    const box = $('#katBindir'); if (!box) return; const B = S.model && S.model.birlesik; const D = dosyaKarsilastir().filter(d => d.m.dosya === S.fileName || d.s.dosya === S.fileName); S.dosyaDenetim = D;
+    const n = B ? B.kat.filter(k => k.bagli).length : 0; if (!B || (n < 2 && !D.length)) { box.innerHTML = ''; return; }
+    const uy = B.bulgu.filter(b => b.onem > 1), bil = B.bulgu.filter(b => b.onem < 2), nd = D.reduce((a, d) => a + d.bulgu.length, 0), tum = uy.length + nd;
+    const li = (b, i, sinif, h) => `<li class="${sinif}">${escH(b.metin)}${b.tahmin ? ' <small>(mekân adı tahmin)</small>' : ''}${(b.yer || []).length ? ` <button type="button" class="linklike" data-${h}="${i}">planda göster</button>` : ''}</li>`;
+    let h = `<div class="kontrol"><h3>Katlar üst üste ${tum ? `· ${tum} nokta kontrol edilmeli` : '· uyumsuzluk bulunmadı'}</h3>`;
+    if (n > 1) { const hz = B.hiza.filter(q => q.iyi), kk = hz.reduce((a, q) => a + q.kolon, 0), kn = hz.reduce((a, q) => a + q.kolonN, 0);
+      h += `<p class="hint">${n} kat, ${kn ? 'ortak kolonlarından' : 'ortak duvarlarından'} üst üste oturtuldu${kn ? ` (${kn} kolonun ${kk} tanesi tam üst üste)` : ''}. Yeşil çizgiler alttaki kolonla üstteki kolonu bağlar; kırmızı ve turuncu noktalar tutmayan yerlerdir.</p><div id="kat3b">${kat3B(B)}</div>
+      <div class="kat3b-ayar"><label>Çevir <input type="range" id="k3aci" min="0" max="355" step="5" value="${K3.aci}"></label> <label>Kat arası <input type="range" id="k3ara" min="0.4" max="2.4" step="0.1" value="${K3.ara}"></label></div>`; }
+    if (uy.length) h += `<ul>${B.bulgu.map((b, i) => b.onem > 1 ? li(b, i, 'bad', 'bul') : '').join('')}</ul>`;
+    if (bil.length) h += `<details${uy.length ? '' : ' open'}><summary>Katlar arasındaki farklar (${bil.length})</summary><ul>${B.bulgu.map((b, i) => b.onem < 2 ? li(b, i, '', 'bul') : '').join('')}</ul></details>`;
+    D.forEach((d, j) => { h += `<strong>Mimari ile statik karşılaştırması</strong><p class="hint">${escH(d.m.dosya)} ile ${escH(d.s.dosya)}: ${d.hiza.map(q => `${escH(q.alt)} ↔ ${escH(q.ust)}, ${q.kolonN} kolonun ${q.kolon} tanesi aynı yerde`).join('; ')}.</p>${d.bulgu.length ? `<ul>${d.bulgu.map((b, i) => li({ metin: b.metin, yer: d.m.dosya === S.fileName ? b.yer : b.yerS }, j + ':' + i, 'bad', 'dos')).join('')}</ul>` : '<ul><li class="good">Mimari ile statikte kolon yerleri ve kesitleri aynı.</li></ul>'}`; });
+    if (!D.length && n > 1) h += `<p class="hint">${B.tur === 'statik' ? 'Mimari projeyi' : 'Statik projeyi'} de yüklerseniz ikisinin kolonları karşılaştırılır.</p>`;
+    box.innerHTML = h + '</div>';
+    const ciz = () => { const k = $('#kat3b'); if (k) { k.innerHTML = kat3B(B); k.querySelectorAll('[data-bul]').forEach(e => e.addEventListener('click', () => bulguGoster(B.bulgu[+e.dataset.bul]))); } };
+    const ac = $('#k3aci'), ar = $('#k3ara'); if (ac) { ac.addEventListener('input', () => { K3.aci = +ac.value; ciz(); }); ar.addEventListener('input', () => { K3.ara = +ar.value; ciz(); }); }
+    box.querySelectorAll('[data-bul]').forEach(e => e.addEventListener('click', () => bulguGoster(B.bulgu[+e.dataset.bul])));
+    box.querySelectorAll('[data-dos]').forEach(e => e.addEventListener('click', () => { const [j, i] = e.dataset.dos.split(':').map(Number), d = D[j], b = d.bulgu[i]; bulguGoster({ yer: d.m.dosya === S.fileName ? b.yer : b.yerS }); }));
   }
 
   // ---------------- oda çizimi (ölçülü kroki) ----------------
@@ -685,13 +754,14 @@
     planEl.appendChild(cv);
     const svg = svgEl('svg', { xmlns: 'http://www.w3.org/2000/svg' });
     const roomsG = svgEl('g', { id: 'odaKatmani' });
-    m.rooms.forEach(r => {
-      const pg = svgEl('polygon', { class: 'room' + (S.sel === r.key ? ' sel' : ''), points: r.pts.map(P).join(' '), fill: S.colorOf[r.key], stroke: S.colorOf[r.key], 'data-key': r.key });
+    const cizOda = m.rooms.filter(r => !r.tekrar), selA = String(S.sel || '').split('#')[0]; // aynı paftayı gösteren katların odaları bir kez çizilir
+    cizOda.forEach(r => {
+      const pg = svgEl('polygon', { class: 'room' + (selA === r.key ? ' sel' : ''), points: r.pts.map(P).join(' '), fill: S.colorOf[r.key], stroke: S.colorOf[r.key], 'data-key': r.key });
       roomsG.appendChild(pg);
     });
     svg.appendChild(roomsG);
     const lblG = svgEl('g', { id: 'etiketler' });
-    m.rooms.forEach(r => lblG.appendChild(svgEl('text', { class: 'lbl' + (S.sel === r.key ? ' secili' : ''), x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key })));
+    cizOda.forEach(r => lblG.appendChild(svgEl('text', { class: 'lbl' + (selA === r.key ? ' secili' : ''), x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key })));
     svg.appendChild(lblG);
     // uzaktan bakınca gizlenen oda adı, odanın üstüne gelince görünsün
     const odaLbl = (e, on) => {
@@ -1329,6 +1399,7 @@
     const nDoubt = res.rooms.reduce((s, r) => s + r.rows.filter(x => x.doubt).length + (r.doubts.length ? 1 : 0), 0) + res.outside.rows.filter(x => x.doubt).length;
     $('#odaOzet').textContent = res.rooms.length ? `· ${inc.length} oda · ${fmt(totA)} m² taban${nDoubt ? ` · ${nDoubt} kontrol notu` : ''}` : '';
     if (!res.rooms.length) {
+      if (S.model.mode === 'tesisat') { box.innerHTML = `<p class="msg">Bu dosya bir tesisat projesi; metrajı yukarıda. Altındaki mimari planın odaları hesaplanmadı.</p><button type="button" class="btn small" id="altlikBtn">Altlıktaki mimari planın odalarını da ölç</button>`; $('#altlikBtn').addEventListener('click', async () => { S.altlik = true; await rebuild(); }); return; }
       box.innerHTML = res.kalip && res.kalip.rows.length ? `<p class="msg">Bu çizimde oda bulunmadı; kalıp planı olarak okundu. Kolon, kiriş ve döşeme metrajı aşağıda.</p>` : `<p class="msg err">Oda bulunamadı. Katman tablosunda odaların kapalı sınır çizgilerinin bulunduğu katmanı "Oda sınırı" yapın ya da duvar katmanlarını "Duvar / kolon çizgisi" seçin. En sağlam yol: AutoCAD'de her oda için BOUNDARY (SINIR) komutuyla kapalı çoklu çizgi oluşturup ODA adlı katmana koymak.</p>` +
         (res.outside.rows.length ? outsideHtml(res, roomOpts) : '');
       bindRoomInputs();
@@ -1400,6 +1471,34 @@
     }));
   }
 
+  // ---------------- mekanik ve elektrik ----------------
+  const tesMiktar = s => s.birim === 'adet' ? Math.round(s.toplam) : s.toplam;
+  const tesKat = s => s.kat.map(k => `${k.ad} ${s.birim === 'adet' ? k.n : fmt(k.n)}${k.rep > 1 ? ' × ' + k.rep : ''}`).join(' · ');
+  const tesNot = s => [s.kaynak ? 'adı: ' + s.kaynak : '', s.yazisiz ? 'çapı yazılmamış' : '', s.not].filter(Boolean).join('; ');
+  function renderTesisat() {
+    const T = S.res.tesisat, box = $('#tesisatKart'); if (!box) return;
+    if (!T || !T.pafta.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const oda = $('#odaKart'); if (oda && oda.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) oda.before(box);
+    $('#tesisatBaslik').textContent = T.alt.length ? T.alt.map(a => a.ad).join(', ') + ' metrajı' : 'Mekanik ve elektrik metrajı';
+    const ch = T.satir.filter(s => s.grup === 'Cihaz' && s.tanim);
+    $('#tesisatOzet').textContent = `· ${ch.length} çeşit cihaz, ${fmt(ch.reduce((a, s) => a + s.toplam, 0), 0)} adet${T.top.Boru ? ` · ${fmt(T.top.Boru.m, 0)} m boru` : ''}${T.top.Kanal ? ` · ${fmt(T.top.Kanal.m2, 0)} m² kanal` : ''}${T.top.Kablo ? ` · ${fmt(T.top.Kablo.m, 0)} m kablo` : ''}`;
+    $('#tesisatNot').innerHTML = (T.uyari || []).map(t => `<li>${escH(t)}</li>`).join('');
+    let h = '<thead><tr><th>Kalem</th><th class="n">Miktar</th><th>Birim</th><th class="n">m²</th><th>Katlara göre</th><th>Not</th></tr></thead><tbody>', son = '';
+    T.satir.forEach((s, i) => {
+      if (s.grup !== son) { h += `<tr class="sub"><td colspan="6">${escH(s.grup === 'Cihaz' ? 'Cihazlar' : s.grup === 'Boru' ? 'Borular' : s.grup === 'Kanal' ? 'Hava kanalları' : s.grup === 'Kablo' ? 'Kablolar' : s.grup)}</td></tr>`; son = s.grup; }
+      h += `<tr class="${!s.tanim || s.yazisiz ? 'doubt' : ''}"><td>${s.yer && s.yer.length ? `<button type="button" class="linklike" data-tes="${i}" title="Planda göster">${escH(s.ad)}</button>` : escH(s.ad)}${s.det && s.det.length ? `<br><small>${s.det.slice(0, 12).map(d => `${escH(d.ad)}: ${d.n}`).join(' · ')}</small>` : ''}</td><td class="n">${s.birim === 'adet' ? tesMiktar(s) : fmt(s.toplam)}</td><td>${s.birim}</td>${cell(s.m2)}<td>${escH(tesKat(s))}</td><td class="note">${escH(tesNot(s))}</td></tr>`;
+    });
+    if (T.top.Kanal && T.top.Kanal.m2 > 0) h += `<tr class="strong"><td>Hava kanalı toplam</td><td class="n">${fmt(T.top.Kanal.m)}</td><td>m</td>${cell(T.top.Kanal.m2)}<td></td><td class="note">saç yüzeyi; kayıp ve düşey şaftlar hariç</td></tr>`;
+    $('#tesisatTablo').innerHTML = h + '</tbody>';
+    $('#tesisatTablo').querySelectorAll('button[data-tes]').forEach(b => b.addEventListener('click', () => { const s = T.satir[+b.dataset.tes], kk = C.UNITS[S.unit] || 1; S.hl = { ad: s.ad, pts: s.yer.map(q => ({ x: q.x / kk, y: q.y / kk })) }; renderHighlight(); zoomTo(S.hl.pts); planEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+    const pf = T.pafta.filter(v => v.rol === 'plan' || v.rol === 'vaziyet' || v.elle);
+    $('#tesisatPaftaSay').textContent = `${pf.filter(v => v.say).length} pafta sayılıyor`;
+    $('#tesisatPafta').innerHTML = `<thead><tr><th>Say</th><th>Pafta</th><th>Kat</th><th>Kaç kat için</th></tr></thead><tbody>${pf.map(v => `<tr><td><input type="checkbox" data-tsay="${v.id}" ${v.say ? 'checked' : ''} aria-label="${escH(v.ad || v.kisa)}"></td><td>${escH(v.ad || 'başlıksız çizim')}</td><td>${escH(v.kat.length ? v.kisa : '')}</td><td><input type="text" inputmode="numeric" data-trep="${v.id}" value="${v.rep}" size="3"></td></tr>`).join('')}</tbody>`;
+    const koy = (id, k, v) => { const o = S.tesOv[id] = Object.assign({}, S.tesOv[id]); if (v === undefined) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete S.tesOv[id]; save(); recompute(); };
+    $('#tesisatPafta').querySelectorAll('input[data-tsay]').forEach(i => i.addEventListener('change', () => koy(i.dataset.tsay, 'say', i.checked)));
+    $('#tesisatPafta').querySelectorAll('input[data-trep]').forEach(i => i.addEventListener('change', () => { const v = Math.round(parseNum(i.value)); koy(i.dataset.trep, 'rep', v >= 1 && v <= 99 ? v : undefined); }));
+  }
   // ---------------- kalıp planı ----------------
   function renderKalip() {
     const K = S.res.kalip, box = $('#kalipKart');
@@ -1509,11 +1608,11 @@
     if (!K || !K.plans.length) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     const worst = Math.max(...K.plans.map(P => P.pct));
-    $('#kapanisOzet').textContent = worst < 0.1 ? `· tutuyor, en büyük fark %${fmt(worst, 2)}` : `· fark var: %${fmt(worst, 2)}`;
+    $('#kapanisOzet').textContent = worst < 0.5 ? `· tutuyor, en büyük fark %${fmt(worst, 2)}` : `· fark var: %${fmt(worst, 2)}`;
     const c = (P, k) => P.cat[k] || 0;
     let h = '<thead><tr><th>Kat</th><th class="n">Dıştan dışa (m²)</th><th class="n">Duvar (−)</th><th class="n">Kapı eşiği (−)</th><th class="n">Pencere boşluğu (−)</th><th class="n">Şaft (−)</th><th class="n">Kolon (−)</th><th class="n">Kalan (m²)</th><th class="n">Odalar toplamı (m²)</th><th class="n">Fark</th></tr></thead><tbody>';
     K.plans.forEach(P => {
-      h += `<tr class="${P.pct >= 0.1 ? 'doubt' : ''}"><td>${escH(P.name)}</td>${cell(P.gross)}${cell(c(P, 'duvar'))}${cell(c(P, 'kapı eşiği'))}${cell(c(P, 'pencere boşluğu'))}${cell(c(P, 'şaft / hava boşluğu'))}${cell(c(P, 'kolon'))}${cell(P.gross - P.nonRoom)}${cell(P.rooms)}<td class="n">${fmt(P.diff)} <small>(%${fmt(P.pct, 2)})</small></td></tr>`;
+      h += `<tr class="${P.pct >= 0.5 ? 'doubt' : ''}"><td>${escH(P.name)}</td>${cell(P.gross)}${cell(c(P, 'duvar'))}${cell(c(P, 'kapı eşiği'))}${cell(c(P, 'pencere boşluğu'))}${cell(c(P, 'şaft / hava boşluğu'))}${cell(c(P, 'kolon'))}${cell(P.gross - P.nonRoom)}${cell(P.rooms)}<td class="n">${fmt(P.diff)} <small>(%${fmt(P.pct, 2)})</small></td></tr>`;
     });
     $('#kapanisTablo').innerHTML = h + '</tbody>';
     $('#kapanisNot').innerHTML = kapanisNotlar(K).map(n => `<p class="hint">${escH(n)}</p>`).join('');
@@ -1522,6 +1621,7 @@
     const out = [];
     K.plans.forEach(P => {
       if (P.outside > 0.05) out.push(`${P.name}: odaların ${fmt(P.outside)} m²'si dış duvar çizgisinin dışında (balkon, teras gibi); dıştan dışa alana eklendi.`);
+      if (P.cat['çatı yüzeyi']) out.push(`${P.name}: ${fmt(P.cat['çatı yüzeyi'])} m² çatı yüzeyi oda değildir; karşılaştırmanın dışında tutuldu.`);
       P.undef.filter(u => u.a >= 0.02).forEach(u => out.push(`${P.name}: hiçbir odaya girmeyen ${fmt(u.a)} m² alan var${u.near ? ' (' + u.near + ' yanında)' : ''}. Adsız bir mahal ya da açık kalmış bir oda sınırı olabilir.`));
       P.overl.filter(u => u.a >= 0.02).forEach(u => out.push(`${P.name}: ${u.rooms.length ? u.rooms.join(' ile ') : 'iki oda'} ${fmt(u.a)} m² üst üste biniyor.`));
       if (P.labN >= 2 && P.labSum > 0) { const d = (P.labSum - P.labCalc) / P.labSum * 100; if (Math.abs(d) >= 0.5) out.push(`${P.name}: çizimdeki ${P.labN} alan yazısının toplamı ${fmt(P.labSum)} m², aynı odaların hesaplanan toplamı ${fmt(P.labCalc)} m² (fark %${fmt(d, 1)}). Hesap dıştan dışa kontrolle tutuyorsa fark yazılardadır (aynı alanın iki odaya yazılması, sıva payı gibi).`); }
@@ -1561,7 +1661,7 @@
       const L = D[k]; if (!L.length) return;
       const t = dogSum(L);
       h += `<tr class="sub"><td colspan="7">${k === 'kapi' ? 'Kapılar' : 'Pencereler'}</td></tr>`;
-      L.forEach(e => { h += `<tr class="${e.hDef ? 'doubt' : ''}"><td>${e.code ? escH(e.code) : '<i>etiketsiz</i>'}</td>${cell(e.w)}<td class="n">${fmt(e.h)}${e.hDef ? ' <small>(varsayılan)</small>' : ''}</td><td class="n">${e.adet}</td>${cell(e.alan)}${cell(e.boy)}<td class="note">${escH(dogKat(e))}${e.sill > 0 ? ' · parapet ' + fmt(e.sill) + ' m' : ''}</td></tr>`; });
+      L.forEach(e => { h += `<tr class="${e.hDef ? 'doubt' : ''}"><td>${e.code ? escH(e.code) : '<i>etiketsiz</i>'}</td>${cell(e.w)}<td class="n">${fmt(e.h)}${e.hDef ? ' <small>(varsayılan)</small>' : e.hGor ? ` <small title="${escH(e.hKaynak)}">(görünüşten)</small>` : ''}</td><td class="n">${e.adet}</td>${cell(e.alan)}${cell(e.boy)}<td class="note">${escH(dogKat(e))}${e.sill > 0 ? ' · parapet ' + fmt(e.sill) + ' m' : ''}</td></tr>`; });
       h += `<tr class="total"><td>${dogTur(k)} toplamı</td><td></td><td></td><td class="n">${t.adet}</td>${cell(t.alan)}${cell(t.boy)}<td class="note">${k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu (yanlara taşma payı hariç)'}</td></tr>`;
     });
     $('#dogramaTablo').innerHTML = h + '</tbody>';
@@ -1610,6 +1710,10 @@
     if (!inc.length && !res.totals.length && res.kalip && res.kalip.rows.length) {
       const K = res.kalip, sb = K.totals.reduce((s, t) => s + t.beton, 0), sk = K.totals.reduce((s, t) => s + t.kalip, 0);
       h += `<tr class="sub"><td colspan="4">Oda metrajı yok; beton ve kalıp (ayrıntı 4b'de)</td></tr><tr class="strong"><td>Kalıp</td>${cell(sk)}<td></td><td class="note">beton ${fmt(sb)} m³</td></tr>`;
+    }
+    if (res.tesisat && res.tesisat.satir.length) {
+      h += '<tr class="sub"><td colspan="4">Mekanik ve elektrik (ayrıntı 4t\'de)</td></tr>';
+      res.tesisat.satir.filter(s => s.tanim).forEach(s => { h += `<tr><td>${escH(s.ad)}</td>${cell(s.m2)}${cell(s.birim === 'm' ? s.toplam : undefined)}<td class="note">${s.birim === 'adet' ? tesMiktar(s) + ' adet' : ''}</td></tr>`; });
     }
     if (inc.length) {
       h += `<tr class="sub"><td colspan="4">Oda listesi (${inc.length} oda)</td></tr>`;
@@ -1690,6 +1794,7 @@
     const add = (src, kalem, ops, key) => { const o = ops.filter(x => x[1] !== undefined && Number.isFinite(x[1]) && Math.abs(x[1]) > 1e-9); if (o.length) out.push({ key: src + '|' + (key || kalem), src, kalem, ops: o }); };
     res.totals.filter(t => t.group === 'oda' && !/^Hacim/.test(t.kalem) && !(res.dograma && /^(Kapı|Pencere)$/.test(t.kalem))).forEach(t => add('Oda kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul], ['m³', t.m3], ['adet', t.adet]]));
     res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
+    if (res.tesisat) res.tesisat.satir.filter(s => s.tanim).forEach(s => add('Mekanik ve elektrik', s.ad, s.birim === 'adet' ? [['adet', tesMiktar(s)]] : [['m²', s.m2], ['mtül', s.toplam]].filter(o => o[1] !== undefined)));
     if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
     { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0); add('Donatı', 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
     if (res.walls) res.walls.totals.filter(t => !t.doubt).forEach(t => add('Duvar örgüsü', 'Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' ' + t.mat.toLocaleLowerCase('tr') : ''), [['m²', t.net], ['mtül', t.len]]));
@@ -1844,6 +1949,11 @@
       odaT.forEach(t => tot.push([t.kalem, num(t.m2), num(t.mtul), num(t.m3), '', t.adet !== undefined ? t.adet + ' adet' + (t.why ? ' · ' + t.why : '') : '']));
       tot.push([]);
     }
+    if (res.tesisat && res.tesisat.satir.length) {
+      tot.push([{ v: 'Mekanik ve elektrik (Tesisat sayfasından)', s: 'b' }]);
+      res.tesisat.satir.filter(s => s.tanim).forEach(s => tot.push([s.ad, num(s.m2), s.birim === 'm' ? num(s.toplam) : '', '', '', s.birim === 'adet' ? tesMiktar(s) + ' adet' : '']));
+      tot.push([]);
+    }
     if (res.kalip && res.kalip.totals && res.kalip.totals.length) {
       tot.push([{ v: 'Kalıp ve beton (kalıp planından)', s: 'b' }]);
       res.kalip.totals.forEach(t => tot.push([`${t.tip} (kalıp m², beton m³)`, num(t.kalip), '', num(t.beton), '', `${t.adet} eleman${t.eksik ? ` · ${t.eksik} eleman eksik` : ''}`]));
@@ -1860,7 +1970,7 @@
       `Bu dosya yüklediğiniz çizimden kendiliğinden çıkarıldı. Yukarıdaki satırlar hesapta kullanılan ayarlardır; ayarı araçta değiştirip Excel'i yeniden alırsanız bütün sayfalar yeni değerle hesaplanır.`,
       `Kat yüksekliği çizimdeki kat kotlarının farkından okunur (ör. +3,00 ile +6,20 arası 3,20 m). Kot bulunamazsa sizin girdiğiniz değer kullanılır. Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı.`,
       `Duvar sıvası ve boyası = brüt duvar (oda çevresi × duvar yüksekliği) − kapı ve pencere boşlukları + boşluk yanakları. Tavan = taban alanı. Süpürgelik = oda çevresi − kapı genişlikleri (ıslak hacimde yok). Denizlik = pencere genişlikleri (parapeti 0 olan pencere-kapı hariç).`,
-      `Kapı ve pencere yükseklikleri önce çizimdeki etiketlerden (ör. 90/210) okunur; okunamazsa yukarıdaki varsayılan yükseklikler kullanılır.`,
+      `Kapı ve pencere yükseklikleri önce çizimdeki etiketlerden (ör. 90/210) okunur; etiketi yoksa cephe görünüşünde aynı yerdeki açıklıktan alınır; o da yoksa yukarıdaki varsayılan yükseklikler kullanılır.`,
       `Sarı renkli ve Durum sütununda "evet" ya da "kontrol" yazan satırlar çizimden kesin çıkmayan kalemlerdir. Bunlar ötekilerle toplanmaz; m² ve mtül olarak ikisi de verilir, hangisinin geçerli olduğuna siz karar verirsiniz.`,
       `Sayfalar: Oda oda (her odanın kalemleri), Genel toplam (proje toplamları), Metraj cetveli (imalat imalat yerler ve formüllü ara toplamlar), Proje kontrolü (çizimdeki tutarsızlıklar) ve varsa Kalıp planı, Duvar, Kapanış kontrolü, Dış cephe, Doğrama, Mahal listesi, Donatı, Elle ölçüm, Blok sayımı, Yaklaşık maliyet. Her sayfanın altında kendi açıklamaları vardır.`,
       `Araç poz numarası ve birim fiyat uydurmaz; Yaklaşık maliyet sayfası yalnız sizin girdiğiniz pozlar ve fiyatlarla hesaplanır.`
@@ -1880,6 +1990,25 @@
         `Yazılı alan ile hesaplanan alan farklı: odanın içine yazılmış alan (ör. 12,45 m²) ile oda çizgilerinden hesaplanan alan arasında fark olan odalar. Fark büyükse ya oda sınırı yanlış bulunmuştur ya da çizimdeki yazı güncellenmemiştir; hangisinin doğru olduğuna çizime bakarak karar verin.`,
         `Elle değiştirilmiş ölçü yazıları: ölçü çizgisinin gerçek uzunluğu ile üstüne yazılan sayı farklı olanlar (çizimde ölçü yazısının elle değiştirildiği yerler). Araç metrajı çizilen uzunlukla hesaplar; yazılan ölçü doğruysa çizim ölçeksiz demektir.`,
         `Ölçü çizgisi ile oda kenarı farklı: odanın kenarını gösteren ölçü ile oda sınırının uzunluğu tutmayan yerler. Çoğunlukla ölçü sıvalı yüzeyden, oda sınırı kaba yüzeyden alındığında ya da tersinde görülür.`
+      ]);
+    }
+    { const B = S.model.birlesik, D = S.dosyaDenetim || []; if (B && (B.kat.filter(k => k.bagli).length > 1 || D.length)) {
+      kontrol.push([]); kontrol.push([{ v: 'Katlar üst üste denetimi', s: 'b' }]); B.hiza.filter(q => q.iyi).forEach(q => kontrol.push([`${q.alt} ↔ ${q.ust}: ${q.kolonN ? `${q.kolonN} kolonun ${q.kolon} tanesi tam üst üste` : `duvarların %${Math.round(q.oran * 100)} kadarı üst üste`}`]));
+      if (!B.bulgu.length) kontrol.push(['Katlar arasında uyumsuzluk bulunmadı.']); B.bulgu.forEach(b => kontrol.push([b.onem > 1 ? { v: b.metin, s: 'dt' } : b.metin]));
+      D.forEach(d => { kontrol.push([]); kontrol.push([{ v: `Mimari ile statik: ${d.m.dosya} ile ${d.s.dosya}`, s: 'b' }]); d.hiza.forEach(q => kontrol.push([`${q.alt} ↔ ${q.ust}: ${q.kolonN} kolonun ${q.kolon} tanesi aynı yerde`])); d.bulgu.forEach(b => kontrol.push([{ v: b.metin, s: 'dt' }])); if (!d.bulgu.length) kontrol.push(['Mimari ile statikte kolon yerleri ve kesitleri aynı.']); }); } }
+    const tesisat = [];
+    if (res.tesisat && res.tesisat.satir.length) {
+      const T = res.tesisat, pf = [], gor = new Set(); T.satir.forEach(s => s.kat.forEach(k => { const a = k.ad + (k.rep > 1 ? ' (×' + k.rep + ')' : ''); if (!gor.has(a)) { gor.add(a); pf.push({ a, ad: k.ad, rep: k.rep, sira: k.sira }); } })); pf.sort((a, b) => a.sira - b.sira);
+      const L = i => { let s = ''; i++; while (i > 0) { s = String.fromCharCode(65 + (i - 1) % 26) + s; i = Math.floor((i - 1) / 26); } return s; };
+      tesisat.push([{ v: 'Grup', s: 'h' }, { v: 'Kalem', s: 'h' }, ...pf.map(q => ({ v: q.a, s: 'h' })), { v: 'Toplam', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'm²', s: 'h' }, { v: 'Not', s: 'h' }]);
+      T.satir.forEach(s => { const r = tesisat.length + 1, d = !s.tanim || s.yazisiz; const hucre = pf.map(q => { const k = s.kat.filter(k => k.ad === q.ad && k.rep === q.rep); return k.length ? num(k.reduce((a, k) => a + k.n, 0), d) : ''; }); const v = tesMiktar(s); const dolu = s.kat.length > 0; tesisat.push([s.grup, s.ad, ...hucre, dolu ? { v, f: pf.map((q, i) => L(2 + i) + r + (q.rep > 1 ? '*' + q.rep : '')).join('+'), s: 'bt' } : { v, s: 'bt' }, s.birim, num(s.m2), tesNot(s)]); if (s.det) s.det.forEach(d2 => tesisat.push(['', '   ' + d2.ad, ...pf.map(() => ''), d2.n, 'adet', '', 'döküm; üst satırın içindedir'])); });
+      tesisat.filterEnd = tesisat.length;
+      acikla(tesisat, pf.length + 6, [
+        `Cihazlar sembolünden sayılır. Adı önce lejanttan, yoksa sembolün yanındaki yazıdan, blok adından ya da katman adından alınır; hangisi olduğu Not sütunundadır. Sarı satırların adı ya da çapı çizimden okunamadı.`,
+        `Kat sütunları o paftadaki miktardır. Başlığında (×2) gibi bir sayı varsa pafta o kadar katı temsil eder (ör. "2-3. KAT PLANI"); Toplam sütunu bu çarpanla hesaplanır.`,
+        `Boru, kanal ve kablo boyları plandaki çizgilerden ölçülür; üst üste çizilmiş aynı hat bir kez sayılır. Çap ve kanal ölçüsü çizginin yanındaki yazıdan, yazısı olmayan parçada bağlı olduğu en yakın yazılı parçadan alınır.`,
+        `Kanal m² = boy × kesit çevresi (2 × (en + yükseklik), yuvarlakta π × çap). Düşey kolonlar, şaftlar, cihaz inişleri, fire ve bağlantı parçası payı dahil değildir.`,
+        ...(T.uyari || [])
       ]);
     }
     const kalip = [];
@@ -2063,7 +2192,7 @@
         dograma.push([{ v: 'Tür', s: 'h' }, { v: 'Kod', s: 'h' }, { v: 'Genişlik (m)', s: 'h' }, { v: 'Yükseklik (m)', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Toplam alan (m²)', s: 'h' }, { v: 'Toplam genişlik (mtül)', s: 'h' }, { v: 'Yükseklik kaynağı', s: 'h' }, { v: 'Katlara göre', s: 'h' }]);
         const r0 = dograma.length + 1;
         ['pencere', 'kapi'].forEach(k => D[k].forEach(e => { const i = dograma.length + 1;
-          dograma.push([dogTur(k), e.code || 'etiketsiz', { v: e.w, s: 'n' }, { v: e.h, s: 'n' }, e.adet, { f: `C${i}*D${i}*E${i}`, v: e.alan, s: 'n' }, { f: `C${i}*E${i}`, v: e.boy, s: 'n' }, e.hDef ? 'varsayılan' : 'etiket', dogKat(e)]); }));
+          dograma.push([dogTur(k), e.code || 'etiketsiz', { v: e.w, s: 'n' }, { v: e.h, s: 'n' }, e.adet, { f: `C${i}*D${i}*E${i}`, v: e.alan, s: 'n' }, { f: `C${i}*E${i}`, v: e.boy, s: 'n' }, e.hDef ? 'varsayılan' : e.hGor ? 'cephe görünüşü' : 'etiket', dogKat(e)]); }));
         const rN = dograma.length; dograma.filterEnd = rN;
         dograma.push([]);
         ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]);
@@ -2154,14 +2283,15 @@
       `Kalıp ve beton kalıp planındaki etiketlerden, donatı demir etiketlerinden, duvar örgüsü çift duvar çizgilerinden, dış cephe oda sınırlarından, doğrama kapı ve pencere etiketlerinden, mahal listesi odalardaki kaplama tipi yazılarından hesaplandı. Her birinin ayrıntısı ve kabulleri kendi sayfasındadır.`,
       `Aynı imalat birden çok yoldan çıkabilir: örneğin duvar sıvası oda oda (iç yüzden), duvar örgüsü ise duvar çizgilerinden (eksenden) hesaplanır. Bu ikisi farklı imalatlardır, birbirine eklenmez.`
     ]);
-    return { odaRows, tot, info, kontrol, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal };
+    return { odaRows, tot, info, kontrol, tesisat, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal } = exportRows();
+    const { odaRows, tot, info, kontrol, tesisat, kalip, donati, duvar, kapanis, cephe, dograma, mahal, cetvel, elle, blok, mal } = exportRows();
     const blob = window.MetrajXLSX.build([
+      ...(tesisat.length ? [{ name: 'Tesisat', cols: [12, 46, ...tesisat[0].slice(2, -4).map(() => 12), 12, 8, 10, 60], rows: tesisat, freeze: 1, filter: 1, filterEnd: tesisat.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       ...(odaRows.length > 1 ? [{ name: 'Oda oda', cols: [16, 26, 40, 12, 12, 12, 8, 9, 50], rows: odaRows, freeze: 1, filter: 1, filterEnd: odaRows.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       { name: 'Genel toplam', cols: [46, 14, 14, 12, 9, 40], rows: tot, freeze: 1, titles: 1, fit: true },
       ...(cetvel.length > 2 ? [{ name: 'Metraj cetveli', cols: [6, 52, 10, 10, 12, 14, 8, 10, 46], rows: cetvel, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
