@@ -26,12 +26,12 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
-| 2026-12-22 | `taslak/hafriyat-ve-moloz` | Kazıdan çıkan toprak nereye gider? Altyapı kazılarında hafriyat ve moloz |
 
 ## Yayımlananlar
 
 | Tarih | Yazı | Konu |
 |---|---|---|
+| 2026-12-22 | Kazıdan çıkan toprak nereye gider? Altyapı kazılarında hafriyat ve moloz | Hafriyat Yönetmeliği (ayırma, asfalt atığı, bitkisel toprak, tehlikeli atık, atık taşıma ve kabul belgesi, taşıma izin belgesi, döküm yasağı), Konya Altyapı Hizmetleri Yönetmeliği md. 10 ve 13, Büyükşehir'in GPS ve taşıma izni uygulaması (Hilmi onayıyla) |
 | 2026-12-16 | Geri dolgu zemini nasıl etkiler? Tranşede dayanım ve oturmanın mekaniği | Literatür derlemesi: sıkışma ve kalıcı deformasyon, derinlik, kabarma nemi ve çökme, kemerlenme, etki bölgesi (Hilmi'nin talimatıyla onaya gönderilmeden yayımlandı) |
 | 2026-12-16 | Akışkan dolgu (CLSM): tranşede ne zaman mantıklı? | Tanım ve dayanım aralıkları, ne zaman mantıklı, kazılabilirlik, boru yüzdürme, çökme, don, korozyon, D6103/D6024 saha deneyleri, Konya'da AYKOME (Hilmi onayıyla) |
 | 2026-12-15 | Killi zeminde kireç stabilizasyonu: ne zaman işe yarar, sahada nasıl yapılır? | Uygunluk, Eades–Grim, sülfat, saha adımları, kireçli tabakada kazı (Hilmi onayıyla) |
@@ -51,7 +51,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 8. Don kabarması ve İç Anadolu'da altyapı derinlikleri
 9. Asfalt yamada kenar kesimi, yapıştırma ve sıkıştırma
 10. Kilitli parke kaldırımlarda kazı sonrası eski hale getirme
-11. Hafriyat toprağı ve inşaat atıkları: taşıma, döküm, geri kazanım (onay bekliyor)
+11. ~~Hafriyat toprağı ve inşaat atıkları: taşıma, döküm, geri kazanım~~ (yayımlandı 2026-12-22)
 12. Zemin tahrip bedeli: neden alınır, nasıl hesaplanır?
 13. Kazısız teknolojiler: yatay yönlendirmeli delgi ve mikrotünel
 14. Geotekstil ve geogridin altyapıda kullanımı
