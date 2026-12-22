@@ -26,6 +26,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
+| 2026-12-22 | `taslak/sikisma-kontrolu` | Ölçmediğimiz sıkışmayı kabul etmeyiz: kum konisi, nükleer ölçer ve DCP |
 
 ## Yayımlananlar
 
