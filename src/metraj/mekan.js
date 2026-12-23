@@ -875,9 +875,12 @@
         const aday = []; for (let j = i + 1; j < l.length && l[j].n - A.n <= 0.08; j++) aday.push(j);
         while (deg) { deg = false; for (const j of aday) { if (kul.has(j) || grup.includes(l[j])) continue; const B = l[j]; if (B.t0 > t1 + 0.05 || B.t1 < t0 - 0.05) continue; grup.push(B); t0 = Math.min(t0, B.t0); t1 = Math.max(t1, B.t1); kul.add(j); deg = true; } }
         const w = t1 - t0; if (w < 0.6 || w > 3.2 || grup.length < 2) continue;
-        const nk = [...new Set(grup.map(g => Math.round(g.n / 0.01)))]; const n = (Math.min(...grup.map(g => g.n)) + Math.max(...grup.map(g => g.n))) / 2, d = Math.max(0.03, Math.max(...grup.map(g => g.n)) - Math.min(...grup.map(g => g.n))); if (nk.length < 2) continue;
+        const nk = [...new Set(grup.map(g => Math.round(g.n / 0.01)))]; const n0 = (Math.min(...grup.map(g => g.n)) + Math.max(...grup.map(g => g.n))) / 2, d0 = Math.max(0.03, Math.max(...grup.map(g => g.n)) - Math.min(...grup.map(g => g.n))); if (nk.length < 2) continue;
         // panel: en az biri açıklığın tamamından kısa (kayan kanat), yoksa pencere ya da eşik çizgisidir
-        if (!grup.some(g => g.t1 - g.t0 < w * 0.8 && g.t1 - g.t0 > w * 0.35)) continue;
+        // iç içe dikdörtgen çizilmiş sürgülü kapı (duvar kalınlığında kasa ve içinde kanat: aynı ortada, en az üç farklı boy, her boydan karşılıklı iki çizgi) da kapıdır
+        let icIce = null; if (!grup.some(g => g.t1 - g.t0 < w * 0.8 && g.t1 - g.t0 > w * 0.35)) { const o = (t0 + t1) / 2, B = new Map(); icIce = l.filter(g => g.n >= A.n - 1e-6 && g.n - A.n <= 0.32 && g.t1 - g.t0 <= w + 0.02 && Math.abs((g.t0 + g.t1) / 2 - o) < 0.02);
+          for (const g of icIce) { const k = Math.round((g.t1 - g.t0) / 0.01); B.set(k, (B.get(k) || new Set()).add(Math.round(g.n / 0.005))); } if ([...B.values()].filter(v => v.size >= 2).length < 3) continue; icIce.forEach(g => kul.add(l.indexOf(g))); }
+        const n = icIce ? (icIce[0].n + icIce[icIce.length - 1].n) / 2 : n0, d = icIce ? icIce[icIce.length - 1].n - icIce[0].n : d0;
         const ux = A.ux, uy = A.uy, pt = t => ({ x: ux * t - uy * n, y: uy * t + ux * n }), a = pt(t0), b = pt(t1);
         const dik = p => { for (const k of sorgu(p.x - 0.1, p.y - 0.1, p.x + 0.1, p.y + 0.1)) { const q = duvar[k], sx = q.b.x - q.a.x, sy = q.b.y - q.a.y, sl = Math.hypot(sx, sy); if (sl < 0.05 || Math.abs((sx * ux + sy * uy) / sl) > 0.3) continue; const w2 = ((p.x - q.a.x) * sx + (p.y - q.a.y) * sy) / (sl * sl); if (w2 < -0.06 / sl || w2 > 1 + 0.06 / sl) continue; if (Math.abs((p.x - q.a.x) * sy - (p.y - q.a.y) * sx) / sl < 0.07) return true; } return false; };
         if (!dik(a) || !dik(b)) continue;
