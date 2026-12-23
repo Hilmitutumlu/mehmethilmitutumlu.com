@@ -54,6 +54,21 @@
     return s.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
   }
 
+  /** MTEXT paragraf girintileri ("\\pi110.7;" çizim birimi, "\\pxi7.4;" yazı yüksekliğinin katı): girinti varsa yazı bloğunun ortası, ekleme noktasından soldan ölçülür; yoksa null.
+   *  Tek satır yazılar MTEXT'e çevrilince satırlar girintiyle ortalanır; girinti okunmazsa ad yandaki odaya düşer. */
+  function paragrafGirinti(t, h, en) {
+    if (!/\\p[^;\\]*[il]-?[\d.]/.test(t)) return null;
+    let i = 0, l = 0, x0 = Infinity, x1 = -Infinity, k = 0, orta = en > 0; // orta: bütün satırlar girintiyle kutunun ortasına yazılmış
+    for (const pr of t.split(/\\P|\^J/)) {
+      const rx = /\\p([^;\\]*);/g; let m;
+      while ((m = rx.exec(pr))) { const kat = m[1].startsWith('x') ? h : 1; for (const q of m[1].matchAll(/([il])(-?\d*\.?\d+)/g)) if (q[1] === 'i') i = +q[2] * kat; else l = +q[2] * kat; if (/[il]\*/.test(m[1])) i = l = 0; }
+      const yz = cleanText(pr, true); if (!yz) continue;
+      const g = l + i, w = yz.length * h * 0.6, oran = (en - 2 * g) / (yz.length * h); k++; if (!(oran > 0.45 && oran < 1.7)) orta = false; if (g < x0) x0 = g; if (g + w > x1) x1 = g + w;
+    }
+    if (!k || !(Math.max(Math.abs(x0), Math.abs(l + i)) > h * 0.4) || Math.abs(x0) > h * 200) return null;
+    return orta ? en / 2 : (x0 + x1) / 2;
+  }
+
   /** Grup kodu / değer çiftlerine böl. */
   function toPairs(text) {
     const lines = text.split(/\r\n|\r|\n/);
@@ -263,12 +278,13 @@
         const sat = cleanText(t, true).split('\n'), lines = sat.length;
         const est = Math.max(...sat.map(l => l.length)) * hgt * 0.6, orta = /\\pxq?[cr]|\\px[^;]*q[crj]/.test(t);
         const we = w ? (orta ? w : Math.min(w, est)) : est;
+        const gir = col === 0 && !orta ? paragrafGirinti(t, hgt, w) : null; // satırların soldan girintisi
         const drot = (f(11) || f(21)) ? Math.atan2(f(21), f(11)) * 180 / Math.PI : f(50);
-        const ox = col === 0 ? we / 2 : col === 2 ? -we / 2 : 0, oy = row === 0 ? -hgt * lines / 2 : row === 2 ? hgt * lines / 2 : 0;
+        const ox = gir !== null ? gir : col === 0 ? we / 2 : col === 2 ? -we / 2 : 0, oy = row === 0 ? -hgt * lines / 2 : row === 2 ? hgt * lines / 2 : 0;
         const ra = drot * Math.PI / 180, ca = Math.cos(ra), sa = Math.sin(ra);
         const cx = p.x + ox * ca - oy * sa, cy = p.y + ox * sa + oy * ca;
         // çizim için: ekleme noktası, bağlama (1–9), sarma genişliği, satır aralığı katsayısı
-        return Object.assign(base, { type: 'TEXT', src: 'MTEXT', p: { x: cx, y: cy }, h: hgt, rot: 0, drot, al: [w ? 0.5 : col / 2, 0.5], mt: { p, ap, w, ls: f(44, 1) || 1 }, text: cleanText(t, true) });
+        return Object.assign(base, { type: 'TEXT', src: 'MTEXT', p: { x: cx, y: cy }, h: hgt, rot: 0, drot, al: [w || gir !== null ? 0.5 : col / 2, 0.5], mt: gir !== null ? { p: { x: p.x + gir * ca, y: p.y + gir * sa }, ap: ap + 1, w: 0, ls: f(44, 1) || 1 } : { p, ap, w, ls: f(44, 1) || 1 }, text: cleanText(t, true) });
       }
       case 'INSERT':
         return Object.assign(base, {

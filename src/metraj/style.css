@@ -89,6 +89,10 @@ table.qty td.neg { color: var(--bad); }
 .plan .lbl { font: 600 13px system-ui, sans-serif; fill: #12324f; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; }
 .plan .lbl .a { font-weight: 400; fill: #3d4b59; }
 .plan .lbl.gizli { display: none; }
+.plan .katAd { font: 700 15px system-ui, sans-serif; fill: #0b3d6b; paint-order: stroke; stroke: #fff; stroke-width: 4px; pointer-events: none; }
+.plan .katAd .a { font-weight: 500; font-size: 0.78em; fill: #3d4b59; }
+.plan .katAd.atlanan { font-weight: 600; fill: #6b7785; }
+.plan .katAd.gizli { display: none; }
 .plan .lbl.gizli.acik, .plan .lbl.gizli.secili { display: inline; }
 .plan .lbl.acik, .plan .lbl.secili { fill: #0b5394; }
 @media (max-width: 860px) { .plan { height: 360px; } }

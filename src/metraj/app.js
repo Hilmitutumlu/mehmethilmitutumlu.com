@@ -587,7 +587,7 @@
       ch.summary.forEach(t => kontrol.push([t]));
       (S.model.plans || []).forEach(pl => kontrol.push([`${pl.name}: ${pl.rooms.length} oda, döşeme kotu ${fmtKot(pl.kot)}, kat yüksekliği ${pl.H ? fmt(pl.H) + ' m (' + pl.Hsrc + ')' : 'bulunamadı'}`]));
       const sec = (title, arr) => { if (arr.length) { kontrol.push([]); kontrol.push([{ v: title, s: 'b' }]); arr.forEach(t => kontrol.push([{ v: typeof t === 'string' ? t : t.text, s: 'dt' }])); } };
-      sec('Akslar', ch.axisIssues); sec('Mahal numaraları', ch.codeIssues); sec('Yazılı alan ile hesaplanan alan farklı, nedeni bulunamadı', ch.areaIssues); sec('Elle değiştirilmiş ölçü yazıları', ch.dimIssues); sec('Ölçü çizgisi ile oda kenarı farklı', ch.roomDimIssues || []);
+      sec('Kat adedi', ch.katIssues || []); sec('Akslar', ch.axisIssues); sec('Mahal numaraları', ch.codeIssues); sec('Yazılı alan ile hesaplanan alan farklı, nedeni bulunamadı', ch.areaIssues); sec('Elle değiştirilmiş ölçü yazıları', ch.dimIssues); sec('Ölçü çizgisi ile oda kenarı farklı', ch.roomDimIssues || []);
       const sec2 = (title, arr) => { if (arr && arr.length) { kontrol.push([]); kontrol.push([{ v: title, s: 'b' }]); arr.forEach(t => kontrol.push([typeof t === 'string' ? t : t.text])); } }, gz = gezginSatir(); sec2('Hayali gezgin (içeride kapıdan kapıya, dışarıda bina çevresinde)', gz.iyi); if (gz.kotu.length) gz.kotu.forEach(t => kontrol.push([{ v: t, s: 'dt' }]));
       sec2('Projedeki yazı hatalı görünüyor, metraj çizimden alındı', ch.areaYazi); sec2('Yazılı alanla fark var ama nedeni bulundu', ch.areaNeden);
     }
@@ -616,9 +616,10 @@
     const ch = S.model.checks;
     if (!ch || !(S.model.plans || []).length) { box.innerHTML = ''; return; }
     const li = (arr, cls) => arr.map(t => `<li class="${cls}">${escH(typeof t === 'string' ? t : t.text)}</li>`).join('');
-    const rdi = ch.roomDimIssues || []; const bad = ch.axisIssues.length + ch.codeIssues.length + ch.areaIssues.length + ch.dimIssues.length + rdi.length;
+    const rdi = ch.roomDimIssues || []; const katI = ch.katIssues || [], bad = katI.length + ch.axisIssues.length + ch.codeIssues.length + ch.areaIssues.length + ch.dimIssues.length + rdi.length;
     box.innerHTML = `<div class="kontrol"><h3>Proje kontrolü ${bad ? `· ${bad} nokta kontrol edilmeli` : '· sorun bulunmadı'}</h3>
       <ul>${li(ch.summary, 'good')}${(S.model.plans || []).map(pl => `<li class="good">${escH(pl.name)}: ${pl.rooms.length} oda${pl.kot !== null ? ', döşeme kotu ' + fmtKot(pl.kot) : ''}${pl.H ? ', kat yüksekliği ' + fmt(pl.H) + ' m' : ''}</li>`).join('')}</ul>
+      ${katI.length ? `<strong>Kat adedi</strong><ul>${li(katI, 'bad')}</ul>` : ''}
       ${ch.axisIssues.length ? `<strong>Akslar</strong><ul>${li(ch.axisIssues, 'bad')}</ul>` : ''}
       ${ch.codeIssues.length ? `<strong>Mahal numaraları</strong><ul>${li(ch.codeIssues, 'bad')}</ul>` : ''}
       ${ch.areaIssues.length ? `<strong>Yazılı alan ile hesaplanan alan farklı, nedeni bulunamadı</strong><ul>${li(ch.areaIssues, 'bad')}</ul>` : ''}
@@ -654,13 +655,13 @@
     kt.forEach(q => { q.P.forEach(o => o.p.forEach(p => gen(p[0], p[1]))); q.C.forEach(c => gen(c[0], c[1])); }); if (!(x1 > x0)) return '';
     const a = K3.aci * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - x0, y1 - y0), W = 680, sc = (W - 40) / R, EG = 0.45;
     // kat aralığı: gerçek kot farkı, katlar birbirini örtmesin diye açılır
-    const z = [0]; for (let i = 1; i < K.length; i++) z.push(z[i - 1] + Math.max(2.5, Math.min(6, K[i].kot - K[i - 1].kot || 3)) * sc * K3.ara * Math.max(1, 0.3 * R / 3.2 / Math.sqrt(K.length)));
-    const top = z[z.length - 1], Hh = R * sc * EG + top + 40, Y0 = Hh - 20 - R * sc * EG / 2;
+    const altta = i => { const j = window.MetrajBirlesik ? window.MetrajBirlesik.altKat(K, i) : i - 1; return j; }, z = [0]; for (let i = 1; i < K.length; i++) { const j = altta(i); z.push(j < 0 ? 0 : z[j] + Math.max(2.5, Math.min(6, K[i].kot - K[j].kot || 3)) * sc * K3.ara * Math.max(1, 0.3 * R / 3.2 / Math.sqrt(K.length))); }
+    const top = Math.max(...z), Hh = R * sc * EG + top + 40, Y0 = Hh - 20 - R * sc * EG / 2;
     const pr = (x, y, h) => { const u = x - mx, v = y - my; return (W / 2 + (u * ca - v * sa) * sc).toFixed(1) + ',' + (Y0 - (u * sa + v * ca) * sc * EG - h).toFixed(1); };
     let g = '';
     const isaret = []; (B.bulgu || []).forEach((b, i) => (b.yer || []).slice(0, 20).forEach(q => { const j = kt.findIndex(o => q.x > o.k.b.x0 - 1 && q.x < o.k.b.x1 + 1 && q.y > o.k.b.y0 - 1 && q.y < o.k.b.y1 + 1); if (j >= 0) isaret.push({ j, x: q.x - kt[j].k.ox, y: q.y - kt[j].k.oy, onem: b.onem, i }); }));
     kt.forEach((q, i) => {
-      if (i) g += '<g stroke="#0f766e" stroke-width=".8" opacity=".45">' + q.C.map(c => { const e = kt[i - 1].C.find(d => Math.abs(d[0] - c[0]) < 0.6 && Math.abs(d[1] - c[1]) < 0.6); if (!e) return ''; const p = pr(e[0], e[1], z[i - 1]).split(','), r = pr(c[0], c[1], z[i]).split(','); return `<line x1="${p[0]}" y1="${p[1]}" x2="${r[0]}" y2="${r[1]}"/>`; }).join('') + '</g>';
+      if (i) g += '<g stroke="#0f766e" stroke-width=".8" opacity=".45">' + q.C.map(c => { const ai = altta(i); if (ai < 0) return ''; const e = kt[ai].C.find(d => Math.abs(d[0] - c[0]) < 0.6 && Math.abs(d[1] - c[1]) < 0.6); if (!e) return ''; const p = pr(e[0], e[1], z[ai]).split(','), r = pr(c[0], c[1], z[i]).split(','); return `<line x1="${p[0]}" y1="${p[1]}" x2="${r[0]}" y2="${r[1]}"/>`; }).join('') + '</g>';
       g += '<g fill="#eef4ff" fill-opacity=".82" stroke="#64748b" stroke-width=".6">' + q.P.map(o => `<polygon points="${o.p.map(p => pr(p[0], p[1], z[i])).join(' ')}"${o.r.boslukTur || (o.r.tahmin && o.r.tahmin.bosluk) ? ' fill="#fde68a"' : ''}><title>${escH(o.r.autoName || '')}</title></polygon>`).join('') + '</g>';
       g += '<g fill="#0f766e">' + q.C.map(c => `<polygon points="${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(e => pr(c[0] + e[0] * c[2] / 2, c[1] + e[1] * c[3] / 2, z[i])).join(' ')}"/>`).join('') + '</g>';
       g += isaret.filter(m => m.j === i).map(m => { const p = pr(m.x, m.y, z[i]).split(','); return `<circle cx="${p[0]}" cy="${p[1]}" r="${m.onem > 1 ? 6 : 4}" fill="${m.onem > 2 ? '#dc2626' : m.onem > 1 ? '#ea580c' : '#ca8a04'}" stroke="#fff" stroke-width="1.5" data-bul="${m.i}" style="cursor:pointer"/>`; }).join('');
@@ -843,6 +844,13 @@
     const lblG = svgEl('g', { id: 'etiketler' });
     cizOda.forEach(r => lblG.appendChild(svgEl('text', { class: 'lbl' + (selA === r.key ? ' secili' : ''), x: r.ip.x, y: -r.ip.y, 'text-anchor': 'middle', 'data-key': r.key })));
     svg.appendChild(lblG);
+    // uzaktan bakınca her planın üstünde kat adı; yaklaşınca yerini oda adları alır (declutter)
+    const katG = svgEl('g', { id: 'katAdlari' });
+    const katEt = (b, ad, alt, cls, id) => { const x = (b.x0 + b.x1) / 2, t = svgEl('text', { class: 'katAd ' + cls, x, y: -b.y1, 'text-anchor': 'middle', 'data-plan': id }); t._kutu = b; t._ad = ad; t.innerHTML = `<tspan x="${x}">${escH(ad)}</tspan><tspan class="a" x="${x}">${escH(alt)}</tspan>`; katG.appendChild(t); };
+    { const say = new Map(); m.rooms.forEach(r => { if (r.off) return; const o = say.get(r.plan) || { n: 0, a: 0 }; o.n++; o.a += r.area; say.set(r.plan, o); });
+      const grup = new Map(); (m.plans || []).filter(p => p.bbox && !p.kopyaOf).forEach(p => { const o = say.get(p.id); if (o) katEt(p.bbox, katKisa(p) , `${o.n} oda · ${fmt(o.a, 0)} m²`, 'kat', p.id); });
+      (m.skippedViews || []).filter(v => v.bbox && v.turAd && v.tur !== 'tablo').slice(0, 80).forEach(v => katEt(v.bbox, v.tur === 'antetsiz' ? 'Antetsiz çizim' : v.turAd.charAt(0).toLocaleUpperCase('tr') + v.turAd.slice(1), 'kat sayılmadı', 'kat atlanan', '')); }
+    svg.appendChild(katG);
     // dış duvardan kontrolde hiçbir odaya girmeyen yerler: kırmızı kesik çerçeve
     const artG = svgEl('g', { id: 'artanlar' });
     (m.plans || []).forEach(p => ((p.disKontrol && p.disKontrol.artan) || []).forEach(q => { const k = q.kutu; if (!k) return;
@@ -901,11 +909,24 @@
     svg.querySelectorAll('circle.hl').forEach(c => c.setAttribute('r', s * 7));
     scheduleDraw();
   }
-  // Uzaktan bakınca üst üste binen oda adlarından küçük odanınkini gizle (büyük oda önce)
+  /** Plan üstünde yazılacak kısa kat adı: "1. Kat Planı" → "1. kat"; birden çok kat tek paftadaysa sayısı da yazılır. */
+  function katKisa(p) {
+    let ad = String(p.katAd && p.katSay > 1 ? p.katAd : p.name || p.id).replace(/\s*plan(?:lar)?[ıi]\s*$/i, '').replace(/(\d)\s*\.\s*kat/gi, '$1. kat').replace(/\s+kat(ı|i)?$/i, m => m.toLocaleLowerCase('tr')).trim();
+    if (p.blok && !ad.toLocaleUpperCase('tr').includes(p.blok)) ad = p.blok + ' ' + ad; return p.katSay > 1 ? `${ad} (×${p.katSay})` : ad;
+  }
+  // Uzaktan bakınca kat adları görünür, yaklaşınca oda adları. Üst üste binen oda adlarından küçük odanınki gizlenir (büyük oda önce).
   function declutter(svg, fs) {
+    const px = S.view.s, uzak = new Set(), boyu = new Map(); // px: ekran pikseli başına metre
+    S.model.rooms.forEach(r => { if (r.area < 3) return; const l = boyu.get(r.plan); if (l) l.push(r.area); else boyu.set(r.plan, [r.area]); });
+    boyu.forEach((l, id) => { l.sort((a, b) => a - b); if (Math.sqrt(l[l.length >> 1]) / px < 34) uzak.add(id); }); // ortanca oda ekranda 34 pikselden küçükse adları okunmaz
+    svg.querySelectorAll('text.katAd').forEach(t => { const b = t._kutu, w = (b.x1 - b.x0) / px, id = t.dataset.plan, at = !id, g = id ? uzak.has(id) : uzak.size > 0 && w >= 36 && w < 700; t.classList.toggle('gizli', !g); if (!g) return;
+      const f = Math.max(at ? 8 : 10, Math.min(at ? 11 : 17, w * 1.15 / (Math.max(5, t._ad.length) * 0.56))) * px; t.style.fontSize = f + 'px'; t.style.strokeWidth = f * 0.28 + 'px';
+      const T = t.querySelectorAll('tspan'), iki = w > 90; T[1].style.display = iki ? '' : 'none'; T[1].setAttribute('dy', f * 1.1); t.setAttribute('y', -b.y1 - f * (iki ? 1.5 : 0.45)); });
+    const planOf = new Map(S.model.rooms.map(r => [r.key, r.plan]));
+    svg.querySelectorAll('text.artanYazi').forEach(t => t.classList.toggle('gizli', uzak.size > 0 && 34 * px > 1.2));
     const byKey = {};
     ((S.res && S.res.rooms) || []).forEach(r => { byKey[r.key] = r; });
-    const L = [...svg.querySelectorAll('text.lbl')].map(t => {
+    const L = [...svg.querySelectorAll('#etiketler text.lbl')].filter(t => { const u = uzak.has(planOf.get(t.dataset.key)); if (u) t.classList.add('gizli'); return !u; }).map(t => {
       const r = byKey[t.dataset.key] || {};
       const w = Math.max(String(r.name || '').length, 9) * fs * 0.6, x = +t.getAttribute('x'), y = +t.getAttribute('y');
       return { t, area: r.area || 0, x0: x - w / 2, x1: x + w / 2, y0: y - fs, y1: y + fs * 1.3 };
