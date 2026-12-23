@@ -165,7 +165,21 @@
     progress({ stage: 'build', step: 0, of: STAGES.length + 1 });
     const model = C.buildModel(st.doc, st.prep.fl, Object.assign({}, opts, { onStage }));
     st.model = model;
+    // danışman mimari ile statiği birlikte okur: iki türden en son okunan birer model bellekte kalır (çok büyük çizimde kalmaz)
+    { const tur = model.mode === 'kalip' ? 'statik' : model.rooms.length >= 3 ? 'mimari' : null; if (tur) st[tur] = (model.prims || []).length <= 400000 ? { ad: opts.dosya || '', model, roller: opts.roles || st.prep.roles } : null; }
     return lite(model);
+  }
+
+  /** Proje danışmanı: okunan modele bir proje uzmanı gibi bakar, hiçbir şeyi değiştirmez. o: { ulke, ayar }.
+   *  Yasal sınırlar yalnız kural dosyası olan ülkede denetlenir; çizim çelişkileri ve mimari ile statik karşılaştırması her ülkede çalışır. */
+  function danis(o) {
+    o = o || {}; const D = root.MetrajDanisman, m = st.model; if (!D || !m) return null; const K = (root.MetrajKural || {})[o.ulke] || null, t0 = Date.now(); D.kur(K || (root.MetrajKural || {}).tr);
+    const statik = m.mode === 'kalip', mim = statik ? st.mimari : { ad: o.dosya || '', model: m, roller: o.roles || st.prep.roles }, sta = statik ? { ad: o.dosya || '', model: m } : st.statik; if (!mim || (!statik && m.rooms.length < 3)) return null;
+    const R = mim.roller || {}, T = D.odaTurleri(mim.model, R), X = sta && sta.model !== mim.model ? D.carpraz(mim.model, sta.model, T) : null, sade = (L, bolum) => L.map(b => ({ id: b.id, onem: b.onem, baslik: b.baslik, metin: b.metin, cozum: b.cozum, kural: b.kural, bolum, yer: (b.yer || []).filter(y => Number.isFinite(y.x) && Number.isFinite(y.y)).slice(0, 60).map(y => ({ x: y.x, y: y.y })) }));
+    const Y = !statik && K ? D.yasal(mim.model, T, o.ayar) : null, C2 = !statik ? D.cizim(mim.model, T) : null, M = !statik ? D.metraj(mim.model, T, o.ayar) : null;
+    const tut = X && !X.not, bulgu = (tut ? sade(X.bulgu, 'iki') : []).concat(C2 ? sade(C2.bulgu, 'cizim') : [], Y ? sade(Y.bulgu, 'yasal') : []).sort((a, b) => b.onem - a.onem);
+    const kural = {}; for (const b of bulgu) if (b.kural && !kural[b.kural]) { const k = D.kural(b.kural); kural[b.kural] = { durum: k.durum || '', madde: k.madde || '', kaynak: ((K || {}).kaynaklar || {})[k.kaynak] ? K.kaynaklar[k.kaynak].ad : '' }; }
+    return { bulgu, kural, toplam: M ? M.toplam : [], statik, mimari: mim.ad, statikAd: sta ? sta.ad : '', capraz: X ? (tut ? X.es.filter(e => e.doseme || e.tavan).length : -1) : 0, ulke: K ? o.ulke : '', sure: Date.now() - t0 };
   }
 
   /** Sayfaya gönderilecek hafif model: şekil noktaları ve ham öğeler çıkarılır.
@@ -209,5 +223,5 @@
     return m;
   }
 
-  root.MetrajEngine = { open, build, makeDraw, makeExtras, lite, liteTransfer, expandItems };
+  root.MetrajEngine = { open, build, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
 })(typeof self !== 'undefined' ? self : globalThis);

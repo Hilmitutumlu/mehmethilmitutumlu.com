@@ -1,7 +1,7 @@
 /* Metraj Aracı – arka plan işçisi: ağır okuma ve hesap sayfayı dondurmadan burada yapılır. */
 /* global importScripts, MetrajEngine */
 const Q = self.location.search || '';
-importScripts('dxf.js' + Q, 'tesisat.js' + Q, 'mekan.js' + Q, 'birlesik.js' + Q, 'cati.js' + Q, 'core.js' + Q, 'engine.js' + Q);
+importScripts('dxf.js' + Q, 'tesisat.js' + Q, 'mekan.js' + Q, 'birlesik.js' + Q, 'cati.js' + Q, 'core.js' + Q, 'danisman.js' + Q, 'kural-tr.js' + Q, 'engine.js' + Q);
 
 let dwgLib = null;
 async function dwgConvert(bytes, progress) {
@@ -46,6 +46,8 @@ self.onmessage = async ev => {
     } else if (m.cmd === 'build') {
       const r = MetrajEngine.build(m.opts, progress);
       self.postMessage({ id: m.id, type: 'done', r }, MetrajEngine.liteTransfer(r));
+    } else if (m.cmd === 'danis') {
+      self.postMessage({ id: m.id, type: 'done', r: MetrajEngine.danis(m.o) });
     } else throw new Error('Bilinmeyen komut: ' + m.cmd);
   } catch (e) {
     self.postMessage({ id: m.id, type: 'error', message: String(e && e.message || e), code: e && e.code, dwgImport: m.cmd === 'open' && m.req && m.req.ext === 'dwg' && !dwgLib && /import|module|Failed to fetch|dynamically/i.test(String(e && e.message || e)) });
