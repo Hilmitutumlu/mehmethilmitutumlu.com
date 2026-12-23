@@ -222,6 +222,8 @@
         const kes = S.filter(s => s.L.some(l => Math.abs(l.v - t) < 0.021)).sort((a, b) => { const f = s => s.L.find(l => Math.abs(l.v - t) < 0.021).n / Math.max(...s.L.map(l => l.n)); return f(b) - f(a) || b.say - a.say; }); const m = new Map(); (kes.length && !benim ? kes.slice(0, 1) : kes).forEach(s => s.L.forEach(l => { const d = l.v - t; if (d >= 2.35 && d <= 6.5) m.set(l.v, (m.get(l.v) || 0) + l.n); }));
         const c = [...m.entries()]; if (c.length) { const yk = benim && tip ? c.filter(e => Math.abs(e[0] - t - tip) <= 0.36).sort((a, b) => Math.abs(a[0] - t - tip) - Math.abs(b[0] - t - tip) || b[1] - a[1])[0] : null; const mx = Math.max(...c.map(e => e[1])); const e = yk || c.filter(q => q[1] >= mx * 0.8).sort((a, b) => a[0] - b[0])[0]; u = e[0]; not = 'üst döşeme'; } }
       if (u === null) continue; const H = +(u - t).toFixed(2); if (!(H >= 2.2 && H <= 6.5)) continue;
+      // planda iki kot yazılıysa (rampanın iki ucu gibi) ve kesit üsttekini kat kotu veriyorsa kat odur; birkaç santimlik kaba ve bitmiş kot çiftine dokunulmaz
+      if (o.src === 'plan' && o.p.kotPair && o.p.kotPair[1] - o.p.kotPair[0] >= 0.1 && Math.abs(o.p.kotPair[1] - t) < 0.021) o.p.kot = o.p.kotPair[1];
       if (o.p.H && Math.abs(o.p.H - H) < 0.011) { o.p.Hsrc = `kesitteki kotlardan (${fk(t)} → ${fk(u)}, ${not})`; o.p.Hkesit = true; if (o.src !== 'plan' && o.p.kot !== null && o.p.kot !== undefined && Math.abs(o.p.kot - t) > 0.05) { o.p.kotPlan = o.p.kot; o.p.kot = t; } continue; }
       if (o.p.H && Math.abs(o.p.H - H) > 0.1) o.p.Heski = o.p.H; o.p.H = H; o.p.Hkesit = true; o.p.Hsrc = `kesitteki kotlardan (${fk(t)} → ${fk(u)}, ${not})`; if (o.src !== 'plan') { if (o.p.kot !== null && o.p.kot !== undefined && Math.abs(o.p.kot - t) > 0.05) o.p.kotPlan = o.p.kot; o.p.kot = t; } n++; }
     return n;
@@ -911,12 +913,13 @@
       if (!k.kanat && D > 1 && (L <= 1.35 || !boyunca(e, L, ex / L, ey / L)) && L > D * 0.4 && L < D * 0.62 && c < 0.6) for (const [p1, p2] of [[e.a, e.b], [e.b, e.a]]) if (Math.abs(Math.abs(la(p1)) - D / 2) < 0.12 && Math.abs(na(p1)) < o.depth / 2 + 0.08 && Math.abs(na(p2)) > o.depth / 2 + D * 0.25 && !baskaKapi(e, L)) { if (L > 1.35 || !e.k) { genis[la(p1) > 0 ? 1 : 0] = e; if (genis[0] && genis[1]) k.kanat = e; } else k.kanat = e; break; } // 1,35 m'den geniş ya da kapı katmanında olmayan kanat ancak iki yanakta da varsa kabul edilir
     }
     // dik duvara ya da uzak duvara bakan açıklıkta yalnız kapı, pencere ve cam katmanlarının çizgileri kanıttır (döşeme, eşya çizgisi değil)
-    if (izg2 && tot >= D * 0.5 && (o.karsi === 'dik duvar' || D > 3.5)) { tot = 0;
+    if (izg2 && tot >= D * 0.5 && (o.karsi === 'dik duvar' || D > 3.5)) { tot = 0; const yuzde = [0, 0]; let icte = false; // geniş boşlukta katmanı tanınmayan tek çizgi duvarın yalnız bir yüzünde duruyorsa pencere değil, alttaki katın döşeme ya da saçak kenarıdır
       for (let a = Math.floor(m.x - R); a <= Math.floor(m.x + R); a++) for (let b = Math.floor(m.y - R); b <= Math.floor(m.y + R); b++) for (const e of izg.get(a + ',' + b) || []) {
         const bilinen = e.k || e.p; const ex = e.b.x - e.a.x, ey = e.b.y - e.a.y, L = Math.hypot(ex, ey); if (L < 0.05 || Math.abs(ex * o.ux + ey * o.uy) / L < 0.95) continue;
         const la = p => (p.x - m.x) * o.ux + (p.y - m.y) * o.uy, na = p => -(p.x - m.x) * o.uy + (p.y - m.y) * o.ux;
         const s0 = Math.max(-D / 2, Math.min(la(e.a), la(e.b))), s1 = Math.min(D / 2, Math.max(la(e.a), la(e.b))); if (!bilinen && (L < D - 0.04 || L > D + 0.04 || s1 - s0 < D - 0.04)) continue; // katmanı tanınmayan çizgi iki yanağa tam oturmalı
-        if (Math.abs((na(e.a) + na(e.b)) / 2) <= o.depth / 2 + 0.03 && s1 > s0) tot += s1 - s0; } }
+        const n = (na(e.a) + na(e.b)) / 2; if (Math.abs(n) <= o.depth / 2 + 0.03 && s1 > s0) { tot += s1 - s0; if (bilinen || Math.abs(n) < o.depth / 2 - 0.03) icte = true; else yuzde[n > 0 ? 1 : 0] += s1 - s0; } }
+      if (D > 3.5 && o.depth > 0.12 && !icte && !(yuzde[0] && yuzde[1])) tot = 0; }
     // açıklık boyunca kapı katmanında çizgi: sürgülü ya da kanadı çizilmemiş kapı
     if (kapiTot >= D * 0.5 && kapiTot >= tot * 0.5 && D <= 3) k.surgu = true;
     if (ciftTot >= D * 0.5 && ciftTot >= kapiTot * 0.9) { k.surguCift = true; if (D > 3 && !k.kanat) k.surgu = true; }

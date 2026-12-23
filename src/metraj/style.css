@@ -252,6 +252,7 @@ div.kucuk { font-size: 12px; color: var(--muted, #667); margin-top: 3px; }
 .gez-bilgi i, .gez-renk i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #475569; margin-right: 6px; vertical-align: -2px; }
 .gez-bilgi span { color: #334155; }
 .gez-harita { position: absolute; top: 10px; right: 10px; width: 176px; height: 132px; border: 1px solid #94a3b8; border-radius: 8px; cursor: pointer; }
+.gez-sahne.tum .gez-harita, .gez-sahne.tum .gez-bar [data-gez="cik"], .gez-sahne.tum .gez-bar [data-gez="in"], .gez-sahne.tum .gez-bar [data-gez="gecir"] { display: none; }
 .gez-tus { position: absolute; right: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 5px; }
 .gez-tus button { font-size: 20px; border-radius: 10px; border: 1px solid #94a3b8; background: rgba(255, 255, 255, .9); color: #0f172a; cursor: pointer; touch-action: none; padding: 0; }
 .gez-tus button:active { background: #0f172a; color: #fff; }
