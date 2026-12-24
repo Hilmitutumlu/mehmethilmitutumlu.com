@@ -66,7 +66,7 @@
     const texts = [];
     for (const p of fl.prims) {
       if (p.t !== 'text' || !p.text) continue;
-      texts.push(p.mt ? { s: p.text, l: p.layer, x: p.mt.p.x, y: p.mt.p.y, h: p.h || 0, r: p.dr || 0, a: [((p.mt.ap - 1) % 3) / 2, Math.floor((p.mt.ap - 1) / 3) === 0 ? 1 : Math.floor((p.mt.ap - 1) / 3) === 1 ? 0.5 : 0], w: p.mt.w || 0, ls: p.mt.ls, m: 1 } : { s: p.text, l: p.layer, x: p.p.x, y: p.p.y, h: p.h || 0, r: p.dr || 0, a: p.al || [0, 0], k: p.wf && p.wf !== 1 ? p.wf : undefined });
+      texts.push(p.mt ? { s: p.ham || p.text, l: p.layer, x: p.mt.p.x, y: p.mt.p.y, h: p.h || 0, r: p.dr || 0, a: [((p.mt.ap - 1) % 3) / 2, Math.floor((p.mt.ap - 1) / 3) === 0 ? 1 : Math.floor((p.mt.ap - 1) / 3) === 1 ? 0.5 : 0], w: p.mt.w || 0, ls: p.mt.ls, m: 1 } : { s: p.ham || p.text, l: p.layer, x: p.p.x, y: p.p.y, h: p.h || 0, r: p.dr || 0, a: p.al || [0, 0], k: p.wf && p.wf !== 1 ? p.wf : undefined });
       if (texts.length >= 300000) break;
     }
     const blocks = fl.inserts.filter(r => !r.parent).map(r => ({ n: r.name, l: r.layer, x: r.p.x, y: r.p.y }));
@@ -106,9 +106,12 @@
     let doc;
     const size = req.size || (req.file && req.file.size) || (req.bytes && req.bytes.byteLength) || 0;
     const tooFew = (n, geo) => (size > 300000 && n < size / 3000) || (n && !geo);
-    let prep, n = 0, geo = 0;
+    let prep, n = 0, geo = 0, cv = null, tah = null;
     const check = () => {
       progress({ stage: 'prepare' });
+      // ülke: yazılar aracın okuduğu biçime çevrilir (özgünü e.ham içinde kalır), kapı çizelgesindeki ölçüler koda işlenir. 'xx' = listede olmayan ülke: çizimin dilinden
+      const UL = root.MetrajUlke; cv = tah = null;
+      if (UL) { tah = UL.tahmin(doc); const kod = req.ulke === 'xx' ? (tah.kod || 'tr') : req.ulke || 'tr'; cv = UL.cevir(doc, UL.PROFIL[kod] ? kod : 'tr'); }
       prep = C.prepare(doc);
       // ham varlıklar artık gerekmiyor: belleği boşalt
       doc.entities = []; doc.blocks = {};
@@ -131,11 +134,11 @@
         try { doc = DXF.parseBytes(dxf, f => progress({ stage: 'parse', pct: Math.floor(f * 100) })); } catch (e) { lastErr = e; continue; }
         dxf = null;
         check();
-        if (!best || n > best.n) best = { doc, prep, n, geo };
+        if (!best || n > best.n) best = { doc, prep, n, geo, cv, tah };
         if (!tooFew(n, geo)) break;
       }
       if (!best) throw lastErr || new Error('Bu DWG dosyası okunamadı.');
-      ({ doc, prep, n, geo } = best);
+      ({ doc, prep, n, geo, cv, tah } = best);
       if (tooFew(n, geo)) {
         throw new Error(`Bu DWG dosyası tarayıcıdaki okuyucularla tam açılamadı: ${(size / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB dosyadan yalnız ${n.toLocaleString('tr-TR')} öğe${geo ? '' : ' (hiç çizgi yok)'} okunabildi. Dosyayı AutoCAD'de açıp Farklı Kaydet (SAVEAS) ile "AutoCAD 2013 DXF" olarak kaydedin ya da çizim programından doğrudan DXF alın, sonra onu yükleyin.`);
       }
@@ -149,11 +152,11 @@
       check();
     }
     if (!n) throw new Error('Çizimin model alanında okunabilir çizgi bulunamadı.');
-    st.doc = doc; st.prep = prep;
+    st.doc = doc; st.prep = prep; st.cv = cv;
     progress({ stage: 'draw' });
     const draw = makeDraw(prep.fl.prims);
     const extras = makeExtras(prep.fl);
-    const info = { layerNames: prep.layerNames, stats: prep.stats, roles: prep.roles, why: prep.why || {}, unitInfo: prep.unitInfo, nPrims: n, layers: doc.layers };
+    const info = { layerNames: prep.layerNames, stats: prep.stats, roles: prep.roles, why: prep.why || {}, unitInfo: prep.unitInfo, nPrims: n, layers: doc.layers, ulke: { okunan: cv ? cv.kod : 'tr', tahmin: tah, say: cv ? cv.say : null } };
     return { info, draw, extras };
   }
 
@@ -164,6 +167,7 @@
     const onStage = m => { const i = STAGES.findIndex(s => String(m).includes(s)); if (i >= 0) k = i + 1; progress({ stage: 'build', step: k, of: STAGES.length + 1 }); };
     progress({ stage: 'build', step: 0, of: STAGES.length + 1 });
     const model = C.buildModel(st.doc, st.prep.fl, Object.assign({}, opts, { onStage }));
+    model.unit = opts.unit; if (st.cv) st.cv.geri(model); // odanın çizimdeki özgün adı: yerelAd
     st.model = model;
     // danışman mimari ile statiği birlikte okur: iki türden en son okunan birer model bellekte kalır (çok büyük çizimde kalmaz)
     { const tur = model.mode === 'kalip' ? 'statik' : model.rooms.length >= 3 ? 'mimari' : null; if (tur) st[tur] = (model.prims || []).length <= 400000 ? { ad: opts.dosya || '', model, roller: opts.roles || st.prep.roles } : null; }
@@ -173,13 +177,13 @@
   /** Proje danışmanı: okunan modele bir proje uzmanı gibi bakar, hiçbir şeyi değiştirmez. o: { ulke, ayar }.
    *  Yasal sınırlar yalnız kural dosyası olan ülkede denetlenir; çizim çelişkileri ve mimari ile statik karşılaştırması her ülkede çalışır. */
   function danis(o) {
-    o = o || {}; const D = root.MetrajDanisman, m = st.model; if (!D || !m) return null; const K = (root.MetrajKural || {})[o.ulke] || null, t0 = Date.now(); D.kur(K || (root.MetrajKural || {}).tr);
+    o = o || {}; const D = root.MetrajDanisman, m = st.model; if (!D || !m) return null; const K = (root.MetrajKural || {})[o.ulke] || null, t0 = Date.now(), TR = (root.MetrajKural || {}).tr, UK = !K && root.MetrajUlke ? root.MetrajUlke.VERI.find(u => u.kod === o.ulke) : null, UV = UK && Object.keys(UK.sinir || {}).length ? UK : null; D.kur(UV ? Object.assign({}, TR, { kurallar: TR.kurallar.concat({ id: 'ulke', durum: 'ikincil', deger: {} }) }) : K || TR);
     const statik = m.mode === 'kalip', mim = statik ? st.mimari : { ad: o.dosya || '', model: m, roller: o.roles || st.prep.roles }, sta = statik ? { ad: o.dosya || '', model: m } : st.statik; if (!mim || (!statik && m.rooms.length < 3)) return null;
     const R = mim.roller || {}, T = D.odaTurleri(mim.model, R), X = sta && sta.model !== mim.model ? D.carpraz(mim.model, sta.model, T) : null, sade = (L, bolum) => L.map(b => ({ id: b.id, onem: b.onem, baslik: b.baslik, metin: b.metin, cozum: b.cozum, kural: b.kural, bolum, yer: (b.yer || []).filter(y => Number.isFinite(y.x) && Number.isFinite(y.y)).slice(0, 60).map(y => ({ x: y.x, y: y.y })) }));
-    const Y = !statik && K ? D.yasal(mim.model, T, o.ayar) : null, C2 = !statik ? D.cizim(mim.model, T) : null, M = !statik ? D.metraj(mim.model, T, o.ayar) : null;
+    const Y = !statik && K ? D.yasal(mim.model, T, o.ayar) : !statik && UV ? D.yasalUlke(mim.model, T, UV, o.ayar) : null, C2 = !statik ? D.cizim(mim.model, T) : null, M = !statik ? D.metraj(mim.model, T, o.ayar) : null;
     const tut = X && !X.not, bulgu = (tut ? sade(X.bulgu, 'iki') : []).concat(C2 ? sade(C2.bulgu, 'cizim') : [], Y ? sade(Y.bulgu, 'yasal') : []).sort((a, b) => b.onem - a.onem);
     const kural = {}; for (const b of bulgu) if (b.kural && !kural[b.kural]) { const k = D.kural(b.kural); kural[b.kural] = { durum: k.durum || '', madde: k.madde || '', kaynak: ((K || {}).kaynaklar || {})[k.kaynak] ? K.kaynaklar[k.kaynak].ad : '' }; }
-    return { bulgu, kural, toplam: M ? M.toplam : [], statik, mimari: mim.ad, statikAd: sta ? sta.ad : '', capraz: X ? (tut ? X.es.filter(e => e.doseme || e.tavan).length : -1) : 0, ulke: K ? o.ulke : '', sure: Date.now() - t0 };
+    return { bulgu, kural, toplam: M ? M.toplam : [], statik, mimari: mim.ad, statikAd: sta ? sta.ad : '', capraz: X ? (tut ? X.es.filter(e => e.doseme || e.tavan).length : -1) : 0, ulke: K ? o.ulke : '', ulkeOzet: !!UV, sure: Date.now() - t0 };
   }
 
   /** Sayfaya gönderilecek hafif model: şekil noktaları ve ham öğeler çıkarılır.

@@ -8,24 +8,38 @@
 const OLCEKLER = [20, 25, 50, 100, 200, 250, 500, 1000];
 const PT_M = 0.0254 / 72; // 1 pt kâğıtta kaç metre
 
-// yazılardan pafta ölçeğini bul: "ÖLÇEK 1/50", "1:100", "Ö: 1/50"
-export function findScale(texts) {
-  const say = new Map(), sayEtiketli = new Map();
-  const rx = /(^|[^0-9.,])1\s*[\/:]\s*(\d{2,4})(?![0-9.,])/g;
-  for (const t of texts) {
-    const s = String(t || '');
-    const etiket = /ÖLÇEK|OLCEK|ÖLCEK|OLÇEK|SCALE|MASSTAB|ÖL\.|Ö\s*[:=]/i.test(s);
+// yazılardan pafta ölçeğini bul: "ÖLÇEK 1/50", "1:100", "Ö: 1/50", "ECHELLE : 1 / 70", "MASSSTAB 1:100", "縮尺 1/50", "SCALE 1/4\" = 1'-0\""
+// sayfa: { en, boy } (mm). "1:100 @A1" yazan pafta A3'e küçültülüp kaydedilmişse gerçek ölçek kâğıt oranı kadar büyür
+const OLCEK_SOZ = /ÖLÇEK|OLCEK|ÖLCEK|OLÇEK|SCALE|MA(SS|ß)S?TAB|ÉCHELLE|ECHELLE|ESCALA|(^|[^A-Z])ESC\.?\s*[:.]?\s*1|SCALA|SCHAAL|SKALA|比例|縮尺|缩尺|축척|مقياس|ÖL\.|Ö\s*[:=]/i;
+const KAGIT = { A0: [1189, 841], A1: [841, 594], A2: [594, 420], A3: [420, 297], A4: [297, 210], B1: [1000, 707], B2: [707, 500], B3: [500, 353] };
+export function findScale(texts, sayfa) {
+  const say = new Map(), sayEtiketli = new Map(), sayBoy = new Map(), L = (texts || []).map(t => String(t || '').replace(/[０-９：／]/g, c => '0123456789:/'['０１２３４５６７８９：／'.indexOf(c)]));
+  const rx = /(^|[^0-9.,\/:])1\s*[\/:]\s*(\d{2,4})(?![0-9.,:\/]\d|\d)/g, art = (mp, n) => mp.set(n, (mp.get(n) || 0) + 1);
+  const inc = /(?:^|[^\d\/])(?:(\d+)(?:\s*[- ]\s*(\d+)\s*\/\s*(\d+))?|(\d+)\s*\/\s*(\d+))\s*(?:"|”|″|''|IN(?:CH)?\.?)\s*=\s*(\d+)\s*(?:'|’|′|FT\.?|FEET)\s*(?:-?\s*0\s*(?:"|”|″|'')?)?/i;
+  L.forEach((s, i) => {
+    // sözcük bir yazıda, değer hemen sonraki yazılarda olabilir: "ECHELLE" | ":" | "1/70"
+    const onceki = [L[i - 1], L[i - 2]].some(q => q && q.length < 24 && OLCEK_SOZ.test(q) && !/\d\s*[\/:]\s*\d/.test(q)), etiket = OLCEK_SOZ.test(s) || (onceki && s.trim().length < 20);
     let m; rx.lastIndex = 0;
     while ((m = rx.exec(s))) {
       const n = +m[2];
-      if (!OLCEKLER.includes(n)) continue;
-      say.set(n, (say.get(n) || 0) + 1);
-      if (etiket) sayEtiketli.set(n, (sayEtiketli.get(n) || 0) + 1);
+      // sözcükle yazılmış ölçek hangi sayı olursa olsun geçerlidir (1/70, 1/75, 1/30); çıplak "1/12" ise eğim ya da pafta numarası olabilir
+      if (!(OLCEKLER.includes(n) || (etiket && n >= 10 && n <= 5000 && n % 5 === 0))) continue;
+      art(say, n); if (etiket) art(sayEtiketli, n);
+      const k = s.slice(m.index).match(/@\s*(?:ISO\s*)?([AB][0-4])\b|\(\s*([AB][0-4])\s*\)|\bON\s+([AB][0-4])\b/i); if (k) { const ad = (k[1] || k[2] || k[3]).toUpperCase(); art(sayBoy, n + '|' + ad); }
     }
-  }
+    // ABD ölçeği: 1/4" = 1'-0" → 1/48
+    const u = s.match(inc); if (u) { const kagit = u[4] ? +u[4] / +u[5] : +u[1] + (u[2] ? +u[2] / +u[3] : 0), n = Math.round(+u[6] * 12 / kagit); if (kagit > 0 && kagit <= 6 && n >= 2 && n <= 5000) { art(say, n); art(sayEtiketli, n); } }
+  });
+  // bütün sayfası 5 metreyi bulmayan ölçek (A4'te 1/10) detay ölçeğidir, plana verilmez
+  if (sayfa && sayfa.en > 0) for (const mp of [say, sayEtiketli]) for (const n of [...mp.keys()]) if (Math.max(sayfa.en, sayfa.boy) * n / 1000 < 5) mp.delete(n);
   const enCok = mp => [...mp.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
-  const e = enCok(sayEtiketli) || enCok(say);
-  return e ? { N: e[0], kaynak: sayEtiketli.size ? 'etiket' : 'yazı' } : null;
+  const e = enCok(sayEtiketli) || enCok(say); if (!e) return null;
+  const sonuc = { N: e[0], kaynak: sayEtiketli.size ? 'etiket' : 'yazı' };
+  // paftada "A3版 50%縮小", "reduced 50%", "half size" yazıyorsa çıktı küçültülmüştür: gerçek ölçek o oranda büyür
+  for (const t of L) { if (t.length > 90) continue; const y = t.match(/(\d{2})\s*%\s*(?:縮小|缩小|REDU[CZ]|VERKLEIN|R[EÉ]DUIT)|REDU[CZ]\w*\s*(?:TO|A|AUF|BY|:)?\s*(\d{2})\s*%/i), o = y ? (+y[1] || +y[2]) / 100 : /\bHALF[- ]?(SIZE|SCALE)\b/i.test(t) ? 0.5 : 0; if (o >= 0.25 && o < 1) { sonuc.N = Math.round(e[0] / o * 100) / 100; sonuc.kucultme = 1 / o; return sonuc; } }
+  if (sayfa && sayfa.en > 0) { const uz = Math.max(sayfa.en, sayfa.boy), ad = [...sayBoy.keys()].map(k => k.split('|')).filter(k => KAGIT[k[1]]), tam = ad.find(k => Math.abs(KAGIT[k[1]][0] - uz) < 0.02 * uz) || null;
+    if (tam) { sonuc.N = +tam[0]; sonuc.kagit = tam[1]; } else { const b = ad.find(k => +k[0] === e[0]); if (b) { const o = KAGIT[b[1]][0] / uz; if (o > 1.2 && o < 4.2) { sonuc.N = Math.round(e[0] * o * 100) / 100; sonuc.kagit = b[1]; sonuc.kucultme = +o.toFixed(3); } } } }
+  return sonuc;
 }
 
 const mul = (m, n) => [
@@ -166,7 +180,7 @@ export async function pdfToDxf(bytes, opts = {}) {
       }
       yz.push({ s: t.s, m: t.m.slice(), w: t.w, h, rot, lay: t.lay });
     }
-    const bulunan = findScale(yz.map(t => t.s));
+    const bulunan = findScale(yz.map(t => t.s), { en: Math.abs(view[2] - view[0]) * 25.4 / 72, boy: Math.abs(view[3] - view[1]) * 25.4 / 72 });
     let N = opts.scale || (bulunan && bulunan.N) || opts.varsayilan || 50;
     if (opts.scale && opts.scale > 0) N = opts.scale;
     const k = PT_M * N;

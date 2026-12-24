@@ -100,6 +100,7 @@ table.qty td.neg { color: var(--bad); }
 .plan.olcum .room { pointer-events: none; }
 .plan .olc { fill: none; stroke: #d9480f; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
 .plan .olc.area { fill: #ff922b; fill-opacity: .22; }
+.plan .olc.duvar { fill: #1971c2; fill-opacity: .35; stroke: #1864ab; stroke-width: 1.5; }
 .plan .olc.dus { stroke: #868e96; stroke-dasharray: 5 3; fill: #adb5bd; fill-opacity: .25; }
 .plan .olc.taslak { stroke: #e8590c; stroke-dasharray: 6 4; }
 .plan circle.pt { fill: #d9480f; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -282,3 +283,18 @@ html.gez-kilit, html.gez-kilit body { overflow: hidden; }
 .kayitDurum:empty { display: none; }
 .kayitDurum.ok { color: var(--ok); }
 .kayitDurum.err { color: var(--bad); }
+
+/* projenin ülkesi */
+.ulkeler, .ulkeOneri { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; margin: 10px 0; }
+.ulkeOneri:empty { display: none; }
+.ulke { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 48px; justify-content: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ulke small { color: var(--muted); }
+.ulke:hover, .ulke:focus-visible { border-color: var(--accent); background: #f0f6ff; }
+.ulkeOneri .ulke, .ulke.secili { border: 2px solid var(--accent); }
+.ulkeAra { max-width: 320px; }
+input[type=search] { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); margin-top: 4px; }
+.ulkeSatir { margin: 0 0 10px; }
+.ulkeUyari { margin: 10px 0 0; padding: 10px 12px; border: 1px solid #e3c16f; border-radius: 8px; background: #fff8e5; }
+.ulkeUyari p { margin: 0 0 8px; }
+
+#elleListe input[data-m=t] { width: 4.2em; } #elleListe select[data-m=mat] { max-width: 11em; } #elleListe .kucuk { font-size: .82rem; }

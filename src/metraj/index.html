@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612231525">
+<link rel="stylesheet" href="style.css?v=202612240233">
 <script>document.documentElement.className = 'kilitli';</script>
 </head>
 <body>
@@ -55,8 +55,17 @@
       <button type="button" class="btn small" id="yonYenile">Listeyi yenile</button>
     </details>
   </section>
-  <section class="card" id="girisKart">
+  <section class="card" id="ulkeKart">
+    <h2>Proje hangi ülkede uygulanacak?</h2>
+    <p class="hint">Kapı, pencere ve kat yazılarının okunuşu, boşluk düşme kuralı ve yasal sınırlar ülkeye göre değişir. Sonradan değiştirebilirsiniz.</p>
+    <div class="ulkeOneri" id="ulkeOneri"></div>
+    <label class="ulkeAra">Ülke ara <input type="search" id="ulkeAra" autocomplete="off" spellcheck="false"></label>
+    <div class="ulkeler" id="ulkeListe"></div>
+    <p class="hint hidden" id="ulkeYok">Aradığınız ülke listede yok. "Listede olmayan ülke" seçerseniz çizim kendi dilinden okunur ve bütün boşluklar düşülür.</p>
+  </section>
+  <section class="card hidden" id="girisKart">
     <h2><span class="step">1</span> Çizim dosyası</h2>
+    <p class="ulkeSatir">Projenin ülkesi: <b id="ulkeAdi"></b> <button type="button" class="linklike" id="ulkeDegis">Değiştir</button></p>
     <label class="drop" id="drop">
       <input type="file" id="dosya" accept=".dxf,.dwg,.json,.pdf" multiple>
       <strong>DWG, DXF ya da PDF dosyasını buraya bırakın veya seçmek için tıklayın</strong>
@@ -66,6 +75,7 @@
     <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-kalip-plani.dxf">kalıp planı örneği</button></p>
     <div id="mesgul" class="busy hidden" role="status"><span></span><div class="bar"><i></i></div><button type="button" class="btn small">İptal</button></div>
     <p class="msg" id="dosyaMsg" role="status"></p>
+    <div class="ulkeUyari hidden" id="ulkeUyari" role="status"><p></p><button type="button" class="btn small primary" id="ulkeUyariEvet"></button> <button type="button" class="btn small" id="ulkeUyariHayir">Böyle kalsın</button></div>
     <p class="hint kayitDurum" id="kayitDurum" role="status"></p>
     <p class="hint hidden" id="projeTuruNot"></p>
     <div class="toplu hidden" id="topluKart"><h3>Yüklenen dosyalar</h3><div id="topluListe"></div></div>
@@ -158,18 +168,17 @@
             <option value="face">Duvar çizgileri ve oda adlarından</option>
           </select>
         </label>
+        <label>Projenin ülkesi
+          <select id="ulkeSec"></select>
+        </label>
         <label>Ölçme kuralı <small id="kuralBilgi"></small>
           <select id="kural">
-            <option value="oto">Otomatik (çizimdeki oda adlarından)</option>
-            <option value="tr">Türkiye: bütün boşluklar düşülür</option>
-            <option value="de">Almanya (VOB/C): 2,5 m²ye kadar düşülmez</option>
-            <option value="uk">İngiltere (RICS NRM2): 1 m²ye kadar düşülmez</option>
-            <option value="es">İspanya (CYPE ölçütü): 4 m²ye kadar düşülmez</option>
-            <option value="us">ABD: ulusal kural yok, bütün boşluklar düşülür</option>
+            <option value="oto">Projenin ülkesindeki kural</option>
           </select>
         </label>
       </div>
       <label class="check"><input type="checkbox" id="sade" checked> Sade görünüm: odalarda yalnız oda pozları (zemin, tavan, sıva, boya, seramik, süpürgelik, denizlik). Katman tablosunda m² ya da mtül seçtiğiniz katmanlar yine eklenir.</label>
+      <p class="hint hidden" id="kuralNot"></p>
       <p class="hint" id="birimNot"></p>
       <div id="katlar"></div>
       <ul class="warn" id="uyarilar"></ul>
@@ -192,6 +201,7 @@
           <button type="button" class="btn small" data-arac="len">Uzunluk (mtül)</button>
           <button type="button" class="btn small" data-arac="area">Alan (m²)</button>
           <button type="button" class="btn small" data-arac="count">Adet</button>
+          <button type="button" class="btn small" data-arac="duvar">Duvar (3 nokta)</button>
         </div>
         <label class="check inline"><input type="checkbox" id="yakala" checked> Uç, orta nokta ve kesişime yakala</label>
         <button type="button" class="btn small" id="sigdir">Sığdır</button>
@@ -349,21 +359,26 @@
   <p id="turMetin"></p>
   <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
 </div>
-<script src="i18n.js?v=202612231525"></script>
-<script src="dxf.js?v=202612231525"></script>
-<script src="tesisat.js?v=202612231525"></script>
-<script src="mekan.js?v=202612231525"></script>
-<script src="birlesik.js?v=202612231525"></script>
-<script src="cati.js?v=202612231525"></script>
-<script src="core.js?v=202612231525"></script>
-<script src="danisman.js?v=202612231525"></script>
-<script src="kural-tr.js?v=202612231525"></script>
-<script src="engine.js?v=202612231525"></script>
-<script src="xlsx.js?v=202612231525"></script>
-<script src="gez.js?v=202612231525"></script>
-<script src="app.js?v=202612231525"></script>
-<script src="supabase-ayar.js?v=202612231525"></script>
-<script src="hesap.js?v=202612231525"></script>
-<script src="giris.js?v=202612231525"></script>
+<script src="i18n.js?v=202612240233"></script>
+<script src="i18n-ek.js?v=202612240233"></script>
+<script src="dxf.js?v=202612240233"></script>
+<script src="tesisat.js?v=202612240233"></script>
+<script src="mekan.js?v=202612240233"></script>
+<script src="birlesik.js?v=202612240233"></script>
+<script src="cati.js?v=202612240233"></script>
+<script src="ulke-veri.js?v=202612240233"></script>
+<script src="sozluk.js?v=202612240233"></script>
+<script src="ulke.js?v=202612240233"></script>
+<script src="core.js?v=202612240233"></script>
+<script src="uc-nokta.js?v=202612240233"></script>
+<script src="danisman.js?v=202612240233"></script>
+<script src="kural-tr.js?v=202612240233"></script>
+<script src="engine.js?v=202612240233"></script>
+<script src="xlsx.js?v=202612240233"></script>
+<script src="gez.js?v=202612240233"></script>
+<script src="app.js?v=202612240233"></script>
+<script src="supabase-ayar.js?v=202612240233"></script>
+<script src="hesap.js?v=202612240233"></script>
+<script src="giris.js?v=202612240233"></script>
 </body>
 </html>
