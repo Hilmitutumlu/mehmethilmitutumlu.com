@@ -171,7 +171,15 @@
     st.model = model;
     // danışman mimari ile statiği birlikte okur: iki türden en son okunan birer model bellekte kalır (çok büyük çizimde kalmaz)
     { const tur = model.mode === 'kalip' ? 'statik' : model.rooms.length >= 3 ? 'mimari' : null; if (tur) st[tur] = (model.prims || []).length <= 400000 ? { ad: opts.dosya || '', model, roller: opts.roles || st.prep.roles } : null; }
+    // duvarların üstündeki kirişler: aynı dosyadaki ya da son okunan statik projedeki kalıp planından
+    if (model.mode !== 'kalip' && model.mode !== 'tesisat' && !model.kirisler && (model.walls || []).length) try { kirisBagla(model, st.statik); } catch (_) { /* kirişsiz sürer: duvarlar döşeme altına kadar */ }
     return lite(model);
+  }
+  /** Mimari modele statikteki kirişleri bağlar: önce dosyanın kendi kalıp planları, yoksa bu oturumda okunan statik dosya. */
+  function kirisBagla(model, sta) {
+    const K = root.MetrajKiris, D = root.MetrajDanisman; if (!K || !D || !D.katEsle) return null;
+    for (const s of [{ ad: '', model }, sta]) { if (!s || !(s.model.kalip && s.model.kalip.plans || []).some(p => (p.els || []).some(e => e.k === 'beam' && !e.foot))) continue; const r = K.statikten(model, s.model, D.katEsle(model, s.model).eslik, s.ad); if (r) { if (s.model === model) r.kaynak = 'dosya'; return r; } }
+    return null;
   }
 
   /** Proje danışmanı: okunan modele bir proje uzmanı gibi bakar, hiçbir şeyi değiştirmez. o: { ulke, ayar }.
@@ -227,5 +235,5 @@
     return m;
   }
 
-  root.MetrajEngine = { open, build, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
+  root.MetrajEngine = { open, build, kirisBagla, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
 })(typeof self !== 'undefined' ? self : globalThis);
