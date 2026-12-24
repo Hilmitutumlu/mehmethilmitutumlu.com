@@ -43,7 +43,8 @@
     s = s.replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%[uUoOkK]/g, '').replace(/%%%/g, '%');
     if (isMtext) {
       s = s.replace(/\\p[^;\\]*;/g, '').replace(/\\P/g, '\n').replace(/\\~/g, ' ')
-        .replace(/\\S([^;]*?)[\^#\/]([^;]*?);/g, '$1/$2')
+        // üst üste yazı: 1/2 kesirdir; bir yanı boşsa üs ya da alt yazıdır ("m\S2^ ;" → m2), iki yanı da boşsa yoktur
+        .replace(/\\S([^;]*?)[\^#\/]([^;]*?);/g, (t, u, a) => u.trim() && a.trim() ? u + '/' + a : u.trim() || a.trim())
         .replace(/\\[fFhHcCtTqQwWaA][^;\\]*;/g, '')
         .replace(/\\[LlOoKkXx]/g, '')
         .replace(/\\([\\{}])/g, '\u0000$1')

@@ -902,7 +902,7 @@
       const t0 = Math.max(0, best.t - hw), t1 = Math.min(1, best.t + hw);
       const P = t => ({ x: best.a.x + (best.b.x - best.a.x) * t, y: best.a.y + (best.b.y - best.a.y) * t });
       const p0 = P(t0), p1 = P(t1);
-      return `<line class="${cls}" x1="${X(p0).toFixed(1)}" y1="${Y(p0).toFixed(1)}" x2="${X(p1).toFixed(1)}" y2="${Y(p1).toFixed(1)}"><title>${escH((o.code ? o.code + ' ' : '') + fmt(o.w) + (o.h ? ' × ' + fmt(o.h) : '') + ' m')}</title></line>`;
+      return `<line class="${cls}" x1="${X(p0).toFixed(1)}" y1="${Y(p0).toFixed(1)}" x2="${X(p1).toFixed(1)}" y2="${Y(p1).toFixed(1)}"><title>${escH((o.code ? (o.yerelKod || o.code) + ' ' : '') + fmt(o.w) + (o.h ? ' × ' + fmt(o.h) : '') + ' m')}</title></line>`;
     };
     r.doors.forEach(d => { g += mark(d, 'door'); });
     r.wins.forEach(w => { g += mark(w, 'win'); });
@@ -1823,24 +1823,27 @@
     }
     return S.donati;
   }
+  const capAd = d => 'Ø' + String(d).replace('.', ',');
+  const donTabloNot = D => `Donatı, paftalardaki ${D.tablo.adet} donatı özet tablosunun toplamıdır: çap, toplam boy ve ağırlık tablodan alındı. Etiketler tek tek toplanmadı, çünkü bu projede eleman tekrarı etikette değil ayrı yazıyor (etiketlerin toplamı ${fmt(D.tablo.etiketKg)} kg).${Object.keys(D.tablo.beton).length ? ` Tablolarda yazan beton: ${Object.entries(D.tablo.beton).map(([s, v]) => `${s} ${fmt(v)} m³`).join(', ')}.` : ''}${D.tablo.kalip ? ` Kalıp: ${fmt(D.tablo.kalip)} m².` : ''}${D.tablo.supheli ? ` Ağırlığı boyla tutmayan ${D.tablo.supheli} satır var, o tabloları kontrol edin.` : ''}`;
   function renderDonati() {
     const box = $('#donatiKart');
     const D = donatiHesap();
     if (!D || !D.labels.length) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
-    const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0), kalin = D.toplamA - ince;
+    const ince = D.aktif.filter(r => r.d < 13).reduce((s, r) => s + r.kg, 0), kalin = D.toplamA - ince;
     $('#donatiOzet').textContent = `· ${fmt(D.toplamA / 1000)} ton`;
     let h = '<thead><tr><th>Çap</th><th class="n">Adet</th><th class="n">Toplam boy (m)</th><th class="n">kg/m</th><th class="n">Ağırlık (kg)</th></tr></thead><tbody>';
-    D.aktif.forEach(r => { h += `<tr><td>Ø${r.d}</td><td class="n">${r.adet.toLocaleString('tr-TR')}</td>${cell(r.boy)}<td class="n">${(0.00617 * r.d * r.d).toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</td>${cell(r.kg)}</tr>`; });
-    h += `<tr class="strong"><td>Ø8–Ø12</td><td></td><td></td><td></td>${cell(ince)}</tr><tr class="strong"><td>Ø14 ve üstü</td><td></td><td></td><td></td>${cell(kalin)}</tr>`;
+    D.aktif.forEach(r => { h += `<tr><td>${capAd(r.d)}</td><td class="n">${r.adet ? r.adet.toLocaleString('tr-TR') : ''}</td>${cell(r.boy)}<td class="n">${(0.00617 * r.d * r.d).toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</td>${cell(r.kg)}</tr>`; });
+    h += `<tr class="strong"><td>${D.tablo ? 'Ø12,5 ve altı' : 'Ø8–Ø12'}</td><td></td><td></td><td></td>${cell(ince)}</tr><tr class="strong"><td>${D.tablo ? 'Ø16 ve üstü' : 'Ø14 ve üstü'}</td><td></td><td></td><td></td>${cell(kalin)}</tr>`;
     h += `<tr class="total"><td>Toplam</td><td></td><td></td><td></td>${cell(D.toplamA)}</tr></tbody>`;
     $('#donatiTablo').innerHTML = h;
     const off = S.donatiOff || {};
     let k = '<div class="tablewrap"><table class="qty"><thead><tr><th>Hesaba kat</th><th>Katman</th><th class="n">Etiket</th><th class="n">kg</th><th>Çaplara göre</th></tr></thead><tbody>';
-    D.kaynak.forEach(s => { k += `<tr${off[s.layer] ? ' class="off"' : ''}><td><input type="checkbox" data-dl="${escA(s.layer)}"${off[s.layer] ? '' : ' checked'}></td><td>${escH(s.layer)}</td><td class="n">${s.etiket}</td>${cell(s.kg)}<td class="note">${escH(Object.entries(s.byD).map(([d, v]) => `Ø${d}: ${fmt(v)}`).join(' · '))}</td></tr>`; });
+    D.kaynak.forEach(s => { k += `<tr${off[s.layer] ? ' class="off"' : ''}><td><input type="checkbox" data-dl="${escA(s.layer)}"${off[s.layer] ? '' : ' checked'}></td><td>${escH(s.layer)}</td><td class="n">${s.etiket}</td>${cell(s.kg)}<td class="note">${escH(Object.entries(s.byD).sort((a, b) => a[0] - b[0]).map(([d, v]) => `${capAd(d)}: ${fmt(v)}`).join(' · '))}</td></tr>`; });
     k += '</tbody></table></div>';
     if (D.dup.length) k += `<p class="hint">Bir kez sayılan tekrarlar: ${D.dup.map(d => `${escH(d.layer)} katmanındaki ${d.n} etiket ${escH(d.same)} ile aynı (${fmt(d.kg)} kg)`).join('; ')}.</p>`;
     if (D.sayilmayanAdet) k += `<p class="hint">Adedi ya da boyu yazmadığı için sayılamayan ${D.sayilmayanAdet.toLocaleString('tr-TR')} etiket. En sık görülenler: ${D.sayilmayan.slice(0, 12).map(([t, n]) => `<b>${escH(t)}</b> (${n})`).join(', ')}. Bunlar çoğunlukla kesitlerde ya da planda aynı donatının ikinci gösterimidir; kolon etriyesi gibi boyu yazılmayan donatı varsa toplamda eksik kalır.</p>`;
+    if (D.tablo) k += `<p class="hint">${escH(donTabloNot(D))}</p>`;
     $('#donatiKaynak').innerHTML = k;
     $('#donatiKaynak').querySelectorAll('[data-dl]').forEach(c => c.addEventListener('change', e => { const l = e.target.dataset.dl; S.donatiOff = S.donatiOff || {}; if (e.target.checked) delete S.donatiOff[l]; else S.donatiOff[l] = true; save(); renderDonati(); renderTotals(); renderCost(); }));
   }
@@ -1967,7 +1970,7 @@
       const L = D[k]; if (!L.length) return;
       const t = dogSum(L);
       h += `<tr class="sub"><td colspan="7">${k === 'kapi' ? 'Kapılar' : 'Pencereler'}</td></tr>`;
-      L.forEach(e => { h += `<tr class="${e.hDef ? 'doubt' : ''}"><td>${e.code ? escH(e.code) : '<i>etiketsiz</i>'}</td>${cell(e.w)}<td class="n">${fmt(e.h)}${e.hDef ? ' <small>(varsayılan)</small>' : e.hGor ? ` <small title="${escH(e.hKaynak)}">(görünüşten)</small>` : ''}</td><td class="n">${e.adet}</td>${cell(e.alan)}${cell(e.boy)}<td class="note">${escH(dogKat(e))}${e.sill > 0 ? ' · parapet ' + fmt(e.sill) + ' m' : ''}</td></tr>`; });
+      L.forEach(e => { h += `<tr class="${e.hDef ? 'doubt' : ''}"><td>${e.code ? escH(e.yerel || e.code) : '<i>etiketsiz</i>'}</td>${cell(e.w)}<td class="n">${fmt(e.h)}${e.hDef ? ' <small>(varsayılan)</small>' : e.hGor ? ` <small title="${escH(e.hKaynak)}">(görünüşten)</small>` : ''}</td><td class="n">${e.adet}</td>${cell(e.alan)}${cell(e.boy)}<td class="note">${escH(dogKat(e))}${e.sill > 0 ? ' · parapet ' + fmt(e.sill) + ' m' : ''}</td></tr>`; });
       h += `<tr class="total"><td>${dogTur(k)} toplamı</td><td></td><td></td><td class="n">${t.adet}</td>${cell(t.alan)}${cell(t.boy)}<td class="note">${k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu (yanlara taşma payı hariç)'}</td></tr>`;
     });
     $('#dogramaTablo').innerHTML = h + '</tbody>';
@@ -2070,7 +2073,7 @@
       if (D) {
         h += '<tr class="sub"><td colspan="4">Doğrama (kapı ve pencere çizelgesi, ayrıntı 4g\'de)</td></tr>';
         ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]);
-          h += `<tr><td>${dogTur(k)} doğraması (${t.adet} adet)</td>${cell(t.alan)}${cell(t.boy)}<td class="note">${k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu'} · ${escH(D[k].filter(e => e.code).slice(0, 10).map(e => e.code + ': ' + e.adet).join(', '))}</td></tr>`; });
+          h += `<tr><td>${dogTur(k)} doğraması (${t.adet} adet)</td>${cell(t.alan)}${cell(t.boy)}<td class="note">${k === 'kapi' ? 'mtül = eşik uzunluğu' : 'mtül = denizlik uzunluğu'} · ${escH(D[k].filter(e => e.code).slice(0, 10).map(e => (e.yerel || e.code) + ': ' + e.adet).join(', '))}</td></tr>`; });
       } }
     { const M = res.mahal;
       if (M) {
@@ -2080,7 +2083,7 @@
     { const D = donatiHesap();
       if (D && D.aktif && D.aktif.length) {
         h += '<tr class="sub"><td colspan="4">Donatı (çizimdeki etiketlerden, ayrıntı 4c\'de)</td></tr>';
-        D.aktif.forEach(r => { h += `<tr><td>Ø${r.d}</td><td></td><td></td><td class="note">${fmt(r.kg)} kg</td></tr>`; });
+        D.aktif.forEach(r => { h += `<tr><td>${capAd(r.d)}</td><td></td><td></td><td class="note">${fmt(r.kg)} kg</td></tr>`; });
         h += `<tr class="strong"><td>Donatı toplamı</td><td></td><td></td><td class="note">${fmt(D.toplamA)} kg (${fmt(D.toplamA / 1000)} ton)</td></tr>`;
       } }
     const mg = manualGroups();
@@ -2105,11 +2108,11 @@
     res.totals.filter(t => t.group !== 'oda').forEach(t => add('Çizim kalemleri', t.kalem, [['m²', t.m2], ['mtül', t.mtul]]));
     if (res.tesisat) res.tesisat.satir.filter(s => s.tanim).forEach(s => add('Mekanik ve elektrik', s.ad, s.birim === 'adet' ? [['adet', tesMiktar(s)]] : [['m²', s.m2], ['mtül', s.toplam]].filter(o => o[1] !== undefined)));
     if (res.kalip && res.kalip.totals) res.kalip.totals.forEach(t => { add('Kalıp planı', t.tip + ' betonu', [['m³', t.beton]]); add('Kalıp planı', t.tip + ' kalıbı', [['m²', t.kalip]]); });
-    { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d <= 12).reduce((s, r) => s + r.kg, 0); add('Donatı', 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
+    { const D = donatiHesap(); if (D && D.aktif && D.aktif.length) { const ince = D.aktif.filter(r => r.d < 13).reduce((s, r) => s + r.kg, 0); add('Donatı', D.tablo ? 'Betonarme demiri Ø12,5 ve altı' : 'Betonarme demiri Ø8–Ø12', [['ton', ince / 1000], ['kg', ince]]); add('Donatı', D.tablo ? 'Betonarme demiri Ø16 ve üstü' : 'Betonarme demiri Ø14 ve üstü', [['ton', (D.toplamA - ince) / 1000], ['kg', D.toplamA - ince]]); } }
     if (res.walls) res.walls.totals.filter(t => !t.doubt).forEach(t => add('Duvar örgüsü', 'Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' ' + t.mat.toLocaleLowerCase('tr') : ''), [['m²', t.net], ['mtül', t.len]], null, { t: t.t, mat: t.mat }));
     if (res.facade && res.facade.net > 0.005) add('Dış cephe', 'Dış cephe (sıva, boya ya da mantolama)', [['m²', res.facade.net], ['mtül', res.facade.perim]]);
     if (res.cati) catiTopla(res.cati.planlar.filter(c => !c.doubt)).forEach(r => add('Çatı', r.kalem, [[r.birim, r.v]]));
-    if (res.dograma) ['pencere', 'kapi'].forEach(k => res.dograma[k].forEach(e => add('Doğrama', dogTur(k) + ' ' + (e.code || 'etiketsiz') + ' ' + fmt(e.w) + '×' + fmt(e.h), [['adet', e.adet], ['m²', e.alan], ['mtül', e.boy]], null, { kod: e.code || '', en: e.w })));
+    if (res.dograma) ['pencere', 'kapi'].forEach(k => res.dograma[k].forEach(e => add('Doğrama', dogTur(k) + ' ' + (e.yerel || e.code || 'etiketsiz') + ' ' + fmt(e.w) + '×' + fmt(e.h), [['adet', e.adet], ['m²', e.alan], ['mtül', e.boy]], null, { kod: e.code || '', en: e.w })));
     if (res.mahal) MAHAL_TUR.forEach(([k, tur, birim]) => res.mahal[k].forEach(e => add('Mahal listesi', mahalKalem(k, tur, e.tip), [[birim, birim === 'mtül' ? e.mtul : e.m2]], tur + ' ' + e.tip, { tur: k, tip: finAdi(k, e.tip) || e.tip })));
     manualGroups().forEach(g => add('Elle ölçüm', g.ad, [[g.birim, g.v]]));
     (S.blockRows || []).filter(o => S.blokMal[o.n]).forEach(o => add('Blok sayımı', o.n, [['adet', o.pts.length]]));
@@ -2432,19 +2435,19 @@
       if (D && D.aktif && D.aktif.length) {
         if (tot[tot.length - 1].length) tot.push([]);
         tot.push([{ v: 'Donatı (çizimdeki etiketlerden, kg)', s: 'b' }]);
-        D.aktif.forEach(r => tot.push([`Ø${r.d}`, '', '', '', '', `${fmt(r.kg)} kg`]));
+        D.aktif.forEach(r => tot.push([capAd(r.d), '', '', '', '', `${fmt(r.kg)} kg`]));
         tot.push([{ v: 'Donatı toplamı', s: 'b' }, '', '', '', '', `${fmt(D.toplamA)} kg`]);
         donati.push([{ v: 'Çap', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Toplam boy (m)', s: 'h' }, { v: 'kg/m', s: 'h' }, { v: 'Ağırlık (kg)', s: 'h' }]);
         const r0 = 2;
-        D.aktif.forEach((r, i) => donati.push([`Ø${r.d}`, r.adet, { v: r.boy, s: 'n' }, { v: 0.00617 * r.d * r.d, s: 'n' }, { f: `C${r0 + i}*D${r0 + i}`, v: r.boy * 0.00617 * r.d * r.d, s: 'n' }]));
+        D.aktif.forEach((r, i) => donati.push([capAd(r.d), r.adet || '', { v: r.boy, s: 'n' }, { v: 0.00617 * r.d * r.d, s: 'n' }, D.tablo ? { v: r.kg, s: 'n' } : { f: `C${r0 + i}*D${r0 + i}`, v: r.boy * 0.00617 * r.d * r.d, s: 'n' }]));
         const rN = r0 + D.aktif.length - 1;
         donati.filterEnd = rN;
         donati.push([{ v: 'Toplam', s: 'b' }, '', '', '', { f: `SUM(E${r0}:E${rN})`, v: D.toplamA, s: 'bt' }]);
         donati.push([]);
         donati.push([{ v: 'Katman', s: 'h' }, { v: 'Etiket', s: 'h' }, { v: 'kg', s: 'h' }, { v: 'Hesapta', s: 'h' }, { v: 'Çaplara göre', s: 'h' }]);
-        D.kaynak.forEach(k => donati.push([k.layer, k.etiket, { v: k.kg, s: 'n' }, (S.donatiOff || {})[k.layer] ? 'hayır' : 'evet', Object.entries(k.byD).map(([d, v]) => `Ø${d}: ${fmt(v)}`).join(' · ')]));
+        D.kaynak.forEach(k => donati.push([k.layer, k.etiket, { v: k.kg, s: 'n' }, (S.donatiOff || {})[k.layer] ? 'hayır' : 'evet', Object.entries(k.byD).sort((a, b) => a[0] - b[0]).map(([d, v]) => `${capAd(d)}: ${fmt(v)}`).join(' · ')]));
         donati.push([]);
-        acikla(donati, 6, [
+        acikla(donati, 6, D.tablo ? [donTabloNot(D)] : [
           `Donatı çizimdeki demir etiketlerinden sayıldı. Bir etiket örneğin "5Ø12/20 l=350" şeklindedir: 5 adet, 12 mm çap, 20 cm aralık, her biri 350 cm boy. Etiketin başında "2x" varsa (ör. 2x5Ø12 …) adet iki katına çıkar. Aralık yalnız bilgi içindir; adet etikette yazandır.`,
           `Ağırlık = adet × boy × birim ağırlık. Birim ağırlık (kg/m) = 0,00617 × Ø², Ø milimetre cinsinden: Ø8 = 0,395, Ø10 = 0,617, Ø12 = 0,888, Ø14 = 1,209, Ø16 = 1,580, Ø20 = 2,467 kg/m. Üstteki tabloda ağırlık sütunu formüllüdür; boyu ya da adedi değiştirirseniz kendiliğinden yeniden hesaplanır.`,
           `Katman tablosu hangi çizim katmanından kaç etiket ve kaç kg geldiğini gösterir. "Hesapta" sütununda "hayır" yazan katmanı araçta hesap dışı bıraktınız; toplam ona göre hesaplandı. Örneğin kesit ve detay katmanları plandaki donatıyı ikinci kez gösteriyorsa onları hesap dışı bırakabilirsiniz.`,
@@ -2606,7 +2609,7 @@
         dograma.push([{ v: 'Tür', s: 'h' }, { v: 'Kod', s: 'h' }, { v: 'Genişlik (m)', s: 'h' }, { v: 'Yükseklik (m)', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Toplam alan (m²)', s: 'h' }, { v: 'Toplam genişlik (mtül)', s: 'h' }, { v: 'Yükseklik kaynağı', s: 'h' }, { v: 'Katlara göre', s: 'h' }]);
         const r0 = dograma.length + 1;
         ['pencere', 'kapi'].forEach(k => D[k].forEach(e => { const i = dograma.length + 1;
-          dograma.push([dogTur(k), e.code || 'etiketsiz', { v: e.w, s: 'n' }, { v: e.h, s: 'n' }, e.adet, { f: `C${i}*D${i}*E${i}`, v: e.alan, s: 'n' }, { f: `C${i}*E${i}`, v: e.boy, s: 'n' }, e.hDef ? 'varsayılan' : e.hGor ? 'cephe görünüşü' : 'etiket', dogKat(e)]); }));
+          dograma.push([dogTur(k), e.yerel || e.code || 'etiketsiz', { v: e.w, s: 'n' }, { v: e.h, s: 'n' }, e.adet, { f: `C${i}*D${i}*E${i}`, v: e.alan, s: 'n' }, { f: `C${i}*E${i}`, v: e.boy, s: 'n' }, e.hDef ? 'varsayılan' : e.hGor ? 'cephe görünüşü' : 'etiket', dogKat(e)]); }));
         const rN = dograma.length; dograma.filterEnd = rN;
         dograma.push([]);
         ['pencere', 'kapi'].forEach(k => { if (!D[k].length) return; const t = dogSum(D[k]);
@@ -2670,8 +2673,8 @@
       if (F) grup('Dış cephe (sıva, boya ya da mantolama, yaklaşık)', 'm²', F.plans.map(P => ({ yer: P.name, v: P.net, doubt: P.doubt, not: `${fmt(P.perim)} m × ${fmt(P.H)} m − pencere ${fmt(P.winA)} − dış kapı ${fmt(P.doorA)}${P.openA > 0.005 ? ` − balkon açıklığı ${fmt(P.openA)}` : ''}` })));
       if (res.cati) { const m = new Map(); res.cati.planlar.forEach(c => c.rows.forEach(q => { const l = m.get(q.kalem) || []; l.push({ yer: c.ad, v: q.v, doubt: c.doubt, not: q.not, birim: q.birim }); m.set(q.kalem, l); })); m.forEach((l, k) => grup('Çatı · ' + k, l[0].birim, l)); }
       const D = res.dograma;
-      if (D) ['pencere', 'kapi'].forEach(k => { if (D[k].length) grup(dogTur(k) + ' doğraması', 'm²', D[k].map(e => ({ yer: (e.code || 'etiketsiz') + ' · ' + dogKat(e), c: e.adet, en: e.w, boy: e.h, v: e.alan, doubt: false, not: e.hDef ? 'yükseklik varsayılan' : '' }))); });
-      if (D && D.pencere.length && !res.totals.some(t => t.group === 'oda' && /^Denizlik/.test(t.kalem))) grup('Denizlik (pencere genişlikleri)', 'mtül', D.pencere.map(e => ({ yer: (e.code || 'etiketsiz') + ' · ' + dogKat(e), v: e.boy, not: e.adet + ' × ' + fmt(e.w) + ' m' })), 'yanlara taşma payı hariç');
+      if (D) ['pencere', 'kapi'].forEach(k => { if (D[k].length) grup(dogTur(k) + ' doğraması', 'm²', D[k].map(e => ({ yer: (e.yerel || e.code || 'etiketsiz') + ' · ' + dogKat(e), c: e.adet, en: e.w, boy: e.h, v: e.alan, doubt: false, not: e.hDef ? 'yükseklik varsayılan' : '' }))); });
+      if (D && D.pencere.length && !res.totals.some(t => t.group === 'oda' && /^Denizlik/.test(t.kalem))) grup('Denizlik (pencere genişlikleri)', 'mtül', D.pencere.map(e => ({ yer: (e.yerel || e.code || 'etiketsiz') + ' · ' + dogKat(e), v: e.boy, not: e.adet + ' × ' + fmt(e.w) + ' m' })), 'yanlara taşma payı hariç');
       const Mh = res.mahal;
       if (Mh) MAHAL_TUR.forEach(([k, tur, birim]) => Mh[k].forEach(e => grup(mahalKalem(k, tur, e.tip), birim,
         inc.filter(r => !r.bosluk && r.fin && (r.fin[k] || (k === 'supurgelik' && Mh.supurgelikKaynak === 'doseme' ? r.fin.doseme : '')) === e.tip).map(r => { const sr = r.rows.find(x => x.kalem === 'Süpürgelik'); return { yer: yer(r), v: k === 'duvar' ? (r.wallN || 0) : k === 'supurgelik' ? (sr ? sr.mtul || 0 : 0) : k === 'doseme' && r.zeminN !== undefined ? r.zeminN : r.area }; }), 'mahal listesinden (kaplama tipi)')));
@@ -2683,7 +2686,7 @@
         tips.forEach(tip => grup(tip + ' kalıbı', 'm²', byKat(tip, 'kalip')));
       }
       const Dn = donatiHesap();
-      if (Dn && Dn.aktif && Dn.aktif.length) grup('Betonarme demiri', 'kg', Dn.aktif.map(r => ({ yer: 'Ø' + r.d, v: r.kg, not: `${r.adet} adet, ${fmt(r.boy)} m` })), 'çizimdeki donatı etiketlerinden');
+      if (Dn && Dn.aktif && Dn.aktif.length) grup('Betonarme demiri', 'kg', Dn.aktif.map(r => ({ yer: capAd(r.d), v: r.kg, not: `${r.adet ? r.adet + ' adet, ' : ''}${fmt(r.boy)} m` })), Dn.tablo ? 'paftalardaki donatı özet tablolarından' : 'çizimdeki donatı etiketlerinden');
       if (sira) acikla(cetvel, 9, [
         `Bu sayfa resmi metraj cetveli düzenindedir: her imalat (kalın satır) altında yapılacağı yerler (kat ve oda) tek tek yazar, en altta ara toplamı vardır. Hakediş ve yaklaşık maliyet dosyasına bu haliyle eklenebilir.`,
         `Ara toplam formülü yalnız Durum sütunu boş olan satırları toplar. Durum sütununda "kontrol" yazan (sarı) satırlar ölçüsü çizimden kesin çıkmayan yerlerdir; toplama girmez, ayrıca görünür. Kontrol edip uygun bulursanız Durum hücresini silin, satır toplama girer.`,

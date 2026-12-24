@@ -756,14 +756,14 @@
 
   /** Duvar açıklıkları: duvarın bittiği yer (iki yüzü aynı hizada biten duvar ucu) ile karşısındaki duvar ucu ya da dik duvar arasındaki boşluk.
    *  Kapı yayı, kanadı, etiketi aranmaz; yalnız duvar çizgilerine bakılır. */
-  function acikliklar(segs, enAz, enCok, kal) {
+  function acikliklar(segs, enAz, enCok, kal, kenar) {
 
     const sorgu = izgara(segs, 1), uc = serbestUclar(segs, sorgu), out = [], ug = new Map();
     uc.forEach((u, i) => { const k = Math.floor(u.E.x / 0.6) + ',' + Math.floor(u.E.y / 0.6); let l = ug.get(k); if (!l) ug.set(k, l = []); l.push(i); });
     const gor = new Set();
     uc.forEach((u, i) => { const gx = Math.floor(u.E.x / 0.6), gy = Math.floor(u.E.y / 0.6); let es = null, et = 9;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of ug.get((gx + a) + ',' + (gy + b)) || []) { if (j === i) continue; const v = uc[j]; if (u.ux * v.ux + u.uy * v.uy < 0.9995) continue;
-        const dx = v.E.x - u.E.x, dy = v.E.y - u.E.y, al = dx * u.ux + dy * u.uy, o = -dx * u.uy + dy * u.ux; if (Math.abs(al) > 0.03 || o < 0.04 || o > 0.6) continue; if (o < et) { et = o; es = v; } }
+        const dx = v.E.x - u.E.x, dy = v.E.y - u.E.y, al = dx * u.ux + dy * u.uy, o = -dx * u.uy + dy * u.ux; if (Math.abs(al) > 0.03 || o < 0.04 || o > 0.6) continue; if (o < et) { if (kenar && Math.abs(al) > 0.004) { const q = isin(v.E, u.ux, u.uy, 0.04, segs, sorgu, new Set([v.i])); if (q) continue; } et = o; es = v; } } // kenar: duvarı taranmış, doğraması duvar katmanında çizimlerde (ArchiCAD) duvar ucunun içine çizilmiş kolon kenarı duvar yüzü değildir
       if (!es) return;
       // pencere camı çizgileri duvar ucu değildir; boyundan kalın kısa çizgi çifti pencere yanağıdır
       if (segs[u.i].pen && segs[es.i].pen) return; if (et < 0.06) return; if (et > Math.max(0.3, (kal || 0.2) * 1.6) && Math.max(u.L, es.L) < et * 0.6) return;
@@ -866,6 +866,42 @@
       if (!sec || Y.inPoly(yan[dolu[0] ? 0 : 1], sec.r.pts) || !o.uygun(sec.r, f)) continue; const Q = halkaEkle(sec.A, F, sec.k), T = Math.abs(alan(sec.A)) + Math.abs(alan(F)) + Math.max(0, sec.k.d) * (sec.k.s1 - sec.k.s0); if (Math.abs(Math.abs(alan(Q)) - T) > 0.03) continue;
       sec.r.pts = Q; kutu.delete(sec.r); son.push({ r: sec.r, f, alan: Math.abs(alan(Q)) }); }
     return son;
+  }
+  /** Dar ya da dış yüzü duvar çizgisiyle kapalı çizilmiş pencere boşlukları: karşılıklı iki yanak (duvara dik kısa duvar çizgisi) arasında, yanaktan yanağa
+   *  giden bir çizgi ve duvar kalınlığının içinde kalan bir cam çizgisi. duvar: duvar çizgileri, izg: öteki çizgilerin 1 m'lik ızgarası. Dönen: [{ mid, w, depth, ux, uy, cam }] */
+  function dogramaBosluklari(duvar, izg, kal) {
+    const YM = Math.max(0.35, kal * 1.7), sD = izgara(duvar, 1), out = [], gor = new Set(), bak = new Set();
+    const yanak = (p, ux, uy) => { let en = null; for (const j of sD(p.x - 0.02, p.y - 0.02, p.x + 0.02, p.y + 0.02)) { const q = duvar[j], sx = q.b.x - q.a.x, sy = q.b.y - q.a.y, sl = Math.hypot(sx, sy); if (sl < 0.08 || sl > YM || Math.abs(sx * ux + sy * uy) / sl > 0.05 || Y.distSeg(p, q.a, q.b) > 0.015) continue; if (!en || sl > en.L) en = { q, L: sl }; } return en && en.q; };
+    for (const l of izg.values()) for (const e of l) { if (bak.has(e)) continue; bak.add(e); const L = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y); if (L < 0.25 || L > 3.2) continue; const ux = (e.b.x - e.a.x) / L, uy = (e.b.y - e.a.y) / L;
+      const y1 = yanak(e.a, ux, uy); if (!y1) continue; const y2 = yanak(e.b, ux, uy); if (!y2) continue;
+      const m = { x: (e.a.x + e.b.x) / 2, y: (e.a.y + e.b.y) / 2 }, na = p => -(p.x - m.x) * uy + (p.y - m.y) * ux, la = p => (p.x - m.x) * ux + (p.y - m.y) * uy;
+      const n0 = Math.max(Math.min(na(y1.a), na(y1.b)), Math.min(na(y2.a), na(y2.b))), n1 = Math.min(Math.max(na(y1.a), na(y1.b)), Math.max(na(y2.a), na(y2.b))), D = n1 - n0; if (D < 0.08) continue;
+      const o = (n0 + n1) / 2, M = { x: m.x - uy * o, y: m.y + ux * o }, k = Math.round(M.x * 20) + ',' + Math.round(M.y * 20); if (gor.has(k)) continue; gor.add(k);
+      // boşluğun içinde ya da hemen ardında duvar çizgisi varsa niş, dolap ya da kapanmış boşluktur
+      let kapali = false, yuz = false; const R = L / 2 + D + 0.5; for (const j of sD(M.x - R, M.y - R, M.x + R, M.y + R)) { const q = duvar[j], c = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y); if (c < 0.03 || Math.abs((q.b.x - q.a.x) * ux + (q.b.y - q.a.y) * uy) / c < 0.95) continue; const s0 = Math.max(-L / 2, Math.min(la(q.a), la(q.b))), s1 = Math.min(L / 2, Math.max(la(q.a), la(q.b))); if (s1 - s0 < L * 0.4) continue; const n = (na(q.a) + na(q.b)) / 2; if (Math.abs(n - n0) < 0.012 || Math.abs(n - n1) < 0.012) { yuz = true; continue; } if (n > n0 - 0.4 && n < n1 + 0.4) { kapali = true; break; } }
+      if (kapali) continue; const cam = new Set(), ort = []; // cam çizgileri birlikte boşluğun en az dörtte üçünü örtmeli (sürme kanatlar yarımşardır)
+      for (let a = Math.floor(M.x - L / 2 - D); a <= Math.floor(M.x + L / 2 + D); a++) for (let b = Math.floor(M.y - L / 2 - D); b <= Math.floor(M.y + L / 2 + D); b++) for (const f of izg.get(a + ',' + b) || []) { const c = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y); if (c < L * 0.3 || Math.abs((f.b.x - f.a.x) * ux + (f.b.y - f.a.y) * uy) / c < 0.995) continue; const t0 = Math.min(la(f.a), la(f.b)), t1 = Math.max(la(f.a), la(f.b)), n = (na(f.a) + na(f.b)) / 2; if (t0 < -L / 2 - 0.03 || t1 > L / 2 + 0.03 || n < n0 + 0.02 || n > n1 - 0.02) continue; cam.add(Math.round(n / 0.01)); ort.push([t0, t1]); }
+      ort.sort((p, q) => p[0] - q[0]); let boy = 0, son = -9; for (const [t0, t1] of ort) { if (t1 <= son) continue; boy += t1 - Math.max(t0, son); son = t1; } if (boy < L * 0.75 || cam.size < (yuz ? 2 : 1)) continue; out.push({ mid: M, w: L, depth: D, ux, uy, cam: cam.size, yuz }); }
+    return out;
+  }
+  /** Kapı ve pencere çizgileri duvar katmanına konmuş projelerde (ArchiCAD, Revit çıktısı) duvar gövdesi dolgu taramasıyla çizilir: dolguya değmeyen ve iki dolgulu
+   *  duvar ucu arasındaki boşlukta duran çizgi doğramadır. P: duvar rollü şekiller [{ i, t, pts|a,b|loops }]. Duvarların çoğu dolgulu değilse (yalnız kolon taranmışsa) boş döner.
+   *  Dönen: doğrama sayılacak şekillerin sıra numaraları. */
+  function dolguDisiDograma(P, yayli) {
+    const son = new Set(), H = [], S = []; for (const p of P) { if (p.t === 'hatch') { for (const l of p.loops || []) if (l.length > 2) H.push(l); continue; } const ek = (a, b) => { const L = Math.hypot(b.x - a.x, b.y - a.y); if (L >= 0.005) S.push({ a, b, L, i: p.i }); }; if (p.t === 'seg') ek(p.a, p.b); else if (p.t === 'poly') { for (let i = 0; i + 1 < p.pts.length; i++) ek(p.pts[i], p.pts[i + 1]); if (p.closed) ek(p.pts[p.pts.length - 1], p.pts[0]); } }
+    if (H.length < 12 || S.length < 40 || S.length > 200000 || H.length > 100000) return son;
+    const G = new Map(), c = 0.5; H.forEach((l, i) => { const b = Y.bbox(l); if ((b.x1 - b.x0) * (b.y1 - b.y0) > 4000) return; for (let a = Math.floor(b.x0 / c); a <= Math.floor(b.x1 / c); a++) for (let e = Math.floor(b.y0 / c); e <= Math.floor(b.y1 / c); e++) { const k = a + ',' + e; (G.get(k) || G.set(k, []).get(k)).push(i); } });
+    const ici = (x, y) => (G.get(Math.floor(x / c) + ',' + Math.floor(y / c)) || []).some(i => Y.inPoly({ x, y }, H[i])), e = 0.008; let Td = 0, Tb = 0;
+    for (const s of S) { const ux = (s.b.x - s.a.x) / s.L, uy = (s.b.y - s.a.y) / s.L; let n = 0; for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) { const x = s.a.x + ux * s.L * t, y = s.a.y + uy * s.L * t; if (ici(x - uy * e, y + ux * e) || ici(x + uy * e, y - ux * e)) n++; } s.d = n >= 3; if (s.L > 0.3) { if (s.d) Td += s.L; else Tb += s.L; } }
+    if (Td < 20 || Td < Tb * 0.4) return son;
+    const D = S.filter(s => s.d), kal = duvarKalinligi(D, izgara(D, 1)), bos = S.filter(s => !s.d), sB = izgara(bos, 1); if (!(kal > 0.05)) return son;
+    // dolgulu duvarların arasında kalan dolgusuz duvar parçaları (iki yüzü çizili, içi boş, kapısız) çoksa tarama malzemeyi ayırıyordur, doğramayı değil
+    const A = acikliklar(D, 0.25, 7, kal, true).filter(o => o.depth <= Math.max(0.45, kal * 2)); let doz = 0, kapali = 0; const kutu = [];
+    for (const o of A) { const la = p => (p.x - o.mid.x) * o.ux + (p.y - o.mid.y) * o.uy, na = p => -(p.x - o.mid.x) * o.uy + (p.y - o.mid.y) * o.ux, R = o.w / 2 + o.depth, l = new Set(sB(o.mid.x - R, o.mid.y - R, o.mid.x + R, o.mid.y + R)), ic = [], hepsi = []; let yuz = 0;
+      for (const j of l) { const s = bos[j], a = la(s.a), b = la(s.b), m = (na(s.a) + na(s.b)) / 2; if (Math.max(Math.abs(a), Math.abs(b)) > o.w / 2 + 0.12 || Math.max(Math.abs(na(s.a)), Math.abs(na(s.b))) > o.depth / 2 + 0.25) continue; hepsi.push(s); if (Math.abs(b - a) < s.L * 0.95) continue; if (Math.abs(Math.abs(m) - o.depth / 2) < 0.012) yuz += Math.abs(b - a); else if (Math.abs(m) < o.depth / 2 - 0.012) ic.push(Math.abs(b - a)); }
+      const icB = ic.reduce((t, x) => t + x, 0); if (!hepsi.length) continue; if (icB < o.w * 0.4 && yuz > o.w * 1.6 && !yayli(o)) { kapali += o.w; continue; } if (icB >= o.w * 0.4 || yayli(o)) { doz += o.w; kutu.push(hepsi); } }
+    if (!kutu.length || kapali > doz) return son; const yy = new Map(); for (const h of kutu) for (const s of h) s.dg = true; for (const s of S) { const q = yy.get(s.i) || [0, 0]; q[s.dg ? 0 : 1] += s.L; yy.set(s.i, q); }
+    for (const [i, [dg, dv]] of yy) if (dg > 0 && dv < 0.02) son.add(i); return son;
   }
   function surguKapilar(kapiSegs, duvar, sorgu, kapilar) {
     // kapı katmanındaki çizgiler iki duvar arasını boydan boya kapatıyorsa ve yanında dönen kanat yoksa sürgülü kapıdır (paneller birbirinden birkaç cm kaymış çizilir)
@@ -1126,5 +1162,5 @@
     }
   }
 
-  return { agizDuzelt, girinti, alanNedeni, gezDis, izCevre, cizgiyeOturt, enBuyukParca, sivaArtigi, sivadanDuvara, merdivenler, kova, kesimCizgisi, derzKapat, disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, dolasimBirlestir, kapiGirintisi, duvarCerceve, planKatlari, cumleMi, SIRALAR, paftaDuzeni, katAdediCoz, katAdedi, bodrumAdi, antetsizler, antetsizler, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
+  return { dolguDisiDograma, dogramaBosluklari, agizDuzelt, girinti, alanNedeni, gezDis, izCevre, cizgiyeOturt, enBuyukParca, sivaArtigi, sivadanDuvara, merdivenler, kova, kesimCizgisi, derzKapat, disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, dolasimBirlestir, kapiGirintisi, duvarCerceve, planKatlari, cumleMi, SIRALAR, paftaDuzeni, katAdediCoz, katAdedi, bodrumAdi, antetsizler, antetsizler, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
 });

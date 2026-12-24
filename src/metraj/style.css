@@ -307,3 +307,6 @@ table.qty.butce tr.alt td { color: var(--muted); font-size: .92em; border-top: 0
 .fnot { color: var(--muted); }
 table.maliyet input.fiyat.ort { color: var(--muted); font-style: italic; }
 small.atif { color: var(--muted); } small.atif a { color: var(--accent); }
+/* dar ekranda fiyat tablosu: ad sütunu ve birim kutusu okunur kalsın, tablo yana kayar */
+table.maliyet td:nth-child(2) { min-width: 190px; } table.maliyet select { min-width: 74px; }
+@media (max-width: 700px) { table.maliyet input.poz { width: 92px; min-width: 92px; } table.maliyet input.fiyat { width: 92px; min-width: 92px; } #butceKutu { padding: 4px 10px 10px; } table.qty.butce input[type=text] { width: 62px; } table.qty.butce th { white-space: normal; } table.qty.butce td:first-child, table.qty.butce th:first-child { min-width: 130px; } }
