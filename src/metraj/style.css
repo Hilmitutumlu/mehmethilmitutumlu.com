@@ -298,3 +298,12 @@ input[type=search] { width: 100%; font: inherit; padding: 8px 10px; border: 1px 
 .ulkeUyari p { margin: 0 0 8px; }
 
 #elleListe input[data-m=t] { width: 4.2em; } #elleListe select[data-m=mat] { max-width: 11em; } #elleListe .kucuk { font-size: .82rem; }
+
+#butceKutu { border: 1px solid var(--line); border-radius: 8px; padding: 4px 14px 10px; margin: 10px 0 18px; }
+#butceKutu h3 { margin: 10px 0 2px; }
+.butceToplam { margin: 2px 0; font-size: 1.05rem; } .butceToplam b { font-size: 1.7rem; } .butceToplam span { color: var(--muted); }
+table.qty.butce input[type=text] { min-width: 0; width: 80px; text-align: right; }
+table.qty.butce tr.alt td { color: var(--muted); font-size: .92em; border-top: 0; }
+.fnot { color: var(--muted); }
+table.maliyet input.fiyat.ort { color: var(--muted); font-style: italic; }
+small.atif { color: var(--muted); } small.atif a { color: var(--accent); }

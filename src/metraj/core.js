@@ -1773,13 +1773,16 @@
             // alan yazısı varsa: alana yakınlık esas, başka oda adı içermek cezalı; yoksa başka oda adı içermeyen yüzey
             const pool = la ? cands : ok;
             const sc = c => la ? err(c) + (err(c) < 0.005 ? 0.1 : 0.25) * c.others : 0; // yazılı alanı binde beş içinde tutan yüzeyde öbür yazılar (şaft adı, kot) az sayılır
-            pool.sort((x, y) => (sc(x) - sc(y)) || (x.pri - y.pri));
+            // aynı yüzeyin farklı yorumlardaki alanı milyonda bir oynar; bu oynama sırayı belirlemesin diye puan binde bire yuvarlanır (birbirinin aynısı iki katta farklı sonuç çıkıyordu)
+            const sy = c => Math.round(sc(c) * 1000);
+            pool.sort((x, y) => (sy(x) - sy(y)) || (x.pri - y.pri));
             let best = pool[0].f;
             // seçilen yüzey bir kapı eşiğini içine alıyorsa ve eşiksiz bir yorum da varsa: yazı ancak çok iyi tutuyorsa (eşiksizi %2'den kötü, eşiklisi %0,5 içinde) eşikli alınır
             // aynı ilke pencere/kapı boşluğu kapatılmamış yorum için de geçerli: boşluk kapatılmış, daha küçük yüzey varsa o esas alınır
             if (la) { const thrIn = f => thrQ.filter(q => inside(f, { p: q })).length, b0 = pool[0], tb = thrIn(b0.f);
               const alt = pool.filter(c => c !== b0 && c.others === b0.others && c.f.area < b0.f.area * 0.997 && (thrIn(c.f) < tb || c.pri < b0.pri)).sort((x, y) => sc(x) - sc(y))[0];
-              if (alt && !(err(b0) < 0.005 && err(alt) > 0.02)) best = alt.f; }
+              // eşik ya da boşluk payı alanın küçük bir bölümüdür: yazılı alana yakın yüzey bırakılıp yarısı alınmaz
+              if (alt && !(err(b0) < 0.005 && err(alt) > 0.02) && !(err(alt) > 0.2 && err(alt) > 2 * err(b0))) best = alt.f; }
             if (rooms.some(r => inPoly(interiorPoint(best.pts), r.pts) && Math.abs(r.area - best.area) < 0.05 * best.area)) continue;
             // aynı alanı kaplayan (başka yorumdan gelen) yüzey zaten seçildiyse onu kullan
             let key = best;
