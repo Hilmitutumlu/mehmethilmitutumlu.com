@@ -6,7 +6,9 @@
   const DONEM = 'Aralık 2026', KAYNAK = 'Çevre, Şehircilik ve İklim Değişikliği Bakanlığı Aralık 2026 birim fiyat listesi', KAR = 0.25;
   // poz: [birim fiyat TL (kâr dahil), işçilik payı %, kısa ad]
   const P = {
-    '15.150.1005': [4365.25, 4, 'hazır beton C25/30'], '15.150.1006': [4519.31, 4, 'hazır beton C30/37, pompalı'], '15.160.1003': [58166.53, 31, 'nervürlü demir Ø8–Ø12, işçiliği dahil'], '15.160.1004': [55970.48, 27, 'nervürlü demir Ø14–Ø28, işçiliği dahil'],
+    '15.150.1005': [4365.25, 4, 'hazır beton C25/30'], '15.150.1006': [4519.31, 4, 'hazır beton C30/37, pompalı'],
+    '15.150.1003': [4057.11, 4, 'hazır beton C16/20, pompalı'], '15.150.1004': [4211.19, 4, 'hazır beton C20/25, pompalı'], '15.150.1007': [4750.41, 4, 'hazır beton C35/45, pompalı'], '15.150.1008': [4904.48, 4, 'hazır beton C40/50, pompalı'], '15.150.1009': [5058.54, 4, 'hazır beton C45/55, pompalı'], '15.150.1010': [5212.60, 4, 'hazır beton C50/60, pompalı'],
+    '15.160.1003': [58166.53, 31, 'nervürlü demir Ø8–Ø12, işçiliği dahil'], '15.160.1004': [55970.48, 27, 'nervürlü demir Ø14–Ø28, işçiliği dahil'],
     '15.180.1003': [1260.80, 91, 'plywood kalıp'], '15.185.1005': [157.46, 73, 'kalıp iskelesi (m³)'],
     '15.220.1011': [885.10, 74, '8,5 cm tuğla duvar'], '15.220.1012': [912.04, 73, '10 cm tuğla duvar'], '15.220.1013': [946.31, 71, '12 cm tuğla duvar'], '15.220.1014': [976.88, 70, '13,5 cm tuğla duvar'], '15.220.1015': [1111.06, 63, '19 cm tuğla duvar'], '15.220.1016': [1194.49, 62, '20 cm tuğla duvar'], '15.220.1018': [1342.96, 57, '25 cm tuğla duvar'],
     '15.225.1004': [886.14, 56, '10 cm gazbeton duvar'], '15.225.1006': [1045.48, 50, '13,5 cm gazbeton duvar'], '15.225.1007': [1111.46, 47, '15 cm gazbeton duvar'], '15.225.1008': [1224.16, 44, '17,5 cm gazbeton duvar'], '15.225.1010': [1352.63, 42, '20 cm gazbeton duvar'], '15.225.1012': [1577.98, 38, '25 cm gazbeton duvar'], '15.225.1014': [1811.24, 36, '30 cm gazbeton duvar'],
@@ -98,7 +100,7 @@
       return kaplama(it.tur, it.tip) || (it.tur === 'doseme' ? Object.assign(topla('m²', [SAP, ['15.375.1053', 1]]), { tahmin: true }) : it.tur === 'tavan' ? Object.assign(topla('m²', [['15.280.1012', 1], ['15.540.1523', 1]]), { tahmin: true }) : it.tur === 'duvar' ? Object.assign(topla('m²', [['15.540.1523', 1]]), { tahmin: true }) : null);
     }
     if (it.src === 'Kalıp planı') {
-      if (/betonu$/.test(k)) return topla('m³', [['15.150.1006', 1]]);
+      if (/betonu$/.test(k)) { const z = c.beton && P[c.beton.poz]; return topla('m³', [[z ? c.beton.poz : '15.150.1006', 1]], z ? `${z[2]} (sınıf çizimden)` : 'hazır beton C30/37, pompalı (çizimde sınıf okunamadı)'); }
       if (/kalıbı$/.test(k)) return topla('m²', /^Döşeme/.test(k) ? [['15.180.1003', 1], ['15.185.1005', c.H > 2 && c.H < 6 ? Math.round(c.H * 100) / 100 : 3]] : [['15.180.1003', 1]], /^Döşeme/.test(k) ? 'plywood kalıp ve altındaki iskele' : '');
       return null;
     }
@@ -107,6 +109,7 @@
     if (it.src === 'Dış cephe') return topla('m²', [['15.341.1003', 1], ['15.540.1621', 1]]);
     if (it.src === 'Çatı') {
       if (/^Çatı plan alanı/.test(k)) return topla('m²', [['15.300.1002', 1], ['15.341.4005', 1]]);
+      if (/^Dik çatıda iskelet eki/.test(k)) return topla('m²', [['15.300.1002', 1]]);
       if (/^Eğimli çatı yüzeyi/.test(k)) return topla('m²', [['15.305.1003', 1], ['15.330.1003', 1]]);
       if (/mahya/i.test(k)) return topla('mtül', [['15.305.1005', 1]]);
       if (/^Dere/.test(k)) return topla('mtül', [['15.305.1215', 1]]);

@@ -392,7 +392,7 @@
       S.roles = Object.assign({}, info.roles);
       S.unit = info.unitInfo.unit; S.birimElle = !!req.birim;
       if (req.pdf) { S.unit = 'm'; Object.assign(S.roles, req.pdf.roller || {}); }
-      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.katRep = {}; S.tesOv = {}; S.catiEgim = undefined; S.altlik = false; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.finAd = {}; S.butce = {}; S.turElle = ''; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
+      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.katRep = {}; S.tesOv = {}; S.catiEgim = undefined; S.altlik = false; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.donatiKat = {}; S.ekAyar = {}; S.finAd = {}; S.butce = {}; S.turElle = ''; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
       // bu dosya için daha önce yapılan düzeltmeler
       try { applySaved(JSON.parse(localStorage.getItem(S.fileKey) || 'null')); } catch (_) { /* yok say */ }
       if (TOPLU.elle.has(S.kimlik)) S.turElle = TOPLU.elle.get(S.kimlik); else if (S.turElle) TOPLU.elle.set(S.kimlik, S.turElle);
@@ -487,7 +487,7 @@
     S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {}; S.katRep = saved.katRep || {}; S.butce = saved.butce || {}; S.tesOv = saved.tesOv || {}; S.catiEgim = saved.catiEgim;
     S.manual = Array.isArray(saved.manual) ? saved.manual : [];
     S.blokMal = saved.blokMal || {};
-    S.donatiOff = saved.donatiOff || {};
+    S.donatiOff = saved.donatiOff || {}; S.donatiKat = saved.donatiKat || {}; S.ekAyar = saved.ekAyar || {};
     S.finAd = saved.finAd || {};
     if (saved.sade !== undefined) S.sadeSaved = saved.sade;
     if (saved.H > 0) S.savedH = saved.H;
@@ -600,7 +600,7 @@
   }
   function workState() {
     const userRoles = {}; Object.keys(S.roles || {}).forEach(l => { if (!S.prep || !S.prep.roles || S.roles[l] !== S.prep.roles[l]) userRoles[l] = S.roles[l]; });
-    return { rolesV: 2, roles: userRoles, unit: S.birimElle ? S.unit : undefined, birimElle: S.birimElle || undefined, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, katRep: S.katRep, tesOv: S.tesOv, catiEgim: S.catiEgim, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, butce: S.butce || {}, tur: S.turElle || '', H: S.H };
+    return { rolesV: 2, roles: userRoles, unit: S.birimElle ? S.unit : undefined, birimElle: S.birimElle || undefined, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, katRep: S.katRep, tesOv: S.tesOv, catiEgim: S.catiEgim, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, donatiKat: S.donatiKat && Object.keys(S.donatiKat).length ? S.donatiKat : undefined, ekAyar: S.ekAyar && Object.keys(S.ekAyar).length ? S.ekAyar : undefined, finAd: S.finAd, butce: S.butce || {}, tur: S.turElle || '', H: S.H };
   }
   $('#katH').addEventListener('change', e => {
     const v = parseNum(e.target.value);
@@ -699,7 +699,7 @@
     renderCephe(); renderCati();
     renderKapanis();
     renderDograma();
-    renderMahal();
+    renderMahal(); renderEk();
     renderTotals();
     renderCost();
     renderMerdKol();
@@ -1915,17 +1915,22 @@
   // ---------------- donatı (çizimdeki etiketlerden) ----------------
   function donatiHesap() {
     if (!S.extras || !S.extras.texts) return null;
-    const off = S.donatiOff || {}, key = Object.keys(off).sort().join('|');
+    const off = S.donatiOff || {}, DT = window.MetrajDemirTekrar, katEl = S.donatiKat || {}, key = Object.keys(off).sort().join('|') + (Object.keys(katEl).length ? '#' + JSON.stringify(katEl) : '');
     if (!S.donati || S.donati.key !== key) {
       // tüm katmanlar (kaynak listesi için) ve çıkarılanlar olmadan (toplam için) ayrı hesaplanır;
       // böylece bir katman çıkarılınca onun tekrarı sayılan öbür katmandaki etiketler geri gelir
       const all = S.donati && S.donati.all || C.donati(S.extras.texts);
-      const D = key ? C.donati(S.extras.texts.filter(t => !off[t.l])) : all;
-      const aktif = D.rows;
-      S.donati = Object.assign({}, all, { key, all, aktif, toplamA: D.toplam, dup: D.dup, labels: all.labels });
+      const cik = Object.keys(off).length > 0, D = cik ? C.donati(S.extras.texts.filter(t => !off[t.l])) : all;
+      // etiketin kaç katta ve kaç eş kolonda yapılacağı, boyu yazmayan etriyeler (özet tablosu olan paftada tablo esastır)
+      let aktif = D.rows, toplamA = D.toplam, tekrar = null, kaynak = all.kaynak; const H0 = DT && S.extras.demir && !all.tablo ? S.extras.demir : null;
+      if (H0) { const H = cik ? DT.hesapla(S.extras.texts.filter(t => !off[t.l]), D.labels, null, { cerceve: S.extras.cerceve }) : H0, T = DT.topla(H.kalem, null, katEl); aktif = T.rows; toplamA = T.toplam; const say = T.rows.reduce((t, r) => t + r.once, 0);
+        tekrar = { satir: T.satir, once: say, etriye: T.etriye, filiz: H.filiz || 0 }; if (cik) { const V = new Map(T.kaynak.map(k => [k.layer, k])); kaynak = DT.topla(H0.kalem, null, katEl).kaynak.map(k => off[k.layer] ? k : V.get(k.layer) || k); } else kaynak = T.kaynak; }
+      S.donati = Object.assign({}, all, { key, all, aktif, toplamA, dup: D.dup, labels: all.labels, kaynak, tekrar });
     }
     return S.donati;
   }
+  /** Çarpan ve etriye notu: ekranda ve Excel'de aynı */
+  const donTekrarNot = D => { const R = D.tekrar, L = ['Bir etiket birden çok katta ya da birkaç eş kolonda yapılıyorsa o kadar çarpılır.', `Etiketler bir kez toplanınca ${fmt(R.once)} kg, çarpanlar ve etriyelerle ${fmt(D.toplamA)} kg ediyor.`]; if (R.etriye > 0.5) L.push(`Boyu yazmayan kolon ve perde etriyelerinin boyu kesit ölçüsünden bulundu (${fmt(R.etriye)} kg).`); if (R.filiz > 0.5) L.push(`Temelden çıkan filizler hem temel hem kolon paftasında yazılı, bir kez sayıldı (${fmt(R.filiz)} kg düşüldü).`); return L.join(' '); };
   const capAd = d => 'Ø' + String(d).replace('.', ',');
   const donTabloNot = D => `Donatı, paftalardaki ${D.tablo.adet} donatı özet tablosunun toplamıdır: çap, toplam boy ve ağırlık tablodan alındı. Etiketler tek tek toplanmadı, çünkü bu projede eleman tekrarı etikette değil ayrı yazıyor (etiketlerin toplamı ${fmt(D.tablo.etiketKg)} kg).${Object.keys(D.tablo.beton).length ? ` Tablolarda yazan beton: ${Object.entries(D.tablo.beton).map(([s, v]) => `${s} ${fmt(v)} m³`).join(', ')}.` : ''}${D.tablo.kalip ? ` Kalıp: ${fmt(D.tablo.kalip)} m².` : ''}${D.tablo.supheli ? ` Ağırlığı boyla tutmayan ${D.tablo.supheli} satır var, o tabloları kontrol edin.` : ''}`;
   function renderDonati() {
@@ -1939,13 +1944,16 @@
     D.aktif.forEach(r => { h += `<tr><td>${capAd(r.d)}</td><td class="n">${r.adet ? r.adet.toLocaleString('tr-TR') : ''}</td>${cell(r.boy)}<td class="n">${(0.00617 * r.d * r.d).toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</td>${cell(r.kg)}</tr>`; });
     h += `<tr class="strong"><td>${D.tablo ? 'Ø12,5 ve altı' : 'Ø8–Ø12'}</td><td></td><td></td><td></td>${cell(ince)}</tr><tr class="strong"><td>${D.tablo ? 'Ø16 ve üstü' : 'Ø14 ve üstü'}</td><td></td><td></td><td></td>${cell(kalin)}</tr>`;
     h += `<tr class="total"><td>Toplam</td><td></td><td></td><td></td>${cell(D.toplamA)}</tr></tbody>`;
-    $('#donatiTablo').innerHTML = h;
+    $('#donatiTablo').innerHTML = h; const kt = $('#donatiKat'), R = D.tekrar;
+    if (kt) { if (!R) kt.innerHTML = ''; else { const n = R.satir.some(s => s.pafta && s.katOto !== 1), ayni = new Set();
+      kt.innerHTML = `<h3>Pafta pafta demir ve kat çarpanı</h3><p class="hint">${escH(donTekrarNot(D))} Çarpan yanlışsa kutuyu düzeltin; boş bırakırsanız araç kendi okuduğuna döner.</p><div class="tablewrap"><table class="qty"><thead><tr><th>Pafta</th><th>Eleman</th><th class="n">Etikette (kg)</th><th class="n">Kat sayısı</th><th class="n">Toplam (kg)</th></tr></thead><tbody>` + R.satir.map(s => { const ilk = s.pafta && !ayni.has(s.pafta); ayni.add(s.pafta); return `<tr><td>${escH(s.pafta || 'Pafta adı okunamayan yerler')}</td><td>${escH(s.grup)}</td>${cell(s.once)}<td class="n">${ilk ? `<input type="number" min="0" max="60" step="1" class="katCarp" data-katcarp="${escA(s.pafta)}" value="${s.kat}" aria-label="${escA(s.pafta)} kat sayısı">` : '× ' + s.kat}</td>${cell(s.kg)}</tr>`; }).join('') + '</tbody></table></div>';
+      kt.querySelectorAll('[data-katcarp]').forEach(c => c.addEventListener('change', e => { const p = e.target.dataset.katcarp, v = e.target.value.trim(); S.donatiKat = S.donatiKat || {}; if (v === '' || !(+v >= 0) || +v === (R.satir.find(s => s.pafta === p) || {}).katOto) delete S.donatiKat[p]; else S.donatiKat[p] = Math.round(+v); save(); renderDonati(); renderTotals(); renderCost(); })); } }
     const off = S.donatiOff || {};
     let k = '<div class="tablewrap"><table class="qty"><thead><tr><th>Hesaba kat</th><th>Katman</th><th class="n">Etiket</th><th class="n">kg</th><th>Çaplara göre</th></tr></thead><tbody>';
     D.kaynak.forEach(s => { k += `<tr${off[s.layer] ? ' class="off"' : ''}><td><input type="checkbox" data-dl="${escA(s.layer)}"${off[s.layer] ? '' : ' checked'}></td><td>${escH(s.layer)}</td><td class="n">${s.etiket}</td>${cell(s.kg)}<td class="note">${escH(Object.entries(s.byD).sort((a, b) => a[0] - b[0]).map(([d, v]) => `${capAd(d)}: ${fmt(v)}`).join(' · '))}</td></tr>`; });
     k += '</tbody></table></div>';
     if (D.dup.length) k += `<p class="hint">Bir kez sayılan tekrarlar: ${D.dup.map(d => `${escH(d.layer)} katmanındaki ${d.n} etiket ${escH(d.same)} ile aynı (${fmt(d.kg)} kg)`).join('; ')}.</p>`;
-    if (D.sayilmayanAdet) k += `<p class="hint">Adedi ya da boyu yazmadığı için sayılamayan ${D.sayilmayanAdet.toLocaleString('tr-TR')} etiket. En sık görülenler: ${D.sayilmayan.slice(0, 12).map(([t, n]) => `<b>${escH(t)}</b> (${n})`).join(', ')}. Bunlar çoğunlukla kesitlerde ya da planda aynı donatının ikinci gösterimidir; kolon etriyesi gibi boyu yazılmayan donatı varsa toplamda eksik kalır.</p>`;
+    if (D.sayilmayanAdet) k += `<p class="hint">Adedi ya da boyu yazmadığı için sayılamayan ${D.sayilmayanAdet.toLocaleString('tr-TR')} etiket. En sık görülenler: ${D.sayilmayan.slice(0, 12).map(([t, n]) => `<b>${escH(t)}</b> (${n})`).join(', ')}.</p><p class="hint">Bunlar çoğunlukla kesitlerde ya da planda aynı donatının ikinci gösterimidir${D.tekrar && D.tekrar.etriye > 0.5 ? '; kolon ve perde etriyeleri kesit ölçüsünden ayrıca hesaplandı' : '; kolon etriyesi gibi boyu yazılmayan donatı varsa toplamda eksik kalır'}.</p>`;
     if (D.tablo) k += `<p class="hint">${escH(donTabloNot(D))}</p>`;
     $('#donatiKaynak').innerHTML = k;
     $('#donatiKaynak').querySelectorAll('[data-dl]').forEach(c => c.addEventListener('change', e => { const l = e.target.dataset.dl; S.donatiOff = S.donatiOff || {}; if (e.target.checked) delete S.donatiOff[l]; else S.donatiOff[l] = true; save(); renderDonati(); renderTotals(); renderCost(); }));
@@ -2089,7 +2097,7 @@
     const D = S.res && S.res.dograma;
     if (!D) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
-    const sk = dogSum(D.kapi), sp = dogSum(D.pencere);
+    const sk = dogSum(D.kapi), sp = dogSum(D.pencere); { const kg = $('#dogramaKg'); if (kg) kg.classList.toggle('hidden', !yurtici(S.ulke)); }
     $('#dogramaOzet').textContent = `· ${sk.adet} kapı, ${sp.adet} pencere`;
     let h = '<thead><tr><th>Kod</th><th class="n">Genişlik (m)</th><th class="n">Yükseklik (m)</th><th class="n">Adet</th><th class="n">Toplam alan (m²)</th><th class="n">Toplam genişlik (mtül)</th><th>Katlara göre</th></tr></thead><tbody>';
     ['pencere', 'kapi'].forEach(k => {
@@ -2136,6 +2144,29 @@
     save();
     renderRooms(); renderTotals(); renderCost();
   });
+
+  // ---------------- ek metraj: kazı, iskele, şap, kör kasa, lento, merdiven (Türkiye) ----------------
+  // [ayar, ekrandaki ad, araç kendisi bulduysa e.girdi'deki adı]
+  const EK_GIRDI = [['dogalZemin', 'Doğal zemin kotu (m)'], ['temelT', 'Temel kalınlığı (m)', 'temelKalinligi'], ['temelUstKotu', 'Temel üst kotu (m)', 'temelUstKotu'], ['grobetonT', 'Grobeton kalınlığı (m)'], ['calismaPayi', 'Kazıda çalışma payı (m)', 'calismaPayi'], ['lentoOturma', 'Lento oturması, her uçta (m)'], ['denizlikEn', 'Denizlik genişliği (m)']];
+  function ekHesap() {
+    const M = window.MetrajEk, m = S.model, r = S.res; if (!M || !r || !yurtici(S.ulke) || !r.facade || !r.rooms.some(q => !q.off)) return null;
+    try { const yaz = S.extras && S.extras.texts ? S.extras.texts.map(t => t.s) : []; const e = M.hesapla(m, r, Object.assign({ yazilar: yaz, kapiH: S.doorH || 2.1, pencereH: S.winH || 1.5 }, S.ekAyar || {})); seramikSupurgelik(e); return e.satirlar.length ? e : null; } catch (x) { console.warn(x); return null; }
+  }
+  /** Bakanlık tarifinde seramik döşeme, yüzey ile süpürgelik birlikte m² ölçülür (15.375); süpürgeliği seramik yapacak olan bu satırı döşemeye ekler. */
+  function seramikSupurgelik(e) {
+    const t = (S.res.totals || []).find(q => q.group === 'oda' && /^Süpürgelik$/.test(q.kalem)), z = fiyatBaglam().zemin; if (!t || !(t.mtul > 0) || !z || !(z.seramik > 0.02)) return;
+    const boy = t.mtul * z.seramik, s = { grup: 'Şap ve tesviye', kalem: 'Seramik süpürgelik, 10 cm', birim: 'm²', miktar: boy * 0.1, tahmin: true, poz: '15.375', formul: `süpürgelik ${fmt(t.mtul)} m × seramik döşeme payı %${Math.round(100 * z.seramik)} × 0,10 m`, not: 'resmî ölçüde seramik döşeme ile süpürgelik birlikte m² ölçülür; süpürgelik seramik olacaksa döşemeye ekleyin' };
+    const i = e.satirlar.map(q => q.grup).lastIndexOf('Şap ve tesviye'); i < 0 ? e.satirlar.push(s) : e.satirlar.splice(i + 1, 0, s);
+  }
+  function renderEk() {
+    const box = $('#ekKart'), e = S.ek = ekHesap(); if (!box) return; box.classList.toggle('hidden', !e); if (!e) return;
+    const G = e.girdi.bloklar ? Object.values(e.girdi.bloklar)[0] : e.girdi; $('#ekOzet').textContent = `· ${e.satirlar.length} kalem`;
+    $('#ekGirdi').innerHTML = EK_GIRDI.map(([k, ad, g]) => { const el = S.ekAyar && typeof S.ekAyar[k] === 'number', v = el ? S.ekAyar[k] : g ? G[g] : e.ayar[k]; return `<label>${ad}${el ? ' <small>siz yazdınız</small>' : ''}<input type="text" inputmode="decimal" autocomplete="off" data-ek="${k}" value="${typeof v === 'number' ? fmtIn(v) : ''}"></label>`; }).join('');
+    $('#ekGirdi').querySelectorAll('[data-ek]').forEach(c => c.addEventListener('change', () => { const v = c.value.trim() === '' ? null : parseNum(c.value.replace('−', '-')); S.ekAyar = S.ekAyar || {}; if (typeof v === 'number' && Number.isFinite(v)) S.ekAyar[c.dataset.ek] = v; else delete S.ekAyar[c.dataset.ek]; save(); renderEk(); }));
+    let h = '<thead><tr><th>Kalem</th><th class="n">Miktar</th><th>Birim</th><th>Poz</th><th>Nasıl bulundu</th></tr></thead><tbody>', son = ''; const tr = !window.MetrajDil || window.MetrajDil.dil === 'tr' || !window.MetrajDil.dil;
+    e.satirlar.forEach(s => { if (s.grup !== son) h += `<tr class="sub"><td colspan="5">${escH(son = s.grup)}</td></tr>`; h += `<tr class="${s.tahmin ? 'doubt' : ''}"><td>${escH(s.kalem)}${s.adet ? ` <small>${s.adet} adet</small>` : ''}</td>${cell(s.miktar)}<td>${escH(s.birim)}${s.tahmin ? ' <small>tahmin</small>' : ''}</td><td class="nw">${escH(s.poz || '')}</td><td class="note"${tr ? '' : ' lang="tr" data-cevirme'}>${escH(s.formul)}${s.not ? '. ' + escH(s.not[0].toLocaleUpperCase('tr') + s.not.slice(1)) : ''}</td></tr>`; });
+    $('#ekTablo').innerHTML = h + '</tbody>';
+  }
 
   // ---------------- toplam ----------------
   function renderTotals() {
@@ -2254,7 +2285,9 @@
     const zemin = top > 0 ? { parke: z.parke / top, seramik: z.seramik / top, sap: z.sap / top } : null, mahal = {};
     if (res.mahal && F) { const oda = rx => res.totals.filter(t => t.group === 'oda' && rx.test(t.kalem)).reduce((a, t) => a + (t.m2 || 0), 0), hedef = { doseme: oda(/^Zemin alanı/), duvar: oda(/^Duvar (boyası|seramiği)/), tavan: oda(/^Tavan alanı/) };
       for (const k in hedef) { const m = (res.mahal[k] || []).filter(e => F.kaplama(k, finAdi(k, e.tip) || e.tip)).reduce((a, e) => a + (e.m2 || 0), 0); mahal[k] = hedef[k] > 0 && m > 0.5 * hedef[k]; } mahal.supurgelik = mahal.doseme && (res.mahal.supurgelik || []).length > 0; }
-    return { zemin, mahal, H: S.H };
+    // kalıp planının betonu: çizimde en çok yazan taşıyıcı beton sınıfı
+    const Z = window.MetrajMalzeme, sn = Z && S.extras && S.extras.texts && res.kalip ? Z.sinif(S.extras.texts.map(t => t.s)).beton[0] : null, beton = sn ? { poz: Z.betonPoz(sn[0]), ad: Z.tamAd(sn[0]) } : null;
+    return { zemin, mahal, H: S.H, beton };
   }
   function costCalc() {
     const D = ortAcik() ? FT() : null, bag = D && S.res ? fiyatBaglam() : null;
@@ -2572,13 +2605,15 @@
         donati.push([]);
         donati.push([{ v: 'Katman', s: 'h' }, { v: 'Etiket', s: 'h' }, { v: 'kg', s: 'h' }, { v: 'Hesapta', s: 'h' }, { v: 'Çaplara göre', s: 'h' }]);
         D.kaynak.forEach(k => donati.push([k.layer, k.etiket, { v: k.kg, s: 'n' }, (S.donatiOff || {})[k.layer] ? 'hayır' : 'evet', Object.entries(k.byD).sort((a, b) => a[0] - b[0]).map(([d, v]) => `${capAd(d)}: ${fmt(v)}`).join(' · ')]));
+        if (D.tekrar) { donati.push([]); donati.push([{ v: 'Pafta', s: 'h' }, { v: 'Eleman', s: 'h' }, { v: 'Etikette (kg)', s: 'h' }, { v: 'Kat sayısı', s: 'h' }, { v: 'Toplam (kg)', s: 'h' }]); D.tekrar.satir.forEach(q => donati.push([q.pafta || 'Pafta adı okunamayan yerler', q.grup, { v: q.once, s: 'n' }, q.kat, { v: q.kg, s: 'n' }])); }
         donati.push([]);
         acikla(donati, 6, D.tablo ? [donTabloNot(D)] : [
+          D.tekrar ? donTekrarNot(D) + ' Pafta tablosundaki "Kat sayısı" sütunu, paftanın adında yazan kat sayısıdır; "Toplam" sütununda eş kolon sayısı ve etriyeler de vardır.' : '',
           `Donatı çizimdeki demir etiketlerinden sayıldı. Bir etiket örneğin "5Ø12/20 l=350" şeklindedir: 5 adet, 12 mm çap, 20 cm aralık, her biri 350 cm boy. Etiketin başında "2x" varsa (ör. 2x5Ø12 …) adet iki katına çıkar. Aralık yalnız bilgi içindir; adet etikette yazandır.`,
           `Ağırlık = adet × boy × birim ağırlık. Birim ağırlık (kg/m) = 0,00617 × Ø², Ø milimetre cinsinden: Ø8 = 0,395, Ø10 = 0,617, Ø12 = 0,888, Ø14 = 1,209, Ø16 = 1,580, Ø20 = 2,467 kg/m. Üstteki tabloda ağırlık sütunu formüllüdür; boyu ya da adedi değiştirirseniz kendiliğinden yeniden hesaplanır.`,
           `Katman tablosu hangi çizim katmanından kaç etiket ve kaç kg geldiğini gösterir. "Hesapta" sütununda "hayır" yazan katmanı araçta hesap dışı bıraktınız; toplam ona göre hesaplandı. Örneğin kesit ve detay katmanları plandaki donatıyı ikinci kez gösteriyorsa onları hesap dışı bırakabilirsiniz.`,
           D.dup.length ? `Bir kez sayılan tekrarlar: ${D.dup.map(d => `${d.layer} katmanındaki ${d.n} etiket ${d.same} katmanındakilerle birebir aynı (${fmt(d.kg)} kg)`).join('; ')}. Aynı donatı hem planda hem açılımda yazıldığında araç bunu fark eder ve bir kez sayar; bu ağırlık toplama ikinci kez eklenmedi.` : '',
-          D.sayilmayanAdet ? `Sayılmayan ${D.sayilmayanAdet} etiket: bunlarda "l=" ile boy yazmıyor (ör. ${D.sayilmayan.slice(0, 8).map(([t, n]) => `${t} ×${n}`).join(', ')}). Boyu olmayan etiketten ağırlık çıkarılamaz. Bu etiketler çoğunlukla kiriş ve kolon kesitlerinde aynı donatının ikinci gösterimidir; asıl boylu etiketi planda ya da açılımda zaten sayıldığı için toplam eksik kalmaz. Ama kolon etriyesi gibi yalnız kesitte yazılıp boyu hiçbir yerde verilmeyen bir donatı varsa, o donatı toplamda eksik kalır; onu elle ekleyin.` : '',
+          D.sayilmayanAdet ? `Sayılmayan ${D.sayilmayanAdet} etiket: bunlarda "l=" ile boy yazmıyor (ör. ${D.sayilmayan.slice(0, 8).map(([t, n]) => `${t} ×${n}`).join(', ')}). Boyu olmayan etiketten ağırlık çıkarılamaz. Bu etiketler çoğunlukla kiriş ve kolon kesitlerinde aynı donatının ikinci gösterimidir; asıl boylu etiketi planda ya da açılımda zaten sayıldığı için toplam eksik kalmaz. ${D.tekrar && D.tekrar.etriye > 0.5 ? 'Kolon ve perde etriyelerinin boyu kesit ölçüsünden bulunup toplama eklendi.' : 'Ama kolon etriyesi gibi yalnız kesitte yazılıp boyu hiçbir yerde verilmeyen bir donatı varsa, o donatı toplamda eksik kalır; onu elle ekleyin.'}` : '',
           `Bindirme, kanca ve büküm payları etiketteki boya zaten dahilse ayrıca eklenmez; statik program çıktısında boylar genelde bu paylarla birlikte yazılır. Fire payı eklenmedi.`
         ]);
       } }
@@ -2779,6 +2814,12 @@
           `Tipi boş kalan odalar (çizimde mahal yazısı olmayanlar) bu sayfanın toplamına girmez, ama Oda oda ve Genel toplam sayfalarında vardır.`
         ]);
       } }
+    // ek metraj: kazı, iskele, şap, doğrama yan işleri
+    const ekSay = []; { const E = ekHesap(); if (E) {
+      ekSay.push([{ v: 'Kalem', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Poz', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Nasıl bulundu', s: 'h' }]); let son = '';
+      E.satirlar.forEach(s => { if (s.grup !== son) ekSay.push([{ v: son = s.grup, s: 'b' }]); ekSay.push([s.kalem, { v: s.miktar, s: 'n' }, s.birim, s.poz || '', s.tahmin ? 'tahmin' : '', { v: s.formul + (s.not ? '. ' + s.not[0].toLocaleUpperCase('tr') + s.not.slice(1) : ''), s: 'w' }]); });
+      acikla(ekSay, 6, ['Bu işler çizimde ayrı çizilmez; oda, cephe, kapı ve pencere ölçülerinden hesaplanır. Ölçü kuralı Çevre, Şehircilik ve İklim Değişikliği Bakanlığı 2026 birim fiyat tariflerindeki ölçü maddeleridir.', 'Durum sütununda "tahmin" yazan satırda çizimde bulunmayan bir ölçü (ör. temel kalınlığı, doğal zemin kotu) kabul edildi; kabuller araçta "Ek metraj" bölümünden değiştirilir.', 'Bu satırlar Genel toplam ve Yaklaşık maliyet sayfalarına katılmaz.']);
+    } }
     // metraj cetveli: imalat imalat, altında yerleri; ara toplam formüllü (Durum boş olanlar toplanır)
     const cetvel = [[{ v: 'Sıra', s: 'h' }, { v: 'İmalatın cinsi / yeri', s: 'h' }, { v: 'Benzer (adet)', s: 'h' }, { v: 'En (m)', s: 'h' }, { v: 'Boy / yük. (m)', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Durum', s: 'h' }, { v: 'Açıklama', s: 'h' }]];
     { let sira = 0;
@@ -2838,13 +2879,13 @@
       `Kalıp ve beton kalıp planındaki etiketlerden, donatı demir etiketlerinden, duvar örgüsü çift duvar çizgilerinden, dış cephe oda sınırlarından, doğrama kapı ve pencere etiketlerinden, mahal listesi odalardaki kaplama tipi yazılarından hesaplandı. Her birinin ayrıntısı ve kabulleri kendi sayfasındadır.`,
       `Aynı imalat birden çok yoldan çıkabilir: örneğin duvar sıvası oda oda (iç yüzden), duvar örgüsü ise duvar çizgilerinden (eksenden) hesaplanır. Bu ikisi farklı imalatlardır, birbirine eklenmez.`
     ]);
-    return { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, cetvel, elle, blok, mal, but };
+    return { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, ekSay, cetvel, elle, blok, mal, but };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, cetvel, elle, blok, mal, but } = exportRows();
+    const { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, ekSay, cetvel, elle, blok, mal, but } = exportRows();
     const merdKol = []; if (S.merdKol) { const M = S.merdKol, N = v => ({ v: +v.toFixed(3), s: 'n' });
       if (M.merdiven.length) { merdKol.push(['Merdiven', 'Yeri', 'Basamak', 'Genişlik (m)', 'Rıht (cm)', 'Basamak (mtül)', 'Kaplama (m²)', '']); M.merdiven.forEach(m => merdKol.push([m.kat + (m.adet > 1 ? ` (×${m.adet})` : ''), m.oda || 'dışarıda', m.basamak, N(m.en), N(m.riht * 100), N(m.mtul), N(m.kaplama), ''])); const a = 2, b = merdKol.length; merdKol.push([{ v: 'Hepsi', s: 'b' }, '', '', '', '', { f: `SUM(F${a}:F${b})`, v: M.merdiven.reduce((q, m) => q + m.mtul, 0), s: 'n' }, { f: `SUM(G${a}:G${b})`, v: M.merdiven.reduce((q, m) => q + m.kaplama, 0), s: 'n' }, '']); merdKol.push([]); }
       if (M.kolon.length) { merdKol.push([{ v: 'Kolon ve perde', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Kesit alanı (m²)', s: 'h' }, { v: 'Kat yüksekliği (m)', s: 'h' }, { v: 'Beton (m³)', s: 'h' }, { v: 'Kalıp (m²)', s: 'h' }, { v: 'Kesitler (cm)', s: 'h' }, '']); const a = merdKol.length + 1; M.kolon.forEach(k => merdKol.push([k.kat + (k.adet > 1 ? ` (×${k.adet})` : ''), k.n, N(k.alan), N(k.H), N(k.beton), N(k.kalip), k.kesit.map(q => `${q.ad} ×${q.n}`).join(', '), ''])); const b = merdKol.length; merdKol.push([{ v: 'Hepsi', s: 'b' }, M.kolon.reduce((q, k) => q + k.n, 0), '', '', { f: `SUM(E${a}:E${b})`, v: M.kolon.reduce((q, k) => q + k.beton, 0), s: 'n' }, { f: `SUM(F${a}:F${b})`, v: M.kolon.reduce((q, k) => q + k.kalip, 0), s: 'n' }, '', '']); }
@@ -2865,6 +2906,7 @@
       ...(cati.length ? [{ name: 'Çatı', cols: [22, 48, 12, 12, 14, 70], rows: cati, freeze: 1, filter: 1, filterEnd: cati.filterEnd, titles: 1, landscape: true, fit: true }] : []),
       ...(dograma.length ? [{ name: 'Doğrama', cols: [10, 12, 12, 12, 8, 14, 16, 14, 60], rows: dograma, freeze: 1, filter: 1, filterEnd: dograma.filterEnd, titles: 1, fit: true }] : []),
       ...(mahal.length ? [{ name: 'Mahal listesi', cols: [16, 30, 12, 12, 12, 14, 12, 12, 14, 14], rows: mahal, freeze: 1, filter: 1, filterEnd: mahal.filterEnd, titles: 1, landscape: true, fit: true }] : []),
+      ...(ekSay.length ? [{ name: 'Ek metraj', cols: [46, 14, 9, 22, 11, 90], rows: ekSay, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       ...(donati.length ? [{ name: 'Donatı', cols: [40, 10, 16, 10, 16, 50], rows: donati, freeze: 1, filter: 1, filterEnd: donati.filterEnd, titles: 1, fit: true }] : []),
       ...(elle.length ? [{ name: 'Elle ölçüm', cols: [30, 10, 14, 8, 30], rows: elle, freeze: 1, titles: 1, fit: true }] : []),
       ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, filterEnd: blok.filterEnd, titles: 1, fit: true }] : []),

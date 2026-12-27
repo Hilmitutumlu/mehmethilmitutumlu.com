@@ -1162,5 +1162,35 @@
     }
   }
 
-  return { dolguDisiDograma, dogramaBosluklari, agizDuzelt, girinti, alanNedeni, gezDis, izCevre, cizgiyeOturt, enBuyukParca, sivaArtigi, sivadanDuvara, merdivenler, kova, kesimCizgisi, derzKapat, disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, dolasimBirlestir, kapiGirintisi, duvarCerceve, planKatlari, cumleMi, SIRALAR, paftaDuzeni, katAdediCoz, katAdedi, bodrumAdi, antetsizler, antetsizler, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
+  /** Oda sınırına değmeden odanın içinde duran duvar ve kolon yüzleri (WC kabin bölmeleri, serbest kolon, tuvalet perdesi).
+   *  Oda alanı ve çevresi bölmelerin üstünden geçen kapalı çizgiden geldiğinde bu yüzler çevre hesabına girmez; sıva, seramik ve boyada ayrıca sayılır.
+   *  S: duvar ve kolon katmanının çizgileri [{a,b}], kapali: küçük kapalı çokgenler (kolon), disla: içinden sayılmayacak çokgenler (içteki başka odalar).
+   *  Bir çizgi, bir yanında duvar gövdesi (en çok kal m ötede paralel yüz ya da kapalı kolon) öbür yanında boşluk varsa yüzdür; tek çizgi ve duvar içi çizgi sayılmaz. */
+  function icYuzey(r, S, kapali, disla, kal) {
+    const P = r.pts, bb = Y.bbox(P), G = [], KL = kal || 0.36, ada = (r.ada || []).map(g => g.pts).concat(disla || []).map(p => ({ p, b: Y.bbox(p) }));
+    const ek = (a, b) => { const L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.03) return; let ux = (b.x - a.x) / L, uy = (b.y - a.y) / L; if (ux < -1e-6 || (Math.abs(ux) <= 1e-6 && uy < 0)) { ux = -ux; uy = -uy; }
+      const o = -a.x * uy + a.y * ux, t0 = a.x * ux + a.y * uy, t1 = b.x * ux + b.y * uy; let g = null;
+      for (const q of G) if (Math.abs(q.ux * uy - q.uy * ux) < 0.004 && Math.abs(-a.x * q.uy + a.y * q.ux - q.o) < 0.008 && Math.abs(-b.x * q.uy + b.y * q.ux - q.o) < 0.008) { g = q; break; }
+      if (!g) G.push(g = { ux, uy, o, L: [] }); const e0 = a.x * g.ux + a.y * g.uy, e1 = b.x * g.ux + b.y * g.uy; g.L.push([Math.min(e0, e1), Math.max(e0, e1)]); };
+    for (const s of S) if (Math.max(s.a.x, s.b.x) > bb.x0 - KL && Math.min(s.a.x, s.b.x) < bb.x1 + KL && Math.max(s.a.y, s.b.y) > bb.y0 - KL && Math.min(s.a.y, s.b.y) < bb.y1 + KL) ek(s.a, s.b);
+    if (!G.length || G.length > 4000) return null;
+    for (const g of G) { g.L.sort((a, b) => a[0] - b[0]); const U = []; for (const e of g.L) { const u = U[U.length - 1]; if (u && e[0] <= u[1] + 0.005) u[1] = Math.max(u[1], e[1]); else U.push(e.slice()); } g.L = U; }
+    const K = (kapali || []).map(p => ({ p, b: Y.bbox(p) })).filter(k => k.b.x1 > bb.x0 && k.b.x0 < bb.x1 && k.b.y1 > bb.y0 && k.b.y0 < bb.y1), icK = q => K.find(k => q.x > k.b.x0 && q.x < k.b.x1 && q.y > k.b.y0 && q.y < k.b.y1 && Y.inPoly(q, k.p));
+    // q noktasından g'ye dik yönde (y = +1/-1) ilerleyen ışının çokgen kenarlarını kestiği uzaklıklar
+    const kes = (p, q, dx, dy) => { const R = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], ex = b.x - a.x, ey = b.y - a.y, D = dx * ey - dy * ex; if (Math.abs(D) < 1e-9) continue; const t = ((a.x - q.x) * ey - (a.y - q.y) * ex) / D, u = ((a.x - q.x) * dy - (a.y - q.y) * dx) / D; if (t > 1e-6 && u >= 0 && u <= 1) R.push(t); } return R; };
+    // o yöndeki duvar gövdesinin derinliği; gövde yoksa 0
+    const yan = (g, q, y) => { const nx = -g.uy * y, ny = g.ux * y, k = icK({ x: q.x + nx * 0.02, y: q.y + ny * 0.02 }); if (k) { const t = kes(k.p, { x: q.x + nx * 0.02, y: q.y + ny * 0.02 }, nx, ny); return (t.length ? Math.min(...t) : 0) + 0.02; }
+      let en = 0; for (const h of G) { if (h === g) continue; const c = h.ux * g.ux + h.uy * g.uy; if (Math.abs(c) < 0.9986) continue; const d = (h.o - (-q.x * h.uy + q.y * h.ux)) * (c < 0 ? -1 : 1) * y; if (d < 0.02 || d > KL || (en && d >= en)) continue; const t = q.x * h.ux + q.y * h.uy; if (h.L.some(e => t >= e[0] - 0.02 && t <= e[1] + 0.02)) en = d; } return en; };
+    // gövde oda sınırına yaslanıyorsa yüz, çevrede sayılan kenarın öne alınmış hâlidir; ikinci kez sayılmaz
+    const yaslan = (g, q, y, d) => { const t = kes(P, q, -g.uy * y, g.ux * y); return t.length && Math.min(...t) <= d + 0.04; };
+    let boy = 0; const cizgi = [], AD = 0.05;
+    for (const g of G) for (const e of g.L) { const n = Math.max(1, Math.round((e[1] - e[0]) / AD)), st = (e[1] - e[0]) / n; let bas = null, son = 0; const kapat = () => { if (bas !== null && son - bas > 0.03) { boy += son - bas; cizgi.push({ a: { x: g.ux * bas - g.uy * g.o, y: g.uy * bas + g.ux * g.o }, b: { x: g.ux * son - g.uy * g.o, y: g.uy * son + g.ux * g.o } }); } bas = null; };
+      for (let i = 0; i < n; i++) { const t = e[0] + (i + 0.5) * st, q = { x: g.ux * t - g.uy * g.o, y: g.uy * t + g.ux * g.o };
+        const ic = q.x > bb.x0 && q.x < bb.x1 && q.y > bb.y0 && q.y < bb.y1 && Y.inPoly(q, P) && Y.distToBoundary(q, P) > 0.045 && !ada.some(a => q.x > a.b.x0 - 0.05 && q.x < a.b.x1 + 0.05 && q.y > a.b.y0 - 0.05 && q.y < a.b.y1 + 0.05 && (Y.inPoly(q, a.p) || Y.distToBoundary(q, a.p) < 0.045));
+        let say = false; if (ic) { const u = yan(g, q, 1), v = yan(g, q, -1); say = !u !== !v && !(u ? yaslan(g, q, 1, u) : yaslan(g, q, -1, v)); }
+        if (say) { if (bas === null) bas = t - st / 2; son = t + st / 2; } else kapat(); } kapat(); }
+    return boy > 0.2 ? { boy, cizgi } : null;
+  }
+
+  return { icYuzey, dolguDisiDograma, dogramaBosluklari, agizDuzelt, girinti, alanNedeni, gezDis, izCevre, cizgiyeOturt, enBuyukParca, sivaArtigi, sivadanDuvara, merdivenler, kova, kesimCizgisi, derzKapat, disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, dolasimBirlestir, kapiGirintisi, duvarCerceve, planKatlari, cumleMi, SIRALAR, paftaDuzeni, katAdediCoz, katAdedi, bodrumAdi, antetsizler, antetsizler, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
 });

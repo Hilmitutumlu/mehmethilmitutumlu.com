@@ -6,6 +6,7 @@
     siginak: { ad: 'Sığınak Yönetmeliği', url: 'https://www.mevzuat.gov.tr/MevzuatMetin/yonetmelik/7.5.4883.pdf' },
     ydu: { ad: 'Yapı Denetimi Uygulama Yönetmeliği', url: 'https://www.mevzuat.gov.tr/MevzuatMetin/yonetmelik/7.5.11951.pdf' },
     mpde: { ad: 'Bakanlık, Mimari Proje Düzenleme Esasları', url: 'https://toros.edu.tr/storage/dosya/671/dokuman/2019-12-26-GNS-Ds-001-cevre-ve-sehircilik-Bakanligi,-Yapi-isleri-Genel-Mudurlugu,-Mimari-Proje-Duzenleme-Esaslari.pdf' },
+    tbdy: { ad: 'Türkiye Bina Deprem Yönetmeliği (Resmî Gazete 18.3.2018, sayı 30364 mükerrer)', url: '' },
     ts500: { ad: 'TS 500 Betonarme Yapıların Tasarım ve Yapım Kuralları', url: '' },
     isparta: { ad: 'Isparta Belediyesi betonarme statik proje kontrol föyü', url: 'https://www.isparta.bel.tr/kurumlar/isparta.bel.tr/Hizli-Menu/2023/KASIM/BetonarmeYaplarStatikProjeKontrolFy.pdf' }
   };
@@ -22,8 +23,13 @@
     'merdiven-riht': [P('madde 31, fıkra 2, a bendi', 'basamak yüksekliği asansörsüz binada en çok 16 cm, asansörlü binada 18 cm')],
     'merdiven-basamak': [P('madde 31, fıkra 2, b bendi', 'basamak genişliği en az 27 cm; 2 rıht + 1 basamak 60 ile 64 cm arası')],
     'merdiven-eksik': [{ k: 'mpde', m: 'uygulama projesi, planlar 19', o: 'merdivenin basamak adedi, genişliği ve rıht yüksekliği yazılır' }],
-    'asansor': [P('madde 34, fıkra 1', 'kat adedi 4 ve daha fazla olan binada asansör zorunlu')],
-    'asansor-yer': [P('madde 34, fıkra 1', 'kat adedi 3 olan binada asansör yeri bırakılır')],
+    'asansor': [P('madde 34, fıkra 1', 'kat adedi 4 ve daha fazla olan binada asansör zorunlu; bağımsız bölüm, ortak alan ya da eklenti bulunan bodrum da sayılır')],
+    'asansor-bodrum': [P('madde 34, fıkra 8', 'asansör, içinde bağımsız bölüm, ortak alan ya da eklenti bulunan bodrum katlara da iner')],
+    'yuksek-mekan': [{ k: 'mpde', m: 'uygulama projesi, kesitler 3 ve 4', o: 'bütün döşeme kotları ve kat yükseklikleri kesitte yazılır' }],
+    'beton-dusuk': [{ k: 'tbdy', m: 'madde 7.2.5.1', o: 'betonarme binada C25 ten düşük dayanımlı beton kullanılamaz' }],
+    'celik-b': [{ k: 'tbdy', m: 'madde 7.2.5.3', o: 'deprem yükü alan elemanda B420C ya da B500C donatı çeliği kullanılır' }], 'celik-s220': [{ k: 'tbdy', m: 'madde 7.2.5.3', o: 'betonarme taşıyıcıda nervürlü B420C ya da B500C donatı çeliği kullanılır' }],
+    'beton-farkli': [UYUM], 'beton-iki-sinif': [UYUM], 'cap-listesi': [UYUM], 'demir-toplam': [UYUM],
+    'asansor-yer': [P('madde 34, fıkra 1', 'kat adedi 3 olan binada asansör yeri bırakılır; kullanılan bodrumlar da sayılır')],
     'siginak': [{ k: 'siginak', m: 'madde 7, a bendi', o: 'yalnız konut olan ve 10’dan az bağımsız bölümü bulunan yapılarda sığınak aranmaz' }],
     'siginak-alan': [{ k: 'siginak', m: 'madde 8, a bendi', o: 'kişi başına en az 1 m²; bir odalı konut 2, iki odalı 3, üç ve daha çok odalı 4 kişi' }],
     'pencere-yok': [P('madde 32, fıkra 1', 'en az bir oturma odası ile yatak odaları dışarıdan doğrudan ışık ve hava alır')],

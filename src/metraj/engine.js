@@ -101,7 +101,9 @@
       icons[r.name] = { d, w: Math.max(w, 1), h: Math.max(h, 1) };
       nIcon++;
     }
-    return { texts, blocks, icons };
+    // statik pafta: her donatı etiketinin kaç kez yapılacağı (kat ve eş kolon çarpanı) ve boyu yazmayan etriyeler
+    let demir = null, cerceve = null; { const DT = root.MetrajDemirTekrar; if (DT && texts.filter(t => /\d\s*[ØøƑƒΦφ⌀∅]\s*\d/.test(t.s)).length >= 5) try { cerceve = DT.paftalar(fl.prims); const D = C.donati(texts); if (D.labels.length && !D.tablo) demir = DT.hesapla(texts, D.labels, null, { cerceve }); } catch (e) { demir = null; } }
+    return { texts, blocks, icons, demir, cerceve };
   }
 
   /** Çizimi okur ve katmanlarını hazırlar; oda ve metraj hesabı yapmaz. */
@@ -232,10 +234,13 @@
    *  Yasal sınırlar yalnız kural dosyası olan ülkede denetlenir; çizim çelişkileri ve mimari ile statik karşılaştırması her ülkede çalışır. */
   function danis(o) {
     o = o || {}; const D = root.MetrajDanisman, m = st.model; if (!D || !m) return null; const K = (root.MetrajKural || {})[o.ulke] || null, t0 = Date.now(), TR = (root.MetrajKural || {}).tr, UK = !K && root.MetrajUlke ? root.MetrajUlke.VERI.find(u => u.kod === o.ulke) : null, UV = UK && Object.keys(UK.sinir || {}).length ? UK : null; D.kur(UV ? Object.assign({}, TR, { kurallar: TR.kurallar.concat({ id: 'ulke', durum: 'ikincil', deger: {} }) }) : K || TR);
-    const statik = m.mode === 'kalip', es = (st.es || [])[0] || null, mim = statik ? es : { ad: o.dosya || '', model: m, roller: o.roles || st.prep.roles }, sta = statik ? { ad: o.dosya || '', model: m } : es; if (!mim || (!statik && m.rooms.length < 3)) return null;
+    const statik = m.mode === 'kalip', es = (st.es || [])[0] || null, mim = statik ? es : { ad: o.dosya || '', model: m, roller: o.roles || st.prep.roles }, sta = statik ? { ad: o.dosya || '', model: m } : es; if (!statik && m.rooms.length < 3) return null;
+    // beton ve çelik sınıfı: iki paftada farklı mı, tek paftada çelişki var mı; en düşük sınıf kuralı yalnız Türkiye'nin deprem yönetmeliğinden
+    const Z = root.MetrajMalzeme, trMi = !o.ulke || o.ulke === 'tr', mzSuz = L => L.filter(b => trMi || !/^(beton-dusuk|celik-b|celik-s220)$/.test(b.id));
+    if (!mim) { const L = Z ? mzSuz(Z.karsilastir([{ ad: 'statik proje', yazilar: (m.prims || []).filter(p => p.t === 'text').map(p => p.text) }])) : []; return L.length ? { bulgu: L.map(b => ({ id: b.id, onem: b.onem, baslik: b.baslik, metin: b.metin, cozum: b.cozum, kural: '', bolum: 'cizim', yer: [] })).sort((a, b) => b.onem - a.onem), kural: {}, toplam: [], statik, mimari: '', statikAd: o.dosya || '', capraz: 0, ulke: K ? o.ulke : '', ulkeOzet: !!UV, sure: Date.now() - t0 } : null; }
     const R = mim.roller || {}, T = D.odaTurleri(mim.model, R), X = sta && sta.model !== mim.model ? D.carpraz(mim.model, sta.model, T) : null, sade = (L, bolum) => L.map(b => ({ id: b.id, onem: b.onem, baslik: b.baslik, metin: b.metin, cozum: b.cozum, kural: b.kural, bolum, yer: (b.yer || []).filter(y => Number.isFinite(y.x) && Number.isFinite(y.y)).slice(0, 60).map(y => ({ x: y.x, y: y.y })) }));
     const Y = !statik && K ? D.yasal(mim.model, T, o.ayar) : !statik && UV ? D.yasalUlke(mim.model, T, UV, o.ayar) : null, C2 = !statik ? D.cizim(mim.model, T) : null, M = !statik ? D.metraj(mim.model, T, o.ayar) : null;
-    const tut = X && !X.not, bulgu = (tut ? sade(X.bulgu, 'iki') : []).concat(C2 ? sade(C2.bulgu, 'cizim') : [], Y ? sade(Y.bulgu, 'yasal') : []).sort((a, b) => b.onem - a.onem);
+    const tut = X && !X.not, bulgu = (tut ? sade(X.bulgu, 'iki') : []).concat(D.malzemeler && sta && sta.model !== mim.model ? sade(mzSuz(D.malzemeler(mim.model, sta.model)), 'iki') : [], C2 ? sade(mzSuz(C2.bulgu), 'cizim') : [], Y ? sade(Y.bulgu, 'yasal') : []).sort((a, b) => b.onem - a.onem);
     const kural = {}; for (const b of bulgu) if (b.kural && !kural[b.kural]) { const k = D.kural(b.kural); kural[b.kural] = { durum: k.durum || '', madde: k.madde || '', kaynak: ((K || {}).kaynaklar || {})[k.kaynak] ? K.kaynaklar[k.kaynak].ad : '' }; }
     return { bulgu, kural, toplam: M ? M.toplam : [], statik, mimari: mim.ad, statikAd: sta ? sta.ad : '', capraz: X ? (tut ? X.es.filter(e => e.doseme || e.tavan).length : -1) : 0, ulke: K ? o.ulke : '', ulkeOzet: !!UV, sure: Date.now() - t0 };
   }

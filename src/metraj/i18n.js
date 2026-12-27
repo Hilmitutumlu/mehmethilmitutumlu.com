@@ -314,6 +314,7 @@
     // kalemler (çekirdek)
     ['Zemin alanı (döşeme kaplaması)', 'Floor area (floor finish)', 'Superficie de suelo (pavimento)'],
     ['Tavan alanı (tavan sıvası, boyası)', 'Ceiling area (ceiling plaster, paint)', 'Superficie de techo (enlucido, pintura)'],
+    ['Oda içindeki bölme ve kolon yüzü (+)', 'Partition and column faces inside the room (+)', 'Caras de tabiques y pilares dentro de la estancia (+)'], ['oda çizgisinin içinde kalan duvar ve kolon yüzleri', 'wall and column faces inside the room outline', 'caras de muros y pilares dentro del contorno de la estancia'], ['çevrede yoktur, ayrıca eklendi', 'not part of the perimeter, added separately', 'no están en el perímetro, se añaden aparte'],
     ['Oda çevresi', 'Room perimeter', 'Perímetro de la estancia'], ['Duvar alanı, brüt', 'Wall area, gross', 'Superficie de paredes, bruta'],
     ['Boşluk düşümü (kapı, pencere)', 'Opening deduction (doors, windows)', 'Deducción de huecos (puertas, ventanas)'],
     ['Boşluk yanakları (+)', 'Reveals (+)', 'Mochetas (+)'], ['Boşluk yanakları (ayrı, mtül)', 'Reveals (separate, linear m)', 'Mochetas (aparte, ml)'],
