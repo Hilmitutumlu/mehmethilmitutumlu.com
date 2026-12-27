@@ -28,7 +28,7 @@
       kilitle('Giriş kontrol edilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.'); goster(false, true); return;
     }
     kayitNotu();
-    if (D.gecerli) { ac(); yonetim(); return; }
+    if (D.gecerli) { ac(); yonetim(); izBildir(); return; }
     yonetim();
     const eskiydi = !!jeton; jeton = null; yazS(ANAHTAR, null);
     kilitle(!D.sifre_var ? 'Giriş şifresi henüz belirlenmedi.' : window.METRAJ_HESAP && window.METRAJ_HESAP.var() ? 'Bu hesap sitenin sahibine ait değil; şifreyle girin.' : eskiydi ? 'Şifre değişti ya da girişinizin süresi doldu. Şifreyi yeniden yazın.' : '');
@@ -96,6 +96,21 @@
   // kullanıcı düzeltme yaptıkça (kat yüksekliği, katman rolü, oda adı) son hâli de kaydedilir
   document.addEventListener('metraj:degisti', () => { const is = etkin; if (!is || !is.id) return; clearTimeout(zaman); zaman = setTimeout(() => { if (is !== etkin) return; const v = anlik(); if (v) { is.sonuc = v; sirala(is); } }, 15000); });
   document.addEventListener('metraj:ornek', () => { etkin = null; clearTimeout(zaman); dYaz(''); });
+
+  // ---------------- yarım kalan açılış: sekme hesap bitmeden çökerse kayıt hiç başlamaz; dosya seçilince iz bırakılır, bitince silinir, kalan iz sonraki girişte bildirilir ----------------
+  const IZ = 'metraj.iz.', SEKME = (() => { try { let k = sessionStorage.getItem('metraj.sekme'); if (!k) sessionStorage.setItem('metraj.sekme', k = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)); return k; } catch (_) { return null; } })();
+  const izSil = () => { if (SEKME) yazS(IZ + SEKME, null); };
+  document.addEventListener('metraj:dosya', e => { const f = e.detail.dosya; if (SEKME) yazS(IZ + SEKME, JSON.stringify({ ad: f.name, boyut: f.size, an: Date.now(), surum: SURUM })); });
+  for (const ad of ['hesaplandi', 'okunamadi', 'ornek']) document.addEventListener('metraj:' + ad, izSil);
+  window.addEventListener('pagehide', izSil); // sayfayı kullanıcı kapattı ya da yeniledi: çökme değil
+  async function izBildir() {
+    if (!D || !D.kayit_acik) return; let A = []; try { A = Object.keys(localStorage).filter(k => k.startsWith(IZ)); } catch (_) { return; }
+    for (const a of A) { let z = null; try { z = JSON.parse(oku(a)); } catch (_) { /* bozuk iz */ } if (!z || !z.ad) { yazS(a, null); continue; }
+      if (a === IZ + SEKME ? etkin : Date.now() - z.an < 3600000) continue; // bu sekmede açılmış dosya ya da belki hâlâ çalışan başka sekme
+      yazS(a, null); try { const r = await cagir('metraj_yukleme_basla', { p_token: jeton, p_ad: z.ad, p_ham: z.boyut, p_sha: null, p_boyut: null, p_sikisik: false, p_parca: null, p_surum: z.surum, p_neden: 'buyuk' });
+        if (r && r.ok) await cagir('metraj_sonuc', { p_token: jeton, p_id: r.id, p_sonuc: null, p_hata: 'Sayfa hesap bitmeden kapandı (tarayıcı çökmüş ya da belleği yetmemiş olabilir). Açılış: ' + new Date(z.an).toISOString() }); }
+      catch (e) { console.warn('Yarım kalan açılış bildirilemedi', e); yazS(a, JSON.stringify(z)); } }
+  }
 
   // ---------------- yönetim: şifre, kayıt düğmesi, kayıtlı projeler (yalnız site sahibinin hesabıyla) ----------------
   const yon = $('#yonetimKart'), yMsg = $('#yonetimMsg'), yYaz = (t, cls) => { yMsg.textContent = t || ''; yMsg.className = 'msg' + (cls ? ' ' + cls : ''); };

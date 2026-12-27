@@ -333,3 +333,11 @@ small.atif { color: var(--muted); } small.atif a { color: var(--accent); }
 /* dar ekranda fiyat tablosu: ad sütunu ve birim kutusu okunur kalsın, tablo yana kayar */
 table.maliyet td:nth-child(2) { min-width: 190px; } table.maliyet select { min-width: 74px; }
 @media (max-width: 700px) { table.maliyet input.poz { width: 92px; min-width: 92px; } table.maliyet input.fiyat { width: 92px; min-width: 92px; } #butceKutu { padding: 4px 10px 10px; } table.qty.butce input[type=text] { width: 62px; } table.qty.butce th { white-space: normal; } table.qty.butce td:first-child, table.qty.butce th:first-child { min-width: 130px; } }
+p.hint.uyar { color: #b45309; }
+/* malzeme ihtiyaç listesi: küçük kutular, telefonda alınacak miktar ilk ekranda kalır */
+#malzemeKart table.qty input.kucuk { display: inline-block; width: 58px; min-width: 0; text-align: right; } #malzemeKart td.nw { white-space: nowrap; } #malzemeKart td.note { min-width: 0; }
+@media (max-width: 640px) { #malzemeKart table.qty td:first-child, #malzemeKart table.qty th:first-child { min-width: 118px; } #malzemeKart table.qty td, #malzemeKart table.qty th { padding-left: 5px; padding-right: 5px; } }
+.guven { margin: .2rem 0 0 1.1rem; padding: 0; } .guven li { margin: .35rem 0; } .guven li.good::marker { color: #15803d; } .guven li.bad::marker { color: #c2410c; } .guven .btn.small { margin: 2px 0; max-width: 100%; white-space: normal; text-align: left; }
+.gizliDosya { position: absolute; width: 1px; height: 1px; opacity: 0; } .gizliDosya:focus-visible { outline: 2px solid; } #kesifNot:empty { display: none; }
+#kesifKart select { max-width: 100%; font: inherit; } #kesifKart table.kesif tr.alt td { color: var(--muted); font-size: .92em; border-top: 0; } #kesifKart table.kesif tr.alt select { font-size: .92em; max-width: 220px; margin-top: 2px; } #kesifKart td small { font-weight: 400; color: var(--muted); }
+@media (max-width: 640px) { #kesifKart table.kesif td:first-child { max-width: 160px; overflow-wrap: anywhere; } #kesifKart table.kesif td, #kesifKart table.kesif th { padding-left: 5px; padding-right: 5px; } #kesifKart table.kesif tr.alt select { max-width: 150px; } }

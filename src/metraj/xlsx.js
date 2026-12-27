@@ -5,7 +5,9 @@
   const TRN = v => { const D = (typeof window !== 'undefined' && window.MetrajDil) || (typeof globalThis !== 'undefined' && globalThis.MetrajDil); return D && typeof v === 'string' ? D.t(v) : v; };
   const dilNe = () => (typeof window !== 'undefined' && window.MetrajDil) || (typeof globalThis !== 'undefined' && globalThis.MetrajDil) || null;
   const SAYFA = v => { const D = dilNe(); return D && D.dil !== 'tr' ? (D.sayfa ? D.sayfa(v) : D.t(v)) : v; };
-  const FTR = f => String(f).replace(/"([^"]+)"/g, (m, x) => '"' + TRN(x).replace(/"/g, '""') + '"');
+  const sayfaAdi = v => SAYFA(String(v)).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31);
+  // formülde geçen sayfa adı da sayfanın kendisiyle birlikte çevrilir
+  const FTR = f => String(f).replace(/'([^']+)'!/g, (m, x) => "'" + sayfaAdi(x).replace(/'/g, "''") + "'!").replace(/"([^"]+)"/g, (m, x) => '"' + TRN(x).replace(/"/g, '""') + '"');
   const enc = new TextEncoder();
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
@@ -81,7 +83,7 @@
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
     const files = [];
-    const names = sheets.map((s, i) => esc(SAYFA(String(s.name || ('Sayfa' + (i + 1)))).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31)));
+    const names = sheets.map((s, i) => esc(sayfaAdi(s.name || ('Sayfa' + (i + 1)))));
     sheets.forEach((sh, si) => {
       let xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
       if (sh.fit) xml += '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';

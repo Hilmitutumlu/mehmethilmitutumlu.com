@@ -33,7 +33,7 @@
   function topla(birim, L, ad) {
     let f = 0, i = 0; for (const [k, c] of L) { f += P[k][0] * c; i += P[k][0] * c * P[k][1] / 100; }
     const kat = c => Math.abs(c - 1) < 1e-9 ? '' : c.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' × ';
-    return { birim, fiyat: Math.round(f * 100) / 100, isc: f ? i / f : 0, poz: L.map(q => q[0]).join(' + '), ad: ad || L.map(q => kat(q[1]) + P[q[0]][2]).join(' + ') };
+    return { birim, fiyat: Math.round(f * 100) / 100, isc: f ? i / f : 0, liste: L, poz: L.map(q => q[0]).join(' + '), ad: ad || L.map(q => kat(q[1]) + P[q[0]][2]).join(' + ') };
   }
   const SAP = ['15.250.1111', 1];
   // mahal listesindeki kaplama adından fiyat; tanınmayan ad ortalama kaplama sayılır

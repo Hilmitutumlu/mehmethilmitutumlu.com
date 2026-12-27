@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612271425">
+<link rel="stylesheet" href="style.css?v=202612271815">
 <script>document.documentElement.className = 'kilitli';</script>
 </head>
 <body>
@@ -111,6 +111,10 @@
   </section>
 
   <div id="sonuc" class="hidden">
+    <section class="card hidden" id="guvenKart">
+      <h2>Güven özeti <small>neyin ölçüldüğü ve nereye bakmanız gerektiği</small></h2>
+      <ul class="guven" id="guvenListe"></ul>
+    </section>
     <section class="card" id="ayarKart">
       <h2><span class="step">2</span> Ayarlar <small id="dosyaAdi"></small></h2>
       <div class="grid4">
@@ -268,13 +272,14 @@
       <p class="hint">Çizimdeki donatı etiketlerinden okunur: adet × çap × boy, ör. <b>10Ø12/20 l=310</b>, <b>2x7Ø8/20 l=388</b>, <b>12Ø14+8Ø12 l=145</b> (boy cm). Ağırlık 0,00617 × Ø² kg/m. Adedi ya da boyu yazmayan etiketler (kesitteki 4Ø14 gibi) sayılamaz; aşağıda listelenir. Aynı donatı iki katmanda birebir tekrar yazılmışsa bir kez sayılır. Bir katmanı hesaptan çıkarmak için kutusunu kaldırın.</p>
       <p class="hint">Paftanın adında birden çok kat yazıyorsa ya da bir detay birkaç kolon içinse etiket o kadar çarpılır; boyu yazmayan kolon ve perde etriyesinin boyu kesit ölçüsünden bulunur.</p>
       <div class="tablewrap"><table class="qty" id="donatiTablo"></table></div>
+      <div id="kesimListe"></div>
       <div id="donatiKat"></div>
       <details><summary>Katman katman kaynak ve sayılamayan etiketler</summary><div id="donatiKaynak"></div></details>
     </section>
 
     <section class="card hidden" id="duvarKart">
       <h2><span class="step">4d</span> Duvar örgüsü <small id="duvarOzet"></small></h2>
-      <p class="hint">Duvar katmanındaki (kolon, perde, beton katmanları hariç) paralel çizgi çiftlerinden okunur: çizgiler arası mesafe kalınlık, çakışan boy uzunluktur. Yükseklik = kat yüksekliği − döşeme kalınlığı. Kapı ve pencere yerinde duvar çizgisi kesikse boşluğun üstündeki (pencerede altındaki de) duvar eklenir; çizgi boşluktan geçiyorsa boşluk düşülür. Sıva ve boya oda oda hesaplanır (bölüm 4).</p>
+      <p class="hint">Duvar katmanındaki (kolon, perde, beton katmanları hariç) paralel çizgi çiftlerinden okunur: çizgiler arası mesafe kalınlık, çakışan boy uzunluktur. Yükseklik = kat yüksekliği − döşeme kalınlığı. Kapı ve pencere yerinde duvar çizgisi kesikse boşluğun üstündeki (pencerede altındaki de) duvar eklenir; çizgi boşluktan geçiyorsa boşluk düşülür. Sıva ve boya oda oda hesaplanır (bölüm 4). Gazbeton ile tuğla aynı katmanda çizilmişse araç ikisini ayıramaz; aynı kalınlık tek satırda toplanır.</p>
       <div class="tablewrap"><table class="qty" id="duvarTablo"></table></div>
       <div id="duvarNot"></div>
     </section>
@@ -315,6 +320,12 @@
       <div class="tablewrap"><table class="qty" id="ekTablo"></table></div>
     </section>
 
+    <section class="card hidden" id="hazirKart">
+      <h2><span class="step">4j</span> Çizimdeki hazır metraj cetveli <small id="hazirOzet"></small></h2>
+      <p class="hint">Bu cetvelleri projeyi çizen program (ör. Revit) paftaya koymuş; araç yalnız okur ve toplamını sınar. İki kez sayılmasın diye oda toplamlarına, kalıp ve beton metrajına, maliyete katılmaz. Boy, çizimde yazan birimdedir.</p>
+      <div id="hazirTablo"></div>
+    </section>
+
     <section class="card" id="toplamKart">
       <h2><span class="step">5</span> Genel toplam</h2>
       <div class="tablewrap"><table class="qty" id="toplamTablo"></table></div>
@@ -338,6 +349,24 @@
       <label class="check inline" id="ortFiyatKutu"><input type="checkbox" id="ortFiyat" checked> Ortalama fiyatları kullan</label>
       <p class="hint">Tutar = miktar × birim fiyat, pursantaj = kalem tutarı / toplam. Sizin yazdığınız fiyatlara eklenecek yüklenici kârı ve genel gider oranı: <input type="text" id="karOran" class="kucuk" inputmode="decimal" value="25"> %. Blok adetlerini eklemek için blok tablosunda "Maliyete ekle"yi işaretleyin.</p>
       <div id="maliyetTablo"></div>
+    </section>
+
+    <section class="card hidden" id="malzemeKart">
+      <h2><span class="step">7</span> Malzeme ihtiyaç listesi <small id="malzemeOzet"></small></h2>
+      <p class="hint">Yukarıdaki metrajın gerektirdiği tuğla, çimento, kum, boya ve öbür malzemeler. Birim sarfiyatlar Çevre, Şehircilik ve İklim Değişikliği Bakanlığı 2026 inşaat genel fiyat analizlerinden alındı ve olağan fireyi içerir. Şantiyenizde daha çok fire oluyorsa ek fire oranını yazın. Çizimde malzemesi yazmayan işte maliyet tablosundaki kabul kullanılır (ör. dış cephede 8 cm mantolama).</p>
+      <p class="hint">Bu liste metrajı ve bütçeyi değiştirmez ve yalnız metrajı çıkan işleri içerir: statik proje yüklü değilse beton ve demir listede yoktur. Kapı, pencere, denizlik, süpürgelik, yağmur oluğu, kalıp ve tesisat malzemesi burada yoktur; miktarları kendi tablolarındadır. Paket büyüklükleri kabuldür, aldığınız ürüne göre değiştirin.</p>
+      <div class="tablewrap"><table class="qty" id="malzemeTablo"></table></div>
+      <details id="sarfDetay"><summary>Hangi iş için ne kadar (birim sarfiyatları buradan değiştirin)</summary><div class="tablewrap"><table class="qty" id="sarfTablo"></table></div></details>
+      <p><button type="button" class="btn" id="sarfSifirla">Bakanlık sarfiyatlarına dön</button></p>
+    </section>
+
+    <section class="card hidden" id="kesifKart">
+      <h2><span class="step">8</span> Keşfinizle karşılaştırın</h2>
+      <p class="hint">Kendi keşif ya da metraj Excel'inizi seçin (.xlsx ya da .csv). Araç iş adı, birim ve miktar sütunlarını tahmin eder, siz onaylarsınız; sonra kalem kalem fark görünür. Dosyanız yalnız bu tarayıcıda okunur, siteye yüklenmez ve saklanmaz.</p>
+      <p><label class="btn" for="kesifDosya">Keşif Excel'i seç</label><input type="file" id="kesifDosya" class="gizliDosya" accept=".xlsx,.xlsm,.csv"></p>
+      <p class="msg err" id="kesifNot"></p>
+      <div id="kesifAyar"></div>
+      <div id="kesifSonuc"></div>
     </section>
   </div>
 </main>
@@ -374,33 +403,37 @@
   <p id="turMetin"></p>
   <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
 </div>
-<script src="i18n.js?v=202612271425"></script>
-<script src="i18n-ek.js?v=202612271425"></script>
-<script src="dxf.js?v=202612271425"></script>
-<script src="tesisat.js?v=202612271425"></script>
-<script src="mekan.js?v=202612271425"></script>
-<script src="donati-ozet.js?v=202612271425"></script>
-<script src="birlesik.js?v=202612271425"></script>
-<script src="cati.js?v=202612271425"></script>
-<script src="kiris.js?v=202612271425"></script>
-<script src="demir-tekrar.js?v=202612271425"></script>
-<script src="ek-metraj.js?v=202612271425"></script>
-<script src="malzeme.js?v=202612271425"></script>
-<script src="ulke-veri.js?v=202612271425"></script>
-<script src="sozluk.js?v=202612271425"></script>
-<script src="ulke.js?v=202612271425"></script>
-<script src="core.js?v=202612271425"></script>
-<script src="uc-nokta.js?v=202612271425"></script>
-<script src="danisman.js?v=202612271425"></script>
-<script src="kural-tr.js?v=202612271425"></script>
-<script src="atif-tr.js?v=202612271425"></script>
-<script src="fiyat-tr.js?v=202612271425"></script>
-<script src="engine.js?v=202612271425"></script>
-<script src="xlsx.js?v=202612271425"></script>
-<script src="gez.js?v=202612271425"></script>
-<script src="app.js?v=202612271425"></script>
-<script src="supabase-ayar.js?v=202612271425"></script>
-<script src="hesap.js?v=202612271425"></script>
-<script src="giris.js?v=202612271425"></script>
+<script src="i18n.js?v=202612271815"></script>
+<script src="i18n-ek.js?v=202612271815"></script>
+<script src="dxf.js?v=202612271815"></script>
+<script src="tesisat.js?v=202612271815"></script>
+<script src="mekan.js?v=202612271815"></script>
+<script src="donati-ozet.js?v=202612271815"></script>
+<script src="birlesik.js?v=202612271815"></script>
+<script src="cati.js?v=202612271815"></script>
+<script src="kiris.js?v=202612271815"></script>
+<script src="demir-tekrar.js?v=202612271815"></script>
+<script src="ek-metraj.js?v=202612271815"></script>
+<script src="malzeme.js?v=202612271815"></script>
+<script src="demir-kesim.js?v=202612271815"></script>
+<script src="kesif.js?v=202612271815"></script>
+<script src="sarfiyat.js?v=202612271815"></script>
+<script src="cetvel-oku.js?v=202612271815"></script>
+<script src="ulke-veri.js?v=202612271815"></script>
+<script src="sozluk.js?v=202612271815"></script>
+<script src="ulke.js?v=202612271815"></script>
+<script src="core.js?v=202612271815"></script>
+<script src="uc-nokta.js?v=202612271815"></script>
+<script src="danisman.js?v=202612271815"></script>
+<script src="kural-tr.js?v=202612271815"></script>
+<script src="atif-tr.js?v=202612271815"></script>
+<script src="fiyat-tr.js?v=202612271815"></script>
+<script src="engine.js?v=202612271815"></script>
+<script src="xlsx.js?v=202612271815"></script>
+<script src="gez.js?v=202612271815"></script>
+<script src="app.js?v=202612271815"></script>
+<script src="supabase-ayar.js?v=202612271815"></script>
+<script src="hesap.js?v=202612271815"></script>
+<script src="giris.js?v=202612271815"></script>
 </body>
 </html>

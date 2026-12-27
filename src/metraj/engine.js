@@ -103,7 +103,11 @@
     }
     // statik pafta: her donatı etiketinin kaç kez yapılacağı (kat ve eş kolon çarpanı) ve boyu yazmayan etriyeler
     let demir = null, cerceve = null; { const DT = root.MetrajDemirTekrar; if (DT && texts.filter(t => /\d\s*[ØøƑƒΦφ⌀∅]\s*\d/.test(t.s)).length >= 5) try { cerceve = DT.paftalar(fl.prims); const D = C.donati(texts); if (D.labels.length && !D.tablo) demir = DT.hesapla(texts, D.labels, null, { cerceve }); } catch (e) { demir = null; } }
-    return { texts, blocks, icons, demir, cerceve };
+    // paftaya konmuş hazır metraj cetveli (Revit çizelgesi): yalnız gösterilir, hiçbir hesaba katılmaz
+    let cetvel = null; { const CO = root.MetrajCetvel; if (CO) try { const bas = new Set(), Y = []; for (const p of fl.prims) if (p.t === 'text' && p.text) { Y.push(p); const b = CO.basMi(p.text); if (b) bas.add(b); }
+      if (bas.has('tip') && (bas.has('hacim') || bas.has('alan')) && Y.length < 60000) { const Z = []; for (const p of fl.prims) { if (p.t === 'seg') Z.push(p); else if (p.pts && p.t !== 'text') for (let i = 0; i + 1 < p.pts.length + (p.closed ? 1 : 0); i++) Z.push({ a: p.pts[i], b: p.pts[(i + 1) % p.pts.length] }); }
+        const L = CO.oku(Y, Z), var_ = rx => Y.some(t => rx.test(t.text)); if (L.length) cetvel = { liste: L, hacimB: var_(/\d\s*m(³|3)(?!\d)/) ? 'm³' : var_(/\d\s*CF\b/) ? 'ft³' : var_(/\d\s*CY\b/) ? 'yd³' : '', alanB: var_(/\d\s*m(²|2)(?!\d)/) ? 'm²' : var_(/\d\s*(SF|ft²)/) ? 'ft²' : '' }; } } catch (e) { cetvel = null; } }
+    return { texts, blocks, icons, demir, cerceve, cetvel };
   }
 
   /** Çizimi okur ve katmanlarını hazırlar; oda ve metraj hesabı yapmaz. */
