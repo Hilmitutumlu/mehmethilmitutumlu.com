@@ -109,6 +109,7 @@
           let s = STY[c.s || ''] || 0;
           if (typeof c.v === 'number' && !c.s) s = STY.n;
           const ref = colName(ci) + (ri + 1);
+          if (c.f && typeof c.v === 'string') { xml += `<c r="${ref}" s="${s}" t="str"><f>${esc(FTR(c.f))}</f><v>${esc(TRN(c.v))}</v></c>`; return; } // metin döndüren formül: önizlemede de yazı görünsün
           if (c.f) { xml += `<c r="${ref}" s="${s}"><f>${esc(FTR(c.f))}</f>${typeof c.v === 'number' && Number.isFinite(c.v) ? `<v>${Math.round(c.v * 1e6) / 1e6}</v>` : ''}</c>`; return; }
           if (typeof c.v === 'number' && Number.isFinite(c.v)) xml += `<c r="${ref}" s="${s}"><v>${Math.round(c.v * 1e6) / 1e6}</v></c>`;
           else xml += `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(TRN(c.v))}</t></is></c>`;

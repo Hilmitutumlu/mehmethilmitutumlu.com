@@ -174,7 +174,7 @@
     // pencere
     { const L = O.filter(x => /^(salon|yatak)$/.test(x.tur) && x.kaynak !== 'yer' && !x.pencere.length && !x.kapi.some(d => d.rooms.map(T).includes('balkon')) && !(x.oda.openLen > 1)); if (L.length && L.length < 0.5 * O.filter(x => /^(salon|yatak)$/.test(x.tur)).length) bulguYap(B, 'pencere-yok', 2, 'Penceresiz oda', `${yerler(L.map(yer))}: yaşanan odada pencere görünmüyor.`, L.map(yer), 'Pencere çizilmemişse eklenmeli; varsa pencerenin katmanı ve boşluğu kontrol edilmeli.', 'islak-pencere'); }
     { const L = []; for (const w of m.windows) { if (!(w.sill > 0.05) || w.sill >= 0.9 - 0.001 || !(w.rooms || []).length || w.rooms.some(k => /#\d+$/.test(k)) || w.rooms.map(T).includes('balkon')) continue; const x = turler.oda.get(w.rooms[0]); L.push({ ad: `${w.code || 'pencere'} parapet ${Math.round(w.sill * 100)} cm (${x ? x.oda.autoName : ''})`, x: w.mid && w.mid.x, y: w.mid && w.mid.y, key: w.rooms[0] }); } if (L.length) bulguYap(B, 'korkuluk', 2, 'Alçak parapet', `${yerler(L)}: 90 cm’den alçak, korkuluk gerekir.`, L, 'Pencerenin önüne 1,10 m yükseklikte korkuluk eklenmeli; metrajda "Pencere korkuluğu" satırı açıldı.', 'korkuluk'); }
-    return { bulgu: B.sort((a, b) => b.onem - a.onem), konut: konutN, kat: katN, asansor: asn }; }
+    return { bulgu: B.sort((a, b) => b.onem - a.onem), konut: konutN, kat: katN, asKat, asansor: asn }; }
 
   /** Çizim hataları: metrajı ya da siparişi bozacak olanlar */
   function cizim(m, turler) {
