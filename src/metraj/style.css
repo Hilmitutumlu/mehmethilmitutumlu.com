@@ -259,6 +259,22 @@ div.kucuk { font-size: 12px; color: var(--muted, #667); margin-top: 3px; }
 .gez-bilgi { position: absolute; left: 10px; bottom: 12px; max-width: calc(100% - 190px); padding: 8px 12px; border-radius: 8px; background: rgba(255, 255, 255, .94); color: #0f172a; font-size: 15px; pointer-events: none; }
 .gez-bilgi i, .gez-renk i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #475569; margin-right: 6px; vertical-align: -2px; }
 .gez-bilgi span { color: #334155; }
+.gez-metraj { position: absolute; left: 10px; bottom: 66px; width: min(290px, calc(100% - 190px)); max-height: calc(100% - 200px); display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
+.gez-metraj[hidden], .gez-mliste[hidden] { display: none; }
+.gez-metraj > * { pointer-events: auto; }
+.gez-mbas { font: 600 14px system-ui, sans-serif; min-height: 40px; padding: 6px 12px; border-radius: 8px; border: 1px solid #94a3b8; background: rgba(255, 255, 255, .94); color: #0f172a; cursor: pointer; order: 2; margin-top: 6px; }
+.gez-metraj.acik .gez-mbas { background: #0f172a; color: #fff; }
+.gez-mliste { width: 100%; box-sizing: border-box; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: rgba(255, 255, 255, .95); color: #0f172a; border: 1px solid #94a3b8; border-radius: 8px; padding: 4px; }
+.gez-mliste button { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 38px; align-items: center; text-align: left; font: 13px/1.3 system-ui, sans-serif; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.gez-mliste button:hover { background: #e2e8f0; }
+.gez-mliste button.secili { background: #1a33ff; color: #fff; }
+.gez-mliste button.yersiz { color: #64748b; }
+.gez-mliste small { display: block; font-size: 11.5px; }
+.gez-mliste .gez-mnormal { font-weight: 600; color: #1a33ff; }
+.gez-mliste em { font-style: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gez-mgrup { display: block; font: 600 12px system-ui, sans-serif; color: #475569; padding: 8px 8px 2px; }
+.gez-bilgi small { display: block; color: #475569; }
+.gez-bilgi small.uyar { color: #b45309; }
 .gez-harita { position: absolute; top: 10px; right: 10px; width: 176px; height: 132px; border: 1px solid #94a3b8; border-radius: 8px; cursor: pointer; }
 .gez-sahne.tum .gez-harita, .gez-sahne.tum .gez-bar [data-gez="cik"], .gez-sahne.tum .gez-bar [data-gez="in"], .gez-sahne.tum .gez-bar [data-gez="gecir"] { display: none; }
 .gez-tus { position: absolute; right: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 5px; }
@@ -273,7 +289,7 @@ html.gez-kilit, html.gez-kilit body { overflow: hidden; }
 .gez-liste .good { color: #15803d; margin: 6px 0; }
 .gez-renk p { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .gez-renk button { font: inherit; font-size: .88em; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: inherit; cursor: pointer; }
-@media (max-width: 640px) { .gez-bar { right: 126px; } .gez-bar > * { padding: 6px 9px; font-size: 13px; max-width: 170px; } .gez-harita { width: 108px; height: 81px; } .gez-bilgi { font-size: 13px; max-width: calc(100% - 184px); } }
+@media (max-width: 640px) { .gez-bar { right: 126px; } .gez-bar > * { padding: 6px 9px; font-size: 13px; max-width: 170px; } .gez-harita { width: 108px; height: 81px; } .gez-metraj { bottom: 74px; width: calc(100% - 184px); max-height: calc(100% - 180px); } .gez-metraj.acik { width: calc(100% - 20px); bottom: 10px; z-index: 2; max-height: calc(100% - 110px); } .gez-bilgi { font-size: 13px; max-width: calc(100% - 184px); } }
 @media print { #gezKart { display: none; } }
 
 /* şifreli giriş ve yönetim */

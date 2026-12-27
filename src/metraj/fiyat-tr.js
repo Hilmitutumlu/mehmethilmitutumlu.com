@@ -92,6 +92,7 @@
       if (/^Dış cephe boyası/.test(k)) return topla('m²', [['15.540.1601', 1]]);
       if (/^Denizlik/.test(k)) return topla('mtül', [['15.410.1411', 0.3]], '30 cm enli mermer denizlik');
       if (/^Oda çevresi|^Kapısız|boşluğu|kuyusu|^Şaft|^Hava/.test(k)) return { yok: 'ölçü bilgisi, ayrı iş değil' };
+      if (/^Çıplak beton/.test(k)) return { yok: 'çıplak beton, kaplama yapılmaz' };
       if (/^Giriş saçağı üstü/.test(k)) return topla('m²', [['15.255.1002', 1]]);
       return null;
     }
