@@ -7,6 +7,9 @@
   'use strict';
   const C = root.MetrajCore, DXF = root.MetrajDXF;
   const st = { doc: null, prep: null, model: null };
+  // birlikte kullanılan dosyalar: okunmuş ama henüz açılmamış çizimler (kasa) ve bu oturumda hesaplanmış mimari ve statik modeller (havuz)
+  const KASA = new Map(), KASA_SINIR = 600000, havuz = { mimari: [], statik: [] }, HAVUZ_SINIR = 800000, TEK_SINIR = 400000, HAVUZ_ADET = 8; let sayac = 0;
+  const boyuReq = r => r.size || (r.file && r.file.size) || (r.bytes && r.bytes.byteLength) || 0, anahtar = r => [r.name || (r.file && r.file.name) || '', boyuReq(r), r.ulke || 'tr', r.birim || ''].join('|');
 
   /** Dosyayı akış olarak oku (tamamı belleğe tek parça alınmaz). */
   async function streamParse(file, progress) {
@@ -101,10 +104,10 @@
     return { texts, blocks, icons };
   }
 
-  async function open(req, progress, dwgConvert) {
-    st.doc = st.prep = st.model = null;
+  /** Çizimi okur ve katmanlarını hazırlar; oda ve metraj hesabı yapmaz. */
+  async function oku(req, progress, dwgConvert) {
     let doc;
-    const size = req.size || (req.file && req.file.size) || (req.bytes && req.bytes.byteLength) || 0;
+    const size = boyuReq(req);
     const tooFew = (n, geo) => (size > 300000 && n < size / 3000) || (n && !geo);
     let prep, n = 0, geo = 0, cv = null, tah = null;
     const check = () => {
@@ -112,7 +115,8 @@
       // ülke: yazılar aracın okuduğu biçime çevrilir (özgünü e.ham içinde kalır), kapı çizelgesindeki ölçüler koda işlenir. 'xx' = listede olmayan ülke: çizimin dilinden
       const UL = root.MetrajUlke; cv = tah = null;
       if (UL) { tah = UL.tahmin(doc); const kod = req.ulke === 'xx' ? (tah.kod || 'tr') : req.ulke || 'tr'; cv = UL.cevir(doc, UL.PROFIL[kod] ? kod : 'tr'); }
-      prep = C.prepare(doc);
+      // birim adayları: seçilen ülkenin ölçü sistemi (listede olmayan ülkede hepsi)
+      prep = C.prepare(doc, { birimSistem: UL && req.ulke !== 'xx' ? UL.birimSistem(req.ulke || 'tr') : 'iki', birim: req.birim });
       // ham varlıklar artık gerekmiyor: belleği boşalt
       doc.entities = []; doc.blocks = {};
       n = prep.fl.prims.length; geo = 0;
@@ -152,10 +156,27 @@
       check();
     }
     if (!n) throw new Error('Çizimin model alanında okunabilir çizgi bulunamadı.');
+    return { doc, prep, cv, tah, n };
+  }
+  /** Çizim ve yazı verisi, çizim biriminde. Hesap çizgileri yerinde metreye çevirdiği için ilk okunduğunda çıkarılır ve çizimle birlikte saklanır. */
+  function cizimHazirla(K) { if (!K.draw) { K.draw = makeDraw(K.prep.fl.prims); K.extras = makeExtras(K.prep.fl); } return K; }
+  /** Okunmuş çizimi yeniden okumamak için saklar; bellek sınırı aşılınca en eski bırakılır. */
+  function kasala(k, K) { if (!K || K.n > KASA_SINIR) return; KASA.delete(k); KASA.set(k, K); let t = 0; for (const q of KASA.values()) t += q.n; for (const [a, q] of KASA) { if (t <= KASA_SINIR) break; KASA.delete(a); t -= q.n; } }
+
+  /** Dosyanın yalnız türüne bakar (mimari, statik, mekanik, elektrik, vaziyet); açık olan çizime dokunmaz. Okunan çizim saklanır, sırası gelince yeniden okunmaz. */
+  async function tani(req, progress, dwgConvert) {
+    const k = anahtar(req); let K = KASA.get(k); if (!K) K = await oku(req, progress, dwgConvert);
+    progress({ stage: 'tur' }); cizimHazirla(K); const t = C.dosyaTani(K.prep, req.name || (req.file && req.file.name) || ''); kasala(k, K);
+    return { tur: t.tur, ad: t.ad, guven: t.guven, blok: t.blok, adaParsel: t.adaParsel, grup: t.grup, nedenler: t.nedenler, kiris: t.kiris, kalipPlan: t.kalipPlan, odaAdi: t.odaAdi, n: K.n };
+  }
+
+  async function open(req, progress, dwgConvert) {
+    st.doc = st.prep = st.model = null;
+    const k = req.pdf ? '' : anahtar(req); let K = KASA.get(k); if (!K) { if (boyuReq(req) > (req.ext === 'dwg' ? 12 : 120) * 1048576) KASA.clear(); K = await oku(req, progress, dwgConvert); }
+    const { doc, prep, cv, tah, n } = K;
     st.doc = doc; st.prep = prep; st.cv = cv;
-    progress({ stage: 'draw' });
-    const draw = makeDraw(prep.fl.prims);
-    const extras = makeExtras(prep.fl);
+    progress({ stage: 'draw' }); cizimHazirla(K);
+    let { draw, extras } = K; if (k && n <= KASA_SINIR) { kasala(k, K); draw = Object.assign({}, draw, { layers: draw.layers.map(l => ({ layer: l.layer, segs: l.segs.slice() })) }); } else K.draw = K.extras = null; // sayfaya giden diziler işçiden kopar, saklanan kopya kalır
     const info = { layerNames: prep.layerNames, stats: prep.stats, roles: prep.roles, why: prep.why || {}, unitInfo: prep.unitInfo, nPrims: n, layers: doc.layers, ulke: { okunan: cv ? cv.kod : 'tr', tahmin: tah, say: cv ? cv.say : null } };
     return { info, draw, extras };
   }
@@ -169,24 +190,49 @@
     const model = C.buildModel(st.doc, st.prep.fl, Object.assign({}, opts, { onStage }));
     model.unit = opts.unit; if (st.cv) st.cv.geri(model); // odanın çizimdeki özgün adı: yerelAd
     st.model = model;
-    // danışman mimari ile statiği birlikte okur: iki türden en son okunan birer model bellekte kalır (çok büyük çizimde kalmaz)
-    { const tur = model.mode === 'kalip' ? 'statik' : model.rooms.length >= 3 ? 'mimari' : null; if (tur) st[tur] = (model.prims || []).length <= 400000 ? { ad: opts.dosya || '', model, roller: opts.roles || st.prep.roles } : null; }
-    // duvarların üstündeki kirişler: aynı dosyadaki ya da son okunan statik projedeki kalıp planından
-    if (model.mode !== 'kalip' && model.mode !== 'tesisat' && !model.kirisler && (model.walls || []).length) try { kirisBagla(model, st.statik); } catch (_) { /* kirişsiz sürer: duvarlar döşeme altına kadar */ }
+    // mimari ile statik birbirini tamamlar: bu oturumda okunan modeller bellekte kalır (çok büyük çizimde kalmaz), hangisinin hangisine oturduğuna kolonlarından bakılır
+    const ad = opts.dosya || '', T = (() => { try { return C.projeTuru(ad, model.projeIpucu, opts.tur && opts.tur !== 'oto' ? opts.tur : ''); } catch (_) { return { tur: '', blok: null }; } })(), tur = model.mode === 'kalip' ? 'statik' : model.mode !== 'tesisat' && model.rooms.length >= 3 && T.tur !== 'vaziyet' ? 'mimari' : null;
+    const id = opts.kimlik || ad, ben = { ad, id, model, roller: opts.roles || st.prep.roles, blok: T.blok, n: (model.prims || []).length }; st.ben = ben; st.es = null; model.iliski = null;
+    for (const t of ['mimari', 'statik']) havuz[t] = havuz[t].filter(q => q.id !== id);
+    if (tur) { try { model.iliski = iliski(ben, tur, opts.kullan || {}); } catch (_) { /* eşleşme bulunamazsa dosya tek başına hesaplanır */ } havuzaKoy(ben, tur); }
+    // duvarların üstündeki kirişler: önce aynı dosyadaki, yoksa oturan statik dosyalardaki kalıp planlarından
+    if (model.mode !== 'kalip' && model.mode !== 'tesisat' && !model.kirisler && (model.walls || []).length) try { kirisBagla(model, st.es || []); } catch (_) { /* kirişsiz sürer: duvarlar döşeme altına kadar */ }
+    if (model.iliski && tur === 'mimari') for (const q of model.iliski) q.kiris = model.kirisler && model.kirisler.kaynak === 'statik' ? (model.kirisler.es || []).filter(e => e.id === q.id).length : 0;
     return lite(model);
   }
-  /** Mimari modele statikteki kirişleri bağlar: önce dosyanın kendi kalıp planları, yoksa bu oturumda okunan statik dosya. */
-  function kirisBagla(model, sta) {
-    const K = root.MetrajKiris, D = root.MetrajDanisman; if (!K || !D || !D.katEsle) return null;
-    for (const s of [{ ad: '', model }, sta]) { if (!s || !(s.model.kalip && s.model.kalip.plans || []).some(p => (p.els || []).some(e => e.k === 'beam' && !e.foot))) continue; const r = K.statikten(model, s.model, D.katEsle(model, s.model).eslik, s.ad); if (r) { if (s.model === model) r.kaynak = 'dosya'; return r; } }
-    return null;
+  /** Bellek sınırı: önce bu dosyayla ilgisi olmayan en eski modeller bırakılır. */
+  function havuzaKoy(ben, tur) {
+    if (ben.n > TEK_SINIR) return; ben.no = ++sayac; havuz[tur].push(ben); const ilgili = new Set((ben.model.iliski || []).filter(q => q.kat).map(q => q.id));
+    const L = () => havuz.mimari.concat(havuz.statik).filter(q => q !== ben).sort((a, b) => ilgili.has(a.id) - ilgili.has(b.id) || a.no - b.no), cik = q => { for (const t in havuz) havuz[t] = havuz[t].filter(z => z !== q); };
+    for (let A = L(); A.length && (A.length >= 2 * HAVUZ_ADET || A.reduce((s, q) => s + q.n, ben.n) > HAVUZ_SINIR); A = L()) cik(A[0]);
+  }
+  /**
+   * Bu dosya öbür türden hangi dosyalarla aynı binadır? Karar dosya adından değil, kolonların kat kat üst üste gelmesinden verilir.
+   * Blok harfleri ikisinde de belli ve farklıysa kolonlar otursa bile kendiliğinden birleştirilmez (ikiz blok olabilir); kullanıcı isterse kullan[kimlik] = true der.
+   * Döner: [{ ad, id, kat (kolonları oturan kat sayısı), kirisli, kullan, neden: ''|'blok'|'kapali' }]; hesapta kullanılacak statikler st.es'te kalır.
+   */
+  function iliski(ben, tur, kullan) {
+    const D = root.MetrajDanisman, out = []; st.es = []; if (!D || !D.katEsle) return out;
+    for (const o of havuz[tur === 'mimari' ? 'statik' : 'mimari']) {
+      const mim = tur === 'mimari' ? ben : o, sta = tur === 'mimari' ? o : ben, E = D.katEsle(mim.model, sta.model).eslik, iyi = h => h && (h.h.n >= 6 && h.h.oran >= 0.55 || h.h.n >= 4 && h.h.oran >= 0.9), kat = E.filter(e => iyi(e.ust) || iyi(e.sec)).length;
+      const blok = !!(mim.blok && sta.blok && mim.blok !== sta.blok), sec = kullan[o.id], kirisli = kirisVar(sta.model), q = { ad: o.ad, id: o.id, kat, kirisli, kiris: 0, kullan: kat > 0 && (sec === true || sec !== false && !blok), neden: !kat ? '' : sec === false ? 'kapali' : blok && sec !== true ? 'blok' : '', bloklar: blok ? [mim.blok, sta.blok] : null };
+      out.push(q); if (q.kullan) st.es.push(Object.assign({ eslik: E, kat }, o));
+    }
+    st.es.sort((a, b) => b.kat - a.kat); return out;
+  }
+  const kirisVar = m => (m.kalip && m.kalip.plans || []).some(p => (p.els || []).some(e => e.k === 'beam' && !e.foot));
+  /** Mimari modele kirişleri bağlar: önce dosyanın kendi kalıp planları, yoksa aynı binaya oturan statik dosyalar (her kat, kolonları en iyi oturan plandan). es: [{ ad, model, eslik? }] ya da tek dosya */
+  function kirisBagla(model, es) {
+    const K = root.MetrajKiris, D = root.MetrajDanisman; if (!K || !D || !D.katEsle) return null; const var1 = kirisVar;
+    if (var1(model)) { const r = K.statikten(model, model, D.katEsle(model, model).eslik, ''); if (r) { r.kaynak = 'dosya'; return r; } }
+    const L = (Array.isArray(es) ? es : es ? [es] : []).filter(s => s.model !== model && var1(s.model)); return L.length ? K.dosyalardan(model, L.map(s => ({ ad: s.ad, id: s.id, model: s.model, eslik: s.eslik || D.katEsle(model, s.model).eslik }))) : null;
   }
 
   /** Proje danışmanı: okunan modele bir proje uzmanı gibi bakar, hiçbir şeyi değiştirmez. o: { ulke, ayar }.
    *  Yasal sınırlar yalnız kural dosyası olan ülkede denetlenir; çizim çelişkileri ve mimari ile statik karşılaştırması her ülkede çalışır. */
   function danis(o) {
     o = o || {}; const D = root.MetrajDanisman, m = st.model; if (!D || !m) return null; const K = (root.MetrajKural || {})[o.ulke] || null, t0 = Date.now(), TR = (root.MetrajKural || {}).tr, UK = !K && root.MetrajUlke ? root.MetrajUlke.VERI.find(u => u.kod === o.ulke) : null, UV = UK && Object.keys(UK.sinir || {}).length ? UK : null; D.kur(UV ? Object.assign({}, TR, { kurallar: TR.kurallar.concat({ id: 'ulke', durum: 'ikincil', deger: {} }) }) : K || TR);
-    const statik = m.mode === 'kalip', mim = statik ? st.mimari : { ad: o.dosya || '', model: m, roller: o.roles || st.prep.roles }, sta = statik ? { ad: o.dosya || '', model: m } : st.statik; if (!mim || (!statik && m.rooms.length < 3)) return null;
+    const statik = m.mode === 'kalip', es = (st.es || [])[0] || null, mim = statik ? es : { ad: o.dosya || '', model: m, roller: o.roles || st.prep.roles }, sta = statik ? { ad: o.dosya || '', model: m } : es; if (!mim || (!statik && m.rooms.length < 3)) return null;
     const R = mim.roller || {}, T = D.odaTurleri(mim.model, R), X = sta && sta.model !== mim.model ? D.carpraz(mim.model, sta.model, T) : null, sade = (L, bolum) => L.map(b => ({ id: b.id, onem: b.onem, baslik: b.baslik, metin: b.metin, cozum: b.cozum, kural: b.kural, bolum, yer: (b.yer || []).filter(y => Number.isFinite(y.x) && Number.isFinite(y.y)).slice(0, 60).map(y => ({ x: y.x, y: y.y })) }));
     const Y = !statik && K ? D.yasal(mim.model, T, o.ayar) : !statik && UV ? D.yasalUlke(mim.model, T, UV, o.ayar) : null, C2 = !statik ? D.cizim(mim.model, T) : null, M = !statik ? D.metraj(mim.model, T, o.ayar) : null;
     const tut = X && !X.not, bulgu = (tut ? sade(X.bulgu, 'iki') : []).concat(C2 ? sade(C2.bulgu, 'cizim') : [], Y ? sade(Y.bulgu, 'yasal') : []).sort((a, b) => b.onem - a.onem);
@@ -235,5 +281,5 @@
     return m;
   }
 
-  root.MetrajEngine = { open, build, kirisBagla, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
+  root.MetrajEngine = { open, tani, build, kirisBagla, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -30,49 +30,135 @@
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => { const fs = [...e.dataTransfer.files]; if (fs.length) kuyrugaEkle(fs); });
-  // ---------------- toplu yükleme: dosyalar sırayla açılır, her birinin türü (mimari, statik, ...), bloğu ve projesi listelenir ----------------
-  const TOPLU = { kuyruk: [], calisiyor: false, liste: [] };
+  // ---------------- birden çok dosya: önce hepsinin türüne bakılır, sonra birbirine yarayan sırayla okunur (statik önce, mimari sonda) ----------------
+  // Hangi dosyanın hangisiyle aynı bina olduğuna ad ya da sıra değil, kolonların üst üste gelmesi karar verir. Mimari önce okunmuşsa ve sonradan gelen statik
+  // ona oturuyorsa mimari kirişlerle yeniden hesaplanır; böylece yükleme sırası sonucu değiştirmez.
+  const TOPLU = { kuyruk: [], calisiyor: false, dur: false, liste: [], okuma: 0, kullan: new Map(), elle: new Map() };
+  const KIMLIK = f => f.name + '|' + f.size, UZANTI = ad => (String(ad).split('.').pop() || '').toLowerCase();
+  const TURLER = [['', 'Kendiliğinden'], ['mimari', 'Mimari'], ['statik', 'Statik'], ['mekanik', 'Mekanik tesisat'], ['elektrik', 'Elektrik'], ['vaziyet', 'Vaziyet, peyzaj']];
+  const TANI_DXF = 250 * 1048576, TANI_DWG = 25 * 1048576; // bundan büyük çizimde tür ayrıca aranmaz, adına bakılır ve bir kez okunur
   function kuyrugaEkle(files) {
-    files.forEach(f => { if (!TOPLU.liste.some(x => x.file === f)) TOPLU.liste.push({ file: f, ad: f.name, durum: 'sırada' }); TOPLU.kuyruk.push(f); });
-    topluCiz();
-    if (!TOPLU.calisiyor) kuyrukIsle();
+    if (!S.ulkeSecili) { ulkeSor(); return; }
+    for (const f of files) { const id = KIMLIK(f); let k = TOPLU.liste.find(x => x.id === id); if (!k) TOPLU.liste.push(k = { id, no: TOPLU.liste.length }); Object.assign(k, { file: f, ad: f.name, durum: 'sırada', on: null, denendi: null }); if (!TOPLU.kuyruk.includes(k)) TOPLU.kuyruk.push(k); }
+    topluCiz(); kuyrukIsle();
   }
-  async function kuyrukIsle() {
-    TOPLU.calisiyor = true;
-    while (TOPLU.kuyruk.length) {
-      const f = TOPLU.kuyruk.shift(), kayit = TOPLU.liste.find(x => x.file === f);
-      if (kayit) { kayit.durum = 'okunuyor'; topluCiz(); }
-      S.model = null;
-      await handleFile(f);
-      if (kayit) {
-        if (S.model && S.fileName === f.name) {
-          const t = S.tur || {};
-          Object.assign(kayit, { durum: 'tamam', tur: t.ad || '', turK: t.tur, blok: t.blok, grup: t.grup || 'Diğer', oda: S.model.rooms.length, kat: S.model.plans.length, kalip: (S.model.kalip && S.model.kalip.plans || []).length, mode: S.model.mode, kalem: S.model.tesisat ? S.model.tesisat.satir.length : 0 });
-        } else kayit.durum = 'okunamadı';
-        topluCiz();
-      }
+  /** Bekleyen dosyaların türüne bakar; oda ve metraj hesabı yapılmaz. */
+  async function turlereBak() {
+    const L = TOPLU.kuyruk.filter(k => !k.on); let i = 0;
+    for (const k of L) {
+      const ext = UZANTI(k.ad), f = k.file; i++;
+      const addan = () => Object.assign(C.projeTuru(k.ad, null), { addan: true });
+      if (!['dxf', 'dwg'].includes(ext) || f.size > (ext === 'dwg' ? TANI_DWG : TANI_DXF)) { k.on = addan(); continue; }
+      k.durum = 'türüne bakılıyor'; topluCiz(); BZ.size = f.size; BZ.on = `${k.ad} türüne bakılıyor (${i}/${L.length})`; busy(true, { stage: 'read', pct: 0 });
+      try { k.on = await ENG.tani({ file: f, name: k.ad, ext, size: f.size, ulke: S.ulkeSecili }, p => busy(true, p)); }
+      catch (e) { if (e && e.code === 'CANCEL') TOPLU.dur = true; else k.on = addan(); } // okuma hatası, sırası gelip açılınca kullanıcıya söylenir
+      BZ.on = ''; busy(false); if (TOPLU.dur) return;
+      k.durum = 'sırada'; topluCiz();
     }
-    TOPLU.calisiyor = false;
+  }
+  const siraNo = k => { if (UZANTI(k.ad) === 'json') return 9; const v = C.OKUMA_SIRASI[TOPLU.elle.get(k.id) || (k.durum === 'tamam' && k.tur) || (k.on && k.on.tur) || k.tur || 'bilinmiyor']; return v === undefined ? 2 : v; };
+  async function kuyrukIsle() {
+    if (TOPLU.calisiyor) return; TOPLU.calisiyor = true; TOPLU.dur = false;
+    try {
+      while (!TOPLU.dur) {
+        if (TOPLU.kuyruk.length > 1) await turlereBak(); if (TOPLU.dur) break;
+        TOPLU.kuyruk.sort((a, b) => siraNo(a) - siraNo(b) || a.no - b.no);
+        const k = TOPLU.kuyruk.shift() || tazelenecek(true); if (!k) break;
+        await birOku(k);
+      }
+    } finally {
+      for (const k of TOPLU.kuyruk.splice(0)) k.durum = 'iptal edildi';
+      TOPLU.calisiyor = false; topluCiz();
+    }
+  }
+  /** Tek dosyayı açar ve listedeki satırını doldurur. */
+  async function birOku(k) {
+    // işçi yeniden başladıysa bellekteki statikler gitmiştir: mimariden önce onlar yeniden okunur
+    if (k.mode !== 'kalip') for (const q of TOPLU.liste) if (q !== k && q.mode === 'kalip' && q.durum === 'tamam' && q.nesil !== ENG.nesil() && !TOPLU.dur) await birOku(q);
+    if (TOPLU.dur) { k.durum = 'iptal edildi'; return; }
+    k.durum = 'okunuyor'; topluCiz();
+    if (UZANTI(k.ad) === 'json') { await calismaAc(k.file); k.durum = 'tamam'; k.is = true; return; }
+    const t0 = performance.now(), eski = S.model, eskiK = S.kimlik; S.model = null;
+    await handleFile(k.file);
+    if (!S.model || S.kimlik !== k.id) { if (!S.model && S.kimlik === eskiK) S.model = eski; k.durum = TOPLU.dur ? 'iptal edildi' : 'okunamadı'; k.mode = ''; topluCiz(); return; }
+    k.durum = 'tamam'; k.sure = performance.now() - t0; k.okuma = ++TOPLU.okuma; k.nesil = ENG.nesil(); satirDoldur(k); topluCiz();
+  }
+  /** Açık dosyanın satırı: ne sayıldığı, ne bulunduğu ve öbür dosyalarla ilişkisi. */
+  function satirDoldur(k) {
+    const t = S.tur || {}, m = S.model, K = m.kirisler;
+    Object.assign(k, { tur: t.tur || 'bilinmiyor', turAd: t.ad || '', belirsiz: !t.elle && (t.tur === 'bilinmiyor' || (t.guven < 0.35 && !['kalip', 'tesisat'].includes(m.mode) && m.rooms.length < 5)), blok: t.blok, grup: t.grup || 'Diğer', oda: m.rooms.length, kat: m.plans.length, kalip: (m.kalip && m.kalip.plans || []).length, kiris: (m.kalip && m.kalip.plans || []).reduce((n, p) => n + (p.els || []).filter(e => e.k === 'beam' && !e.foot).length, 0), mode: m.mode, kalem: m.tesisat ? m.tesisat.satir.length : 0, iliski: m.iliski || [], kaynak: K ? K.kaynak : '', kirisKat: K ? K.kat.length : 0 });
+  }
+  const cift = (m, s) => m.id + '\n' + s.id, mimariMi = k => k.durum === 'tamam' && k.mode && !['kalip', 'tesisat'].includes(k.mode) && k.oda >= 3 && k.tur !== 'vaziyet', statikMi = k => k.durum === 'tamam' && k.mode === 'kalip';
+  /** Mimari ile statiğin ilişkisi: hangisi sonra okunduysa onun gördüğü geçerlidir. */
+  function bag(m, s) { const q = (m.okuma > s.okuma ? m : s), o = q === m ? s : m, i = (q.iliski || []).find(e => e.id === o.id); if (!i) return null; const sec = TOPLU.kullan.get(cift(m, s)); return { kat: i.kat, bloklar: i.bloklar, sec, kullan: i.kat > 0 && (sec === undefined ? !i.bloklar : sec) }; }
+  /** Bu mimarinin duvarlarında kullanılması gereken statikler. */
+  const beklenen = m => TOPLU.liste.filter(s => s !== m && statikMi(s) && s.kiris > 0).filter(s => { const b = bag(m, s); return b && b.kullan; });
+  /** Hesap motoruna: açılan dosya hangi dosyayla birleştirilsin ya da birleştirilmesin (yalnız kullanıcının seçtikleri). */
+  const kullanimi = id => { const o = {}; for (const [k, v] of TOPLU.kullan) { const [m, s] = k.split('\n'); if (m === id) o[s] = v; else if (s === id) o[m] = v; } return o; };
+  /** Hesabı bekleneni tutmayan mimari (statiği sonradan geldi, türü değişti ya da kullanımı açılıp kapandı). kendi: uzun süren dosya kendiliğinden açılmaz, düğmesi çıkar. */
+  function tazelenecek(kendi) {
+    for (const m of TOPLU.liste) { if (!mimariMi(m) || m.kaynak === 'dosya' || m.kaynak === 'ust') { m.bekleyen = false; continue; }
+      const ist = beklenen(m).map(s => s.id).sort().join('\n'), var1 = (m.iliski || []).filter(q => q.kullan && q.kirisli).map(q => q.id).sort().join('\n'); m.bekleyen = ist !== var1 && m.denendi !== ist; if (!m.bekleyen) continue;
+      if (kendi && m.sure > 120000) continue; if (kendi) { m.denendi = ist; m.bekleyen = false; return m; } }
+    return null;
+  }
+  function turDegis(id, v) {
+    if (v) TOPLU.elle.set(id, v); else TOPLU.elle.delete(id); const k = TOPLU.liste.find(x => x.id === id);
+    if (S.kimlik === id) { S.turElle = v; save(); }
+    if (k) { k.denendi = null; if (!TOPLU.kuyruk.includes(k)) TOPLU.kuyruk.push(k); k.durum = 'sırada'; TOPLU.liste.forEach(q => { q.denendi = null; }); topluCiz(); kuyrukIsle(); } else if (S.kimlik === id) rebuild();
+  }
+  const turSecenek = v => TURLER.map(([k, a]) => `<option value="${k}"${k === v ? ' selected' : ''}>${a}</option>`).join('');
+  /** Dosyanın öbür dosyalara neye yaradığı: ekranda satırının altında. */
+  function yaradi(k) {
+    if (k.durum !== 'tamam' || k.is) return []; const son = [], dg = (m, s, v, ad) => ` <button type="button" class="linklike" data-kullan="${m.no},${s.no},${v}">${ad}</button>`;
+    if (k.belirsiz) son.push(['Türünden emin olunamadı; doğrusunu yandaki listeden seçin.', '', 'uyari']);
+    if (mimariMi(k)) {
+      const S1 = TOPLU.liste.filter(s => s !== k && statikMi(s)), used = (k.iliski || []).filter(q => q.kiris > 0);
+      if (k.kaynak === 'dosya' || k.kaynak === 'ust') son.push([`Duvarları bu dosyanın kendi kalıp planındaki kirişlere göre sayıldı (${k.kirisKat} kat).`, '']);
+      for (const s of S1) { const b = bag(k, s), u = used.find(q => q.id === s.id); if (!b || !b.kat || k.kaynak === 'dosya' || k.kaynak === 'ust') continue;
+        if (u) son.push([`Duvarları ${s.ad} dosyasındaki kirişlere göre sayıldı (${u.kiris} kat).`, dg(k, s, 0, 'Kullanma')]);
+        else if (b.sec === false) son.push([`${s.ad} dosyasındaki kirişler sizin isteğinizle kullanılmadı.`, dg(k, s, 1, 'Kullan')]);
+        else if (b.bloklar && !b.kullan) son.push([`${s.ad} bu binanın kolonlarına oturuyor ama blok harfi farklı (${b.bloklar.join(' ve ')}); kendiliğinden birleştirilmedi.`, dg(k, s, 1, 'Yine de kullan'), 'uyari']);
+        else if (k.bekleyen) son.push([`${s.ad} sonradan okundu, duvarlar henüz onun kirişlerine göre değil.`, ` <button type="button" class="btn small" data-tazele="${k.no}">Kirişlerle yeniden hesapla</button>`, 'uyari']); }
+      if (S1.length && !used.length && k.kaynak !== 'dosya' && k.kaynak !== 'ust' && !S1.some(s => { const b = bag(k, s); return b && b.kat; })) son.push(['Yüklenen statiklerin hiçbiri bu binanın kolonlarına oturmadı; duvarlar döşeme altına kadar sayıldı.', '']);
+    } else if (statikMi(k)) {
+      const M = TOPLU.liste.filter(m => m !== k && mimariMi(m)); let n = 0;
+      for (const m of M) { const b = bag(m, k), u = (m.iliski || []).find(q => q.id === k.id && q.kiris > 0); if (!b || !b.kat) continue; n++; if (u) son.push([`Kirişleri ${m.ad} duvarlarında kullanıldı (${u.kiris} kat).`, '']); else if (!k.kiris) son.push([`Kolonları ${m.ad} ile oturuyor ama bu dosyada kiriş ölçüsü yazmıyor.`, '']); else if (b.kullan && !m.bekleyen && m.kaynak !== 'dosya' && m.kaynak !== 'ust') son.push([`Kolonları ${m.ad} ile oturuyor ama kirişlerinin yeri bulunamadı.`, '']); }
+      if (M.length && !n) son.push(['Kolonları yüklenen mimarilerin hiçbirine oturmadı; tek başına sayıldı.', 'uyari']);
+    } else if (['mekanik', 'elektrik', 'vaziyet'].includes(k.tur)) son.push(['Tek başına sayıldı, öbür dosyaların metrajını değiştirmez.', '']);
+    return son;
   }
   function topluCiz() {
-    const kart = $('#topluKart'); if (!kart) return;
-    kart.classList.toggle('hidden', TOPLU.liste.length < 2);
-    if (TOPLU.liste.length < 2) return;
-    const gruplar = new Map();
-    TOPLU.liste.forEach(x => { const g = x.grup || (x.durum === 'tamam' ? 'Diğer' : 'Bekleyenler'); if (!gruplar.has(g)) gruplar.set(g, []); gruplar.get(g).push(x); });
+    tazelenecek(false); turSecCiz();
+    const kart = $('#topluKart'); if (!kart) return; const L = TOPLU.liste;
+    kart.classList.toggle('hidden', L.length < 2);
+    if (L.length < 2) return;
+    // aynı bina: adı ya da parseli aynı olanlar ve kolonları birbirine oturanlar tek başlık altında
+    const kok = L.map((_, i) => i), bul = i => kok[i] === i ? i : (kok[i] = bul(kok[i])), ad = x => x.durum === 'tamam' && !x.is ? x.grup || 'Diğer' : 'Bekleyenler';
+    L.forEach((a, i) => L.forEach((b, j) => { if (j <= i) return; const m = mimariMi(a) ? a : mimariMi(b) ? b : null, s = statikMi(a) ? a : statikMi(b) ? b : null, q = m && s && m !== s ? bag(m, s) : null; if (ad(a) === ad(b) || (q && q.kullan)) kok[bul(j)] = bul(i); }));
+    const gruplar = new Map(); L.forEach((x, i) => { const g = bul(i); if (!gruplar.has(g)) gruplar.set(g, []); gruplar.get(g).push(x); });
     let h = '';
-    for (const [g, xs] of gruplar) {
-      h += `<div class="toplu-grup"><b>${escH(g)}</b><ul>`;
-      xs.forEach(x => {
-        const i = TOPLU.liste.indexOf(x);
-        const ayr = x.durum === 'tamam' ? `${escH(x.tur)}${x.blok ? ' · ' + escH(x.blok) + ' Blok' : ''} · ${x.mode === 'kalip' ? x.kalip + ' kalıp/temel planı' : x.mode === 'tesisat' ? x.kalem + ' kalem' : x.oda + ' oda, ' + x.kat + ' kat planı'}` : escH(x.durum);
-        h += `<li><button type="button" class="linklike" data-toplu="${i}">${escH(x.ad)}</button> <small>${ayr}</small></li>`;
+    for (const xs of gruplar.values()) {
+      const b = xs.find(mimariMi) || xs[0]; h += `<div class="toplu-grup"><b${ad(b) === 'Bekleyenler' || ad(b) === 'Diğer' ? '' : ' data-cevirme'}>${escH(ad(b))}</b><ul>`;
+      xs.slice().sort((p, q) => (q.durum === 'tamam') - (p.durum === 'tamam') || siraNo(q) - siraNo(p) || p.no - q.no).forEach(x => {
+        const ayr = x.is ? 'kayıtlı çalışma' : x.durum === 'tamam' ? `${x.blok ? x.blok + ' Blok · ' : ''}${x.mode === 'kalip' ? x.kalip + ' kalıp ve temel planı' : x.mode === 'tesisat' ? x.kalem + ' kalem' : x.oda + ' oda, ' + x.kat + ' kat planı'}` : x.durum;
+        const sec = UZANTI(x.ad) === 'json' ? '' : `<label class="turSec"><span>Türü</span> <select data-tur="${x.no}"${TOPLU.calisiyor ? ' disabled' : ''}>${turSecenek(TOPLU.elle.get(x.id) || '')}</select></label>`;
+        h += `<li${S.kimlik === x.id && S.model ? ' class="acik"' : ''}><button type="button" class="linklike" data-toplu="${x.no}" data-cevirme>${escH(x.ad)}</button> <strong>${escH(x.durum === 'tamam' ? (x.turAd || '') : x.on && !x.on.addan ? x.on.ad : '')}</strong> <small>${escH(ayr)}</small> ${sec}${yaradi(x).map(([t, d, c]) => `<div class="iliski${c ? ' ' + c : ''}"><span>${escH(t)}</span>${d}</div>`).join('')}</li>`;
       });
       h += '</ul></div>';
     }
-    $('#topluListe').innerHTML = h;
-    $('#topluListe').querySelectorAll('[data-toplu]').forEach(b => b.onclick = () => { const x = TOPLU.liste[+b.dataset.toplu]; if (x && !TOPLU.calisiyor) handleFile(x.file); });
+    const E = $('#topluListe'); E.innerHTML = h; const sat = v => L.find(x => x.no === +v);
+    E.querySelectorAll('[data-toplu]').forEach(b => { b.disabled = TOPLU.calisiyor; b.onclick = () => { const x = sat(b.dataset.toplu); if (x) ac(x); }; });
+    E.querySelectorAll('[data-tazele]').forEach(b => { b.disabled = TOPLU.calisiyor; b.onclick = () => { const x = sat(b.dataset.tazele); if (x) ac(x); }; });
+    E.querySelectorAll('[data-tur]').forEach(e => e.onchange = () => { const x = sat(e.dataset.tur); if (x) turDegis(x.id, e.value); });
+    E.querySelectorAll('[data-kullan]').forEach(b => { b.disabled = TOPLU.calisiyor; b.onclick = () => { const [m, s, v] = b.dataset.kullan.split(',').map(Number), M = sat(m), X = sat(s); if (!M || !X) return; TOPLU.kullan.set(cift(M, X), !!v); M.denendi = null; ac(M); }; });
   }
+  const ac = k => { if (TOPLU.calisiyor) return; k.denendi = null; TOPLU.kuyruk.push(k); kuyrukIsle(); };
+  /** Tek dosyada tür seçimi, tür notunun yanında; birden çok dosyada her satırın kendi seçimi vardır. */
+  function turSecCiz() { const e = $('#turSecKutu'); if (!e) return; const var1 = !!S.model && TOPLU.liste.length < 2 && !!S.kimlik; e.classList.toggle('hidden', !var1); if (var1) { $('#turSec').innerHTML = turSecenek(S.turElle || ''); $('#turSec').disabled = TOPLU.calisiyor; } }
+  { const e = $('#turSec'); if (e) e.addEventListener('change', () => turDegis(S.kimlik, e.value)); }
+  /** Kayıtlı çalışma hangi çizimin ise önce o açılır. */
+  async function calismaAc(file) { try { const d = JSON.parse(await file.text()), k = d && d.dosya && TOPLU.liste.find(x => x.ad === d.dosya && x.durum === 'tamam'); if (k) await birOku(k); } catch (_) { /* okunamayan dosyayı openWork söyler */ } await openWork(file); }
   document.querySelectorAll('[data-ornek]').forEach(b => b.addEventListener('click', async () => {
     const url = b.dataset.ornek;
     try {
@@ -112,7 +198,7 @@
   // Ağır işler (okuma, çözümleme, oda bulma) Web Worker'da yapılır; sayfa donmaz.
   // İşçi kurulamazsa (ör. sayfa dosyadan açıldıysa) aynı motor sayfada çalışır.
   const ENG = (() => {
-    let w, seq = 0;
+    let w, seq = 0, nesil = 0; // nesil: işçi her yeniden başladığında artar, bellekteki eski modeller artık yoktur
     const pend = new Map();
     function worker() {
       if (w !== undefined) return w;
@@ -133,7 +219,7 @@
         err.code = 'WORKER';
         pend.forEach(p => p.rej(err)); pend.clear();
         try { w.terminate(); } catch (_) { /* yok */ }
-        w = undefined;
+        w = undefined; nesil++;
       };
       return w;
     }
@@ -154,24 +240,25 @@
         prog({ stage: 'read', pct: 0 }); await tick();
         return E.open(data.req, prog, async b => { prog({ stage: 'dwg' }); await tick(); return dwgToDxf(b); });
       }
+      if (cmd === 'tani') { prog({ stage: 'read', pct: 0 }); await tick(); return E.tani(data.req, prog, async b => { prog({ stage: 'dwg' }); await tick(); return dwgToDxf(b); }); }
       if (cmd === 'build') { prog({ stage: 'build', step: 0, of: 8 }); await tick(); return E.build(data.opts, prog); }
       if (cmd === 'danis') { await tick(); return E.danis(data.o); }
       throw new Error('Bilinmeyen komut');
     }
     function cancel() {
-      if (w) { try { w.terminate(); } catch (_) { /* yok */ } }
+      if (w) { try { w.terminate(); } catch (_) { /* yok */ } nesil++; }
       w = undefined;
       const err = new Error('İptal edildi.'); err.code = 'CANCEL';
       pend.forEach(p => p.rej(err)); pend.clear();
     }
-    return { open: (req, onp) => call('open', { req }, onp), build: (opts, onp) => call('build', { opts }, onp), danis: o => call('danis', { o }), cancel, usesWorker: () => !!worker() };
+    return { nesil: () => nesil, tani: (req, onp) => call('tani', { req }, onp), open: (req, onp) => call('open', { req }, onp), build: (opts, onp) => call('build', { opts }, onp), danis: o => call('danis', { o }), cancel, usesWorker: () => !!worker() };
   })();
 
   // meşgul göstergesi
   const busyEl = $('#mesgul');
-  const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', dwglib2: 'İkinci DWG okuyucu yükleniyor (ilk seferde yaklaşık 1,3 MB)', dwg2: 'DWG ikinci okuyucuyla çözülüyor', pdflib: 'PDF okuyucu yükleniyor (ilk seferde yaklaşık 2 MB)', pdf: 'PDF çizgileri ölçeğe göre çevriliyor', build: 'Odalar ve kalemler çıkarılıyor' };
+  const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', dwglib2: 'İkinci DWG okuyucu yükleniyor (ilk seferde yaklaşık 1,3 MB)', dwg2: 'DWG ikinci okuyucuyla çözülüyor', pdflib: 'PDF okuyucu yükleniyor (ilk seferde yaklaşık 2 MB)', pdf: 'PDF çizgileri ölçeğe göre çevriliyor', build: 'Odalar ve kalemler çıkarılıyor', tur: 'Projenin türü bulunuyor' };
   // kalan süre: aşama başladığından beri geçen süre ve yüzdeye göre; yüzde yoksa geçen süre
-  const BZ = { stage: null, t0: 0, last: null, timer: null, size: 0, all0: 0, pc: null };
+  const BZ = { stage: null, t0: 0, last: null, timer: null, size: 0, all0: 0, pc: null, on: '' };
   const sure = sn => sn < 60 ? `${Math.max(1, Math.round(sn))} sn` : `${Math.floor(sn / 60)} dk ${String(Math.round(sn % 60)).padStart(2, '0')} sn`;
   function busyText(p) {
     let t = STAGE_TXT[p.stage] || 'Hesaplanıyor', pct = null;
@@ -183,7 +270,7 @@
     if (p.stage === 'read' && BZ.size > 5e6 && pct !== null) parts.push(`${(BZ.size * pct / 100 / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} / ${(BZ.size / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} MB`);
     if ((p.stage === 'read' || p.stage === 'parse') && pct !== null && pct >= 3 && pct < 100 && el > 1.5) parts.push(`kalan yaklaşık ${sure(el * (100 - pct) / pct)}`);
     else if (all > 3) parts.push(`${sure(all)} geçti`);
-    return { t: t + (parts.length ? ' · ' + parts.join(' · ') : '') + '…', pct };
+    return { t: (BZ.on ? BZ.on + ' · ' : '') + t + (parts.length ? ' · ' + parts.join(' · ') : '') + '…', pct };
   }
   function busy(on, p) {
     if (!busyEl) return;
@@ -202,7 +289,7 @@
     busyEl.classList.toggle('belirsiz', pct === null);
     if (!BZ.timer) BZ.timer = setInterval(() => { if (BZ.last && !busyEl.classList.contains('hidden')) busyEl.querySelector('span').textContent = busyText(BZ.last).t; }, 1000);
   }
-  if (busyEl) busyEl.querySelector('button').addEventListener('click', () => { ENG.cancel(); busy(false); msg('İşlem iptal edildi.', 'err'); });
+  if (busyEl) busyEl.querySelector('button').addEventListener('click', () => { TOPLU.dur = true; ENG.cancel(); busy(false); msg('İşlem iptal edildi.', 'err'); });
 
   let dwgLib = null;
   async function dwgToDxf(bytes) {
@@ -281,6 +368,8 @@
   async function openInput(req0) {
     const req = Object.assign({}, req0, { ulke: req0.ulke || S.ulkeSecili || 'tr' });
     const name = req.name, size = req.size; $('#ulkeUyari').classList.add('hidden');
+    // bu dosyada birimi kullanıcı elle seçmişse çizim baştan o birimle okunur (başka ölçekteki paftalar da ona göre düzeltilir)
+    if (req0.birim === undefined && !req.pdf) { try { const v = JSON.parse(localStorage.getItem(LS + 'f.' + name + '.' + size) || 'null'); if (v && v.birimElle && v.unit) req.birim = v.unit; } catch (_) { /* yok say */ } }
     msg('');
     busy(false); BZ.size = size || 0;
     busy(true, { stage: 'read', pct: 0 });
@@ -293,19 +382,20 @@
         // işçi DWG okuyucusunu yükleyemedi: DWG'yi sayfada DXF'e çevir, okumayı yine işçiye ver
         const bytes = req.bytes ? new Uint8Array(req.bytes) : new Uint8Array(await req.file.arrayBuffer());
         const dxf = await dwgToDxf(bytes);
-        r = await ENG.open({ bytes: dxf.buffer.slice(dxf.byteOffset, dxf.byteOffset + dxf.byteLength), name, ext: 'dxf', size, ulke: req.ulke }, p => busy(true, p));
+        r = await ENG.open({ bytes: dxf.buffer.slice(dxf.byteOffset, dxf.byteOffset + dxf.byteLength), name, ext: 'dxf', size, ulke: req.ulke, birim: req.birim }, p => busy(true, p));
       }
       const info = r.info;
-      S.fileName = name; S.sonReq = req; S.ulke = req.ulke; S.ulkeBilgi = info.ulke || null; if (window.MetrajDil) window.MetrajDil.yabanci = !yurtici(S.ulke);
+      S.fileName = name; S.kimlik = name + '|' + size; S.sonReq = req; S.ulke = req.ulke; S.ulkeBilgi = info.ulke || null; if (window.MetrajDil) window.MetrajDil.yabanci = !yurtici(S.ulke);
       S.fileKey = LS + 'f.' + name + '.' + size;
       S.prep = { unitInfo: info.unitInfo, stats: info.stats, layerNames: info.layerNames, roles: info.roles, why: info.why || {} };
       S.draw = r.draw; S.extras = r.extras; S.donati = null;
       S.roles = Object.assign({}, info.roles);
-      S.unit = info.unitInfo.unit;
+      S.unit = info.unitInfo.unit; S.birimElle = !!req.birim;
       if (req.pdf) { S.unit = 'm'; Object.assign(S.roles, req.pdf.roller || {}); }
-      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.katRep = {}; S.tesOv = {}; S.catiEgim = undefined; S.altlik = false; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.finAd = {}; S.butce = {}; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
+      S.mode = 'auto'; S.roomOv = {}; S.itemMove = {}; S.planOv = {}; S.katRep = {}; S.tesOv = {}; S.catiEgim = undefined; S.altlik = false; S.manual = []; S.blokMal = {}; S.donatiOff = {}; S.finAd = {}; S.butce = {}; S.turElle = ''; S.donati = null; S.sadeSaved = undefined; S.savedH = undefined; S.sel = null; S.view = null; S.hl = null;
       // bu dosya için daha önce yapılan düzeltmeler
       try { applySaved(JSON.parse(localStorage.getItem(S.fileKey) || 'null')); } catch (_) { /* yok say */ }
+      if (TOPLU.elle.has(S.kimlik)) S.turElle = TOPLU.elle.get(S.kimlik); else if (S.turElle) TOPLU.elle.set(S.kimlik, S.turElle);
       S.doorH = parseNum(localStorage.getItem(LS + 'doorH' + ulkeEk())) || ulkeKapi();
       S.winH = parseNum(localStorage.getItem(LS + 'winH')) || 1.5;
       { const t = parseNum(localStorage.getItem(LS + 't')); S.t = t >= 0 && t <= 1 ? t : 0.15; }
@@ -331,6 +421,7 @@
       }
       busy(false);
       let okMsg = (S.model.mode === 'tesisat' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Tesisat projesi: ${S.model.tesisat.gorunum.filter(v => v.say).length} pafta, ${S.model.tesisat.satir.length} kalem okundu.` : S.model.mode === 'kalip' ? `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi. Statik proje: ${S.model.kalip.plans.length} plan (kalıp ve temel) okundu.` : `${name} okundu: ${info.layerNames.length} katman, ${ents.toLocaleString('tr-TR')} çizim öğesi, ${S.model.rooms.length} oda${S.model.plans.length ? ', ' + S.model.plans.length + ' kat planı' : ''}.`);
+      { const K = S.model.kirisler; if (K && K.kaynak === 'statik' && K.dosya) okMsg += ` Duvarlar ${K.dosya} dosyasındaki kirişlere göre sayıldı (${K.kat.length} kat).`; }
       if (req.pdf) okMsg += ' ' + pdfNot(req.pdf);
       msg(okMsg, 'ok');
       pdfKutu(req.pdf);
@@ -360,15 +451,6 @@
       renderManual();
       setTool('pan');
       afterBuild();
-      try {
-        S.tur = C.projeTuru ? C.projeTuru(name, S.model.projeIpucu) : null;
-        const tn = $('#projeTuruNot');
-        if (tn && S.tur) {
-          const t = S.tur;
-          tn.textContent = kAd(t.tur === 'bilinmiyor' ? 'Proje türü anlaşılamadı.' : `Bu dosya: ${t.ad}${t.blok ? ' · ' + t.blok + ' Blok' : ''}${t.adaParsel ? ' · ' + t.adaParsel.replace('/', ' ada ') + ' parsel' : ''} (${t.nedenler.slice(0, 3).join('; ')}).`);
-          tn.classList.remove('hidden');
-        }
-      } catch (e) { console.warn(e); }
       try { document.dispatchEvent(new CustomEvent('metraj:hesaplandi', { detail: { ad: name } })); } catch (_) { /* eski tarayıcı */ }
       $('#ayarKart').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
@@ -382,15 +464,26 @@
     }
   }
 
+  /** Dosyanın türü: çizimin içinden bulunur, kullanıcı elle seçtiyse onunki. */
+  function turYaz() {
+    try {
+      S.tur = C.projeTuru ? C.projeTuru(S.fileName, S.model.projeIpucu, S.turElle) : null; const tn = $('#projeTuruNot'); if (!tn || !S.tur) return; const t = S.tur;
+      tn.textContent = kAd(t.tur === 'bilinmiyor' ? 'Proje türü anlaşılamadı.' : `Bu dosya: ${t.ad}${t.blok ? ' · ' + t.blok + ' Blok' : ''}${t.adaParsel ? ' · ' + t.adaParsel.replace('/', ' ada ') + ' parsel' : ''} (${t.nedenler.slice(0, 3).join('; ')}).`);
+      tn.classList.remove('hidden'); turSecCiz();
+    } catch (e) { console.warn(e); }
+  }
+
   function applySaved(saved) {
     if (!saved) return;
+    if (typeof saved.tur === 'string' && /^(mimari|statik|mekanik|elektrik|vaziyet|)$/.test(saved.tur)) S.turElle = saved.tur;
     // Eski kayıtlar bütün katman rollerini tutuyordu; o zamanki otomatik tahminler yeni sürümün daha iyi
     // tahminlerini eziyordu. Artık yalnız kullanıcının elle değiştirdiği roller saklanıyor (rolesV 2).
     if (saved.rolesV === 2) {
       Object.keys(saved.roles || {}).forEach(l => { if (l in S.roles) S.roles[l] = saved.roles[l]; });
       if (saved.mode) S.mode = saved.mode;
     } else if (saved.roles) S.legacyRoles = true;
-    if (saved.unit) S.unit = saved.unit;
+    // birim yalnız kullanıcı elle seçtiyse saklanır; eski kayıtlardaki birim ülkenin ölçü sistemine uymuyorsa kullanılmaz
+    if (saved.unit && (saved.birimElle || birimUyar(saved.unit))) S.unit = saved.unit; if (saved.birimElle) S.birimElle = true;
     S.roomOv = saved.roomOv || {}; S.itemMove = saved.itemMove || {}; S.planOv = saved.planOv || {}; S.katRep = saved.katRep || {}; S.butce = saved.butce || {}; S.tesOv = saved.tesOv || {}; S.catiEgim = saved.catiEgim;
     S.manual = Array.isArray(saved.manual) ? saved.manual : [];
     S.blokMal = saved.blokMal || {};
@@ -425,7 +518,16 @@
     if (S.model && S.sonReq && S.ulke !== k) { save(); await openInput(Object.assign({}, S.sonReq, { ulke: k })); }
   }
   /** Çizimdeki yazıların dili seçilen ülkeninkine uymuyorsa sorar; kendiliğinden değiştirmez. İngilizce yazı ülkeyi ayırmaz. */
-  function ulkeUyar() {
+  const birimSistemi = () => S.ulke && S.ulke !== 'xx' ? UL.birimSistem(S.ulke) : 'iki', birimUyar = u => { const s = birimSistemi(), inc = /^(inch|ft)$/.test(u); return s === 'iki' || (s === 'inc') === inc; };
+  const BIRIMAD = { m: 'metre', cm: 'santimetre', mm: 'milimetre', inch: 'inç', ft: 'ayak' };
+  /** Seçilen ülkenin ölçü sistemi çizimin yazılarıyla tutmuyorsa: birim değişmez, kullanıcıya söylenir. */
+  function birimUyarisi() {
+    const u = S.prep && S.prep.unitInfo && S.prep.unitInfo.uyari, kutu = $('#ulkeUyari'); if (!u || S.birimElle || !kutu.classList.contains('hidden')) return;
+    const ad = ulkeAdi(S.ulke), oku = BIRIMAD[S.unit] || S.unit; kutu.querySelector('p').textContent = u.tur === 'alan' ? `Çizim ${oku} ile okundu, çünkü ${ad} seçili. Ama odalarda yazan alanlar ancak ${BIRIMAD[u.birim]} ile tutuyor (${u.oda} oda). Ülke yanlış seçilmiş olabilir.` : u.tur === 'ayak' ? `Çizim ${oku} ile okundu, çünkü ${ad} seçili. Ama çizimde ayak ve inçle yazılmış ${u.oda} ölçü var. Ülke yanlış seçilmiş olabilir.` : `Çizim ${oku} ile okundu, çünkü ${ad} seçili. Ama dosyada birim ${BIRIMAD[u.birim] || u.birim} yazıyor. Ülke yanlış seçilmiş olabilir.`;
+    const evet = $('#ulkeUyariEvet'); evet.textContent = 'Ülkeyi seç'; evet.onclick = () => { kutu.classList.add('hidden'); ulkeSor(); }; $('#ulkeUyariHayir').onclick = () => kutu.classList.add('hidden'); kutu.classList.remove('hidden');
+  }
+  function ulkeUyar() { ulkeDilUyar(); birimUyarisi(); }
+  function ulkeDilUyar() {
     const kutu = $('#ulkeUyari'), t = S.ulkeBilgi && S.ulkeBilgi.tahmin, p = UL.PROFIL[S.ulke]; kutu.classList.add('hidden'); if (!t || !t.kod || !p || p.dil.includes(t.dil) || t.guven < 0.7 || !ulkeKayit(t.kod)) return;
     const belirsiz = t.dil === 'en'; kutu.querySelector('p').textContent = `${ulkeAdi(S.ulke)} seçili, ama çizimdeki yazılar ${DILAD[t.dil] || t.dil} görünüyor.`; const evet = $('#ulkeUyariEvet'); evet.textContent = belirsiz ? 'Ülkeyi seç' : `${ulkeAdi(t.kod)} olarak oku`;
     evet.onclick = () => { kutu.classList.add('hidden'); if (belirsiz) ulkeSor(); else ulkeSec(t.kod); }; $('#ulkeUyariHayir').onclick = () => kutu.classList.add('hidden'); kutu.classList.remove('hidden');
@@ -498,7 +600,7 @@
   }
   function workState() {
     const userRoles = {}; Object.keys(S.roles || {}).forEach(l => { if (!S.prep || !S.prep.roles || S.roles[l] !== S.prep.roles[l]) userRoles[l] = S.roles[l]; });
-    return { rolesV: 2, roles: userRoles, unit: S.unit, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, katRep: S.katRep, tesOv: S.tesOv, catiEgim: S.catiEgim, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, butce: S.butce || {}, H: S.H };
+    return { rolesV: 2, roles: userRoles, unit: S.birimElle ? S.unit : undefined, birimElle: S.birimElle || undefined, mode: S.mode, roomOv: S.roomOv, itemMove: S.itemMove, planOv: S.planOv, katRep: S.katRep, tesOv: S.tesOv, catiEgim: S.catiEgim, sade: S.sade, manual: S.manual, blokMal: S.blokMal, donatiOff: S.donatiOff, finAd: S.finAd, butce: S.butce || {}, tur: S.turElle || '', H: S.H };
   }
   $('#katH').addEventListener('change', e => {
     const v = parseNum(e.target.value);
@@ -517,7 +619,7 @@
   $('#yanakMod').addEventListener('change', e => { S.yanakDuvar = e.target.value !== 'sabit'; localStorage.setItem(LS + 'yanakMod', e.target.value); recompute(); });
   $('#sade').addEventListener('change', e => { S.sade = e.target.checked; save(); recompute(); });
   { const o = $('#pdfOlcek'); if (o) o.addEventListener('change', e => { if (!S.pdfFile) return; openPdf(S.pdfFile, +e.target.value || 0, 'secim'); }); }
-  $('#birim').addEventListener('change', e => { S.unit = e.target.value; S.view = null; save(); rebuild(); });
+  $('#birim').addEventListener('change', async e => { S.unit = e.target.value; S.birimElle = true; S.view = null; save(); if (S.sonReq && !S.sonReq.pdf) await openInput(Object.assign({}, S.sonReq, { birim: S.unit })); else rebuild(); });
   $('#yontem').addEventListener('change', e => { S.mode = e.target.value; S.view = null; save(); rebuild(); });
 
   function renderLayers() {
@@ -545,7 +647,7 @@
   let buildSeq = 0;
   async function buildOnly() {
     const my = ++buildSeq;
-    const m = window.MetrajEngine.expandItems(await ENG.build({ unit: S.unit, roles: S.roles, mode: S.mode, altlik: !!S.altlik, katRep: S.katRep || {}, dosya: S.fileName }, p => busy(true, p)));
+    const m = window.MetrajEngine.expandItems(await ENG.build({ unit: S.unit, roles: S.roles, mode: S.mode, altlik: !!S.altlik, katRep: S.katRep || {}, dosya: S.fileName, kimlik: S.kimlik, tur: S.turElle || '', kullan: kullanimi(S.kimlik) }, p => busy(true, p)));
     if (my !== buildSeq) { const e = new Error('eski'); e.code = 'STALE'; throw e; }
     S.model = m;
   }
@@ -567,6 +669,7 @@
     recompute();
     renderBirlesik();
     renderGez();
+    turYaz();
     danisCalistir();
   }
 
@@ -1853,7 +1956,7 @@
   const cmT = t => (t * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' cm';
   /** Duvar yüksekliğinde kirişin hesaba katılıp katılmadığı; ekranda ve Excel'de aynı cümle. */
   function kirisNotu(W) {
-    const K = W.kiris; if (!K) return 'Kiriş bilgisi yok: duvarlar döşeme altına kadar sayıldı. Kiriş altına örülen duvar daha kısadır; önce statik projenin kalıp planını, sonra mimariyi açarsanız araç kirişleri duvarların üstüne koyup yüksekliği düzeltir.';
+    const K = W.kiris; if (!K) return 'Kiriş bilgisi yok: duvarlar döşeme altına kadar sayıldı. Kiriş altına örülen duvar daha kısadır; statik projenin kalıp planını da yüklerseniz araç kirişleri duvarların üstüne koyup yüksekliği düzeltir. Dosyaların yüklenme sırası önemli değildir.';
     const yok = W.plans.filter(P => !P.out && P.h > 0 && !K.kat.includes(P.id) && P.rows.some(r => !r.doubt)).map(P => P.name), nerden = K.kaynak === 'ust' ? 'planın üstüne konmuş kalıp planından' : K.kaynak === 'dosya' ? 'bu dosyadaki kalıp planından' : `${K.dosya || 'statik proje'} dosyasından`;
     return `Kiriş altındaki duvar kirişin altına kadar sayıldı: ${fmt(W.kirL)} m duvarda ${fmt(W.kirM2)} m² düşüldü. Kirişler ${nerden} okundu.${yok.length ? ` Kirişi bulunamayan katlarda duvar döşeme altına kadar sayıldı: ${yok.join(', ')}.` : ''}`;
   }

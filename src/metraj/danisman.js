@@ -242,12 +242,15 @@
     // kotu yazılmamış ya da kotu tutmayan kalıp planı: aynı projede adı aynı olan başka bir kat tavanıyla eşleşmişse (ZEMİN KAT KALIP PLANI = zemin katın tavanı) o da adından eşlenir
     { const ayni = (m, p) => { const M = katAdlari(m), S = katAdlari(p); return M.length && S.length ? M.some(k => S.includes(k)) : null; }, U = eslik.filter(e => e.ust), tut = U.filter(e => ayni(e.mp.name, e.ust.p.name) === true).length, tutmaz = U.filter(e => ayni(e.mp.name, e.ust.p.name) === false).length;
       if (tut > tutmaz) for (const e of eslik) { if (e.ust) continue; for (const p of (sta.kalip && sta.kalip.plans || [])) { if (p.temel || !p.box || !ayni(e.mp.name, p.name)) continue; const h = kolonHizala(e.km.kolon, kolS(p)); if (h && h.n >= 5 && h.oran >= 0.75 && (!e.ust || h.n > e.ust.h.n)) e.ust = { p, h, addan: true }; } } }
+    // döşeme kotu yazılmamış mimari kat: adı aynı olan (ikisinde de tek plan varsa adına bakmadan) ve kolonları çok iyi oturan kalıp planı onun tavanıdır
+    { const EK = mim.kotsuzKat || [], TK = (sta.kalip && sta.kalip.plans || []).filter(p => !p.temel && p.box), mpN = (mim.plans || []).filter(p => !p.kopyaOf).length; if (EK.length && TK.length && sta !== mim) for (const mp of mim.plans || []) { const km = Number.isFinite(mp.kot) ? null : EK.find(k => k.id === (mp.kopyaOf || mp.id)); if (!km) continue; const M = katAdlari(mp.name); let ust = null;
+      for (const p of TK) { const S = katAdlari(p.name), ad = M.length && S.length ? M.some(k => S.includes(k)) : mpN === 1 && TK.length === 1 ? null : false; if (ad === false) continue; const h = kolonHizala(km.kolon, kolS(p)); if (h && h.n >= (ad ? 5 : 6) && h.oran >= (ad ? 0.75 : 0.9) && (!ust || h.n > ust.h.n)) ust = { p, h, addan: true }; } if (ust) eslik.push({ mp, sec: null, ust, km, kotsuz: true }); } }
     return { eslik, kolS };
   }
   /** mim, sta: buildModel çıktıları; turler: odaTurleri(mim). Dönüş: { es: [kat eşleri], konsol: [...], bulgu } */
   function carpraz(mim, sta, turler) {
     const B = [], es = [], KM = (mim.birlesik && mim.birlesik.kat || []), KS = (sta.birlesik && sta.birlesik.kat || []), SP = (sta.kalip && sta.kalip.plans || []).filter(p => !p.temel && p.box && p.kot !== null && p.kot !== undefined), KON = []; if (!KM.length || !SP.length) return { es, konsol: KON, bulgu: B, not: 'Kolon ya da kot bulunamadığı için iki proje üst üste konamadı.' };
-    const { eslik, kolS } = katEsle(mim, sta);
+    const { eslik: E0, kolS } = katEsle(mim, sta), eslik = E0.filter(e => !e.kotsuz);
     for (const { mp, sec, ust } of eslik) { es.push({ kat: mp.name, id: mp.id, kot: mp.kot, doseme: sec ? String(sec.p.name).split('\n')[0] : null, tavan: ust ? String(ust.p.name).split('\n')[0] : null, kolon: sec ? sec.h.n : 0 });
       const R = mim.rooms.filter(r => r.plan === mp.id && r.pts), tur = r => (turler.oda.get(r.key.replace(/#\d+$/, '')) || {}).tur;
       if (sec) { const S = sec.p.els.filter(e => e.k === 'slab' && e.pts), { dx, dy } = sec.h, m2s = p => ({ x: p.x + dx, y: p.y + dy }), s2m = p => ({ x: p.x - dx, y: p.y - dy });

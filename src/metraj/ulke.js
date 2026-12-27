@@ -150,6 +150,8 @@
     const y = R.yanak; let yanak = 0; if (y === 'ekle') yanak = yz; else if (y === 'buyuk3') yanak = A > 3 ? yz : 0; else if (y === 'karma') yanak = kalem === 'boya' && !ince ? yz : 0; return { dus, yanak }; }
   /** compute'taki KURALLAR kaydı: eski alanlar korunur, hesap ülke kaydından yapılır. */
   function motorKural(kod) { const u = V.find(x => x.kod === kod); if (!u) return null; const R = u.olcme; return { kod, ad: `${u.ad} (${R.ad})`, siva: R.siva || 0, sivaFazla: !!R.sivaFazla, fayans: R.fayans || 0, duvar: R.duvar || 0, cephe: R.sivaDis !== undefined ? R.sivaDis : R.siva || 0, supBosluk: R.sup || 0, yanakAyri: R.yanak === 'ayri' || R.yanak === 'dar', yanakDahil: R.yanak === 'dahil' || R.yanak === 'yok', not: R.not, dogru: R.dogru || 'ikincil', R }; }
-  const api = { VERI: V, dusum, motorKural, LISTE: V.map(u => ({ kod: u.kod, ad: u.ad, yerel: u.yerel, para: u.para, dil: u.dil, pazar: u.pazar })), PROFIL: P, kural, tahmin, cevir, katCoz, acCoz, sillCoz, alanCoz, kotCoz, odaCoz, paftaCoz, boyCoz, yaziCevir, cizelgeOku, kat };
+  /** Ülkenin ölçü sistemi: metrik, inc ya da iki (ikisi de kullanılıyor). Listede olmayan ülkede iki. Kaynak: her ülkenin çizim birimi (PROFIL.birim). */
+  const birimSistem = kod => { const b = (P[kod] || {}).birim; if (!b || !b.length) return 'iki'; const i = b.some(u => /^(inch|ft)$/.test(u)), m = b.some(u => !/^(inch|ft)$/.test(u)); return i && m ? 'iki' : i ? 'inc' : 'metrik'; };
+  const api = { birimSistem, VERI: V, dusum, motorKural, LISTE: V.map(u => ({ kod: u.kod, ad: u.ad, yerel: u.yerel, para: u.para, dil: u.dil, pazar: u.pazar })), PROFIL: P, kural, tahmin, cevir, katCoz, acCoz, sillCoz, alanCoz, kotCoz, odaCoz, paftaCoz, boyCoz, yaziCevir, cizelgeOku, kat };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; root.MetrajUlke = api;
 })(typeof window !== 'undefined' ? window : globalThis);

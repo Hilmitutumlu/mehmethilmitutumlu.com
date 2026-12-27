@@ -65,13 +65,15 @@
     const s = seritler(Y, A, B); Object.defineProperty(p, '_kirisSerit', { value: s, enumerable: false, configurable: true }); return s;
   }
   /** Statik projenin kirişlerini mimari katların tavanına koyar. Mimari dosyanın kendi içinde yalnız adı kalıp planı olan pafta kullanılır. eslik: danışmanın kat eşlemesi [{ mp, ust: { p, h: { dx, dy, n, oran } } }] */
-  function statikten(mim, sta, eslik, dosya) {
-    const kat = new Map(), ad = []; let n = 0, bulunan = 0; for (const { mp, ust } of eslik) { if (!ust || (sta === mim && !ust.p.title) || !(ust.h.n >= 6 && ust.h.oran >= 0.55 || ust.h.n >= 4 && ust.h.oran >= 0.9)) continue; const s = plandan(ust.p, sta.prims); if (!s.serit.length || s.bulunan < 0.5 * s.n) continue; const { dx, dy } = ust.h, g = q => ({ x: q.x - dx, y: q.y - dy });
-      kat.set(mp.id, s.serit.map(k => ({ a: g(k.a), b: g(k.b), en: k.en, h: k.h, ad: k.ad }))); ad.push({ kat: mp.name, plan: String(ust.p.name || '').split('\n')[0], n: s.n, bulunan: s.bulunan }); n += s.n; bulunan += s.bulunan; }
-    if (!kat.size) return null; const r = uygula(mim, kat, 'statik'); r.dosya = dosya || ''; r.es = ad; r.n = n; r.bulunan = bulunan; return r;
+  const statikten = (mim, sta, eslik, dosya) => dosyalardan(mim, [{ ad: dosya || '', model: sta, eslik }]);
+  /** Kirişler birden çok statik dosyada olabilir (blok blok ya da kat kat ayrı dosya): her kat, kolonları en çok oturan plandan alır. L: [{ ad, model, eslik }] */
+  function dosyalardan(mim, L) {
+    const kat = new Map(), son = new Map(); for (const { ad, id, model: sta, eslik } of L) for (const { mp, ust } of eslik) { if (!ust || (sta === mim && !ust.p.title) || !(ust.h.n >= 6 && ust.h.oran >= 0.55 || ust.h.n >= 4 && ust.h.oran >= 0.9)) continue; const e = son.get(mp.id); if (e && e.n * e.oran >= ust.h.n * ust.h.oran - 1e-9) continue; const s = plandan(ust.p, sta.prims); if (!s.serit.length || s.bulunan < 0.5 * s.n) continue; const { dx, dy } = ust.h, g = q => ({ x: q.x - dx, y: q.y - dy });
+      kat.set(mp.id, s.serit.map(k => ({ a: g(k.a), b: g(k.b), en: k.en, h: k.h, ad: k.ad }))); son.set(mp.id, { n: ust.h.n, oran: ust.h.oran, kat: mp.name, plan: String(ust.p.name || '').split('\n')[0], dosya: ad || '', id: id || ad || '', y: s.n, bulunan: s.bulunan }); }
+    if (!kat.size) return null; const es = [...son.values()], r = uygula(mim, kat, 'statik'); r.dosya = [...new Set(es.map(e => e.dosya))].filter(Boolean).join(' ve '); r.es = es.map(e => ({ kat: e.kat, plan: e.plan, n: e.y, bulunan: e.bulunan, dosya: e.dosya, id: e.id })); r.n = es.reduce((t, e) => t + e.y, 0); r.bulunan = es.reduce((t, e) => t + e.bulunan, 0); return r;
   }
 
-  const api = { seritler, ustunde, uygula, yenile, plandan, statikten };
+  const api = { seritler, ustunde, uygula, yenile, plandan, statikten, dosyalardan };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajKiris = api;
 })(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis);
