@@ -63,7 +63,7 @@
     for (const c of C) { if (c.s0 - s > az) bos.push([s, c.s0]); if (c.s1 > s) { varL += c.s1 - Math.max(s, c.s0); s = c.s1; } }
     if (L - s > az) bos.push([s, L]);
     const n = q => ({ x: y.a.x + ux * q, y: y.a.y + uy * q });
-    return { var: varL, ekle: bos.map(([p, q]) => parca(n(p), n(q), y.t, y.yan, { layer: y.layer, plan: y.plan, mat: y.mat })) };
+    return { var: varL, ekle: bos.map(([p, q]) => parca(n(p), n(q), y.t, y.yan, { layer: y.layer, plan: y.plan, mat: y.mat, grup: y.grup })) };
   }
   /** Elle duvarları modele ekler: eksik boy model.walls'a girer, kat atanır, duvarı bulunamamış kapı ve pencere yeni duvara bağlanır.
    *  Tek çizimle gösterilen tekrar katlarda (1.-4. kat planı, plan.kopyaOf) duvar her kata ayrı girer; çakışma yalnız aynı katın içinde aranır.

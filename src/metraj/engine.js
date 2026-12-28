@@ -246,7 +246,7 @@
     const Y = !statik && K ? D.yasal(mim.model, T, o.ayar) : !statik && UV ? D.yasalUlke(mim.model, T, UV, o.ayar) : null, C2 = !statik ? D.cizim(mim.model, T) : null, M = !statik ? D.metraj(mim.model, T, o.ayar) : null;
     const tut = X && !X.not, bulgu = (tut ? sade(X.bulgu, 'iki') : []).concat(D.malzemeler && sta && sta.model !== mim.model ? sade(mzSuz(D.malzemeler(mim.model, sta.model)), 'iki') : [], C2 ? sade(mzSuz(C2.bulgu), 'cizim') : [], Y ? sade(Y.bulgu, 'yasal') : []).sort((a, b) => b.onem - a.onem);
     const kural = {}; for (const b of bulgu) if (b.kural && !kural[b.kural]) { const k = D.kural(b.kural); kural[b.kural] = { durum: k.durum || '', madde: k.madde || '', kaynak: ((K || {}).kaynaklar || {})[k.kaynak] ? K.kaynaklar[k.kaynak].ad : '' }; }
-    return { bulgu, kural, toplam: M ? M.toplam : [], statik, mimari: mim.ad, statikAd: sta ? sta.ad : '', capraz: X ? (tut ? X.es.filter(e => e.doseme || e.tavan).length : -1) : 0, sayim: Y && Y.asKat !== undefined ? { konut: Y.konut, kat: Y.asKat, asansor: Y.asansor } : null, ulke: K ? o.ulke : '', ulkeOzet: !!UV, sure: Date.now() - t0 };
+    return { bulgu, kural, toplam: M ? M.toplam : [], statik, mimari: mim.ad, statikAd: sta ? sta.ad : '', capraz: X ? (tut ? X.es.filter(e => e.doseme || e.tavan).length : -1) : 0, sayim: Y && Y.asKat !== undefined ? { konut: Y.konut, kat: Y.asKat, asansor: Y.asansor, uyum: Y.uyum || [] } : null, ulke: K ? o.ulke : '', ulkeOzet: !!UV, sure: Date.now() - t0 };
   }
 
   /** Sayfaya gönderilecek hafif model: şekil noktaları ve ham öğeler çıkarılır.
