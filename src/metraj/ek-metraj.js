@@ -112,7 +112,7 @@
 
     // ---------------- merdiven ----------------
     { const kopya = new Map(); for (const p of plans) if (p.kopyaOf) kopya.set(p.kopyaOf, (kopya.get(p.kopyaOf) || 1) + 1);
-      const M = (model.merdivenler || []).filter(m => m.st && (m.no >= 3 || /MERDIVEN/.test(nr(m.odaAd))) && !/ASANSOR/.test(nr(m.odaAd)) && m.rihtN >= 3); let L = 0, B = 0; const fm = [];
+      const M = (model.merdivenler || []).filter(m => !m.inis && m.st && (m.no >= 3 || /MERDIVEN/.test(nr(m.odaAd))) && !/ASANSOR/.test(nr(m.odaAd)) && m.rihtN >= 3); let L = 0, B = 0; const fm = [];
       for (const m of M) { const p = planOf(m.plan) || {}, n = m.rihtN, r = m.riht || (p.H > 0 && m.katA ? p.H / n : 0.17), b = m.genislik || a.basamakEn, k = kopya.get(m.plan) || 1, boy = n * Math.hypot(b, r); L += boy * k; B += n * (m.en > 2.4 ? m.en / 2 : m.en || 1.2) * k; fm.push(`${m.odaAd || p.name} ${n} rıht${k > 1 ? ' × ' + k + ' kat' : ''}`); }
       ek('Merdiven', 'Merdiven korkuluğu', 'm', L, `Σ rıht sayısı × basamak eğik boyu: ${fm.join(', ')}`, { tahmin: true, not: 'sahanlık dönüşleri ve son kat galeri korkuluğu ayrıca eklenir; iki yanı duvar olan kolda yalnız küpeşte' });
       ek('Merdiven', 'Merdiven basamağı kaplaması', 'm', B, 'Σ rıht sayısı × kol genişliği', { poz: '15.410.1311', tahmin: true, not: 'boy, süpürgelikten basamak ucuna kadardır' }); }

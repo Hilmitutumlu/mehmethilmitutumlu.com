@@ -99,7 +99,7 @@
     document.querySelectorAll('[data-k]').forEach(e => { const v = s[e.dataset.k]; if (v != null) e.textContent = v; });
     document.querySelectorAll('img[data-img]').forEach(e => { e.src = 'gorsel/' + e.dataset.img + '-' + d + '.png'; });
     document.querySelectorAll('a[data-a]').forEach(e => { e.href = 'gorsel/' + e.dataset.a + '-' + d + '.png'; });
-    document.title = BASLIK[d] || BASLIK.tr;
+    document.title = /(^|\.)quantiroom\.com$/.test(location.hostname) ? 'Quantiroom' : BASLIK[d] || BASLIK.tr;
     // aracın kendisi de aynı dilde açılsın
     try { localStorage.setItem('metraj.dil', d); } catch (_) { /* yok */ }
     sec.value = d;

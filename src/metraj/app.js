@@ -579,7 +579,7 @@
     return new Promise(resolve => {
       const dlg = $('#yukseklikSor'), inp = $('#soruH'), m = $('#soruMsg');
       $('#soruNot').textContent = missingPlans && missingPlans.length
-        ? `Şu paftalarda kat kotu bulunamadı: ${missingPlans.join(', ')}. Bunlar için kat yüksekliğini (döşeme üstünden bir üst döşemenin üstüne) yazın; duvar yüksekliği bundan döşeme kalınlığı düşülerek bulunur.`
+        ? `Şu paftalarda kat kotu bulunamadı: ${missingPlans.slice(0, 8).join(', ')}${missingPlans.length > 8 ? ` ve ${missingPlans.length - 8} pafta daha` : ''}. Bunlar için kat yüksekliğini (döşeme üstünden bir üst döşemenin üstüne) yazın; duvar yüksekliği bundan döşeme kalınlığı düşülerek bulunur.`
         : 'Çizimde kat kotları bulunamadı. Döşeme üstünden bir üst döşemenin üstüne kat yüksekliğini yazın; duvar yüksekliği bundan döşeme kalınlığı düşülerek bulunur. Farklı yükseklikteki kat ya da odaları sonra tek tek değiştirebilirsiniz.';
       const last = localStorage.getItem(LS + 'H');
       inp.value = last ? fmtIn(parseNum(last)) : '';
@@ -2412,7 +2412,7 @@
     let alan = 0, daire = 0, asn = 0; for (const p of pl) {
       const R = od[p.id] || []; if (!R.length) continue; const k = K && K.plans.find(q => q.id === (p.kopyaOf || p.id)), ic = R.reduce((a, r) => a + (r.area || 0), 0), a = k && k.gross > ic * 0.9 ? k.gross : ic * 1.18;
       alan += a; daire += R.filter(r => /MUTFAK/.test(duzAd(r.name || r.autoName)) && !/OFIS|DOLAP/.test(duzAd(r.name || r.autoName))).length;
-      const b = bl.get(p.blok || '') || { a: [], asn: 0 }; b.a.push(a); b.asn = Math.max(b.asn, res.rooms.filter(r => r.plan === p.id && (r.boslukTur === 'asansor' || r.bosluk === 'asansor' || (/ASANSOR/.test(duzAd(r.name || r.autoName)) && !/MAK|HOL/.test(duzAd(r.name || r.autoName)) && r.area < 14))).length); bl.set(p.blok || '', b);
+      const b = bl.get(p.blok || '') || { a: [], asn: 0 }; b.a.push(a); b.asn = Math.max(b.asn, res.rooms.filter(r => r.plan === p.id && (r.boslukTur === 'asansor' || r.bosluk === 'asansor' || (/ASANSOR/.test(duzAd(r.name || r.autoName)) && !/MAK(?!INE ?DAIRESIZ)|HOL/.test(duzAd(r.name || r.autoName)) && r.area < 14))).length); bl.set(p.blok || '', b);
     }
     let taban = 0, kat = 0; for (const b of bl.values()) { const x = Math.max(...b.a); taban += x; kat = Math.max(kat, b.a.filter(v => v >= 0.25 * x).length); asn += b.asn; }
     if (!alan && res.kalip && res.kalip.totals) { const d = res.kalip.totals.find(t => /^Döşeme/.test(t.tip)); if (d && d.beton > 0) { alan = d.beton / (S.t > 0.05 ? S.t : 0.15) * 1.1; kat = Math.max(1, (res.kalip.plans || []).length); } }

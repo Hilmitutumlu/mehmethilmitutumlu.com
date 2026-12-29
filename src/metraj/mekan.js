@@ -486,6 +486,10 @@
         const r = /(\d{1,2})\s*[\/x*]\s*(\d{2}(?:[.,]\d+)?)\s*[\/x*]\s*(\d{2}(?:[.,]\d+)?)/i.exec(t.t); if (r) { const v = [r[2], r[3]].map(x => parseFloat(x.replace(',', '.'))), k1 = Math.min(...v), k2 = Math.max(...v); if (+r[1] >= 3 && +r[1] <= 45 && k1 >= 12 && k1 <= 21 && k2 >= 22 && k2 <= 40) { rN = +r[1]; rh = k1 / 100; be = k2 / 100; } } }
       let yonBelli = false; if (no.length >= 3) { const mi = no.reduce((q, e) => q + e.i, 0) / no.length, mn = no.reduce((q, e) => q + e.n, 0) / no.length, c = no.reduce((q, e) => q + (e.i - mi) * (e.n - mn), 0); if (Math.abs(c) > 0.5) { yonBelli = true; if (c < 0) S = S.slice().reverse(); } }
       if (!yonBelli) { const u0 = S[0].m, u1 = S[S.length - 1].m, dn = (o.daire || []).filter(d => d.r >= 0.02 && d.r <= 0.15 && icK(d.c)); let a = 9, b = 9; for (const d of dn) { a = Math.min(a, uz(d.c, u0)); b = Math.min(b, uz(d.c, u1)); } if (Math.min(a, b) < 0.8 && Math.abs(a - b) > 0.3) { yonBelli = true; if (b < a) S = S.slice().reverse(); } }
+      // kırık çizgi (planın kesildiği yer) basamak sanılmışsa yerine iki komşusunun ortasındaki basamak gelir
+      { const ar = []; for (let i = 0; i + 1 < S.length; i++) if (aci(S[i], S[i + 1]) < 0.04) { const d = Math.abs(dik(S[i], S[i + 1])); if (d > 0.19 && d < 0.4) ar.push(d); } const g0 = ar.length > 2 ? ar.sort((p, q) => p - q)[ar.length >> 1] : 0;
+        if (g0) S = S.flatMap((q, i) => { const p = S[i - 1], r = S[i + 1]; if (!p || !r || aci(p, r) > 0.03 || Math.abs(boy(p, r)) > 0.25 || Math.abs(p.L - r.L) > 0.25 * p.L) return [q]; const d = Math.abs(dik(p, r)), k = Math.round(d / g0); if (k < 2 || k > 4 || Math.abs(d - k * g0) > 0.06 || (aci(p, q) < 0.04 && Math.abs(Math.abs(dik(p, q)) / g0 - Math.round(Math.abs(dik(p, q)) / g0)) < 0.15)) return [q];
+          const ters = uz(p.a, r.a) > uz(p.a, r.b), A = ters ? r.b : r.a, B = ters ? r.a : r.b, N = []; for (let t = 1; t < k; t++) { const a = { x: p.a.x + (A.x - p.a.x) * t / k, y: p.a.y + (A.y - p.a.y) * t / k }, b = { x: p.b.x + (B.x - p.b.x) * t / k, y: p.b.y + (B.y - p.b.y) * t / k }; N.push(Object.assign({}, q, { a, b, L: uz(a, b), t: p.t, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, orta: true })); } return N; }); }
       // uçları aynı yana getir: art arda gelen çizgilerin aynı uçları birbirine yakındır
       const P = []; S.forEach((q, i) => { let a = q.a, b = q.b; if (i) { const p = P[i - 1], pa = S[i - 1].m, tx = q.m.x - pa.x, ty = q.m.y - pa.y; /* yürüyüş yönünün solu hep a olur */ const sol = (a.x - b.x) * -ty + (a.y - b.y) * tx; if (uz(p.a, a) + uz(p.b, b) > uz(p.a, b) + uz(p.b, a) + 0.05) [a, b] = [b, a]; else if (Math.abs(uz(p.a, a) + uz(p.b, b) - uz(p.a, b) - uz(p.b, a)) <= 0.05 && sol < 0) [a, b] = [b, a]; } P.push({ a, b, m: q.m, L: q.L }); });
       const bas = []; for (let i = 0; i + 1 < P.length; i++) { const p = P[i], q = P[i + 1], onc = i ? P[i - 1].m : { x: 2 * p.m.x - q.m.x, y: 2 * p.m.y - q.m.y }; const Q = [p.a, p.b]; const d = uz(p.m, q.m), ek = (A, B) => { // dönüşte dış köşe
@@ -1008,7 +1012,7 @@
   /** Mekânın içindeki çizimlerden kanıt toplar: eşya blokları (ad ya da biçim), basamaklar, çapraz çizgiler, tezgâh, yatak. */
   /** Adı boşluk olan mekân (döşemesi, tavanı yapılmaz): hava boşluğu, şaft, baca, asansör kuyusu. "Asansör holü", "şaft odası" boşluk değildir. */
   function boslukTuru(ad, kod) {
-    let n = Y.norm(String(ad || '')); if (kod) n = n.replace(Y.norm(String(kod)), ''); n = n.replace(/[^A-Z0-9. ]/g, ' ').replace(/\s+/g, ' ').trim();
+    let n = Y.norm(String(ad || '')); if (kod) n = n.replace(Y.norm(String(kod)), ''); n = n.replace(/[^A-Z0-9. ]/g, ' ').replace(/MAKIN[AE] ?DAIRESIZ/, ' ').replace(/\s+/g, ' ').trim(); // makine dairesiz asansör kuyunun kendisidir, makine dairesi değil
     if (!n || /HOL|ODA|DAIRE|MAKINE|KORIDOR|ONU|MERDIVEN|SAHANLIK/.test(n)) return null;
     if (/^(ENGELLI |HASTA |YUK |SEDYE |SERVIS )?(ASANSOR|ASN\.?|LIFT)( KUYUSU| BOSLUGU| KABINI)?( ?\d{1,2})?$/.test(n)) return 'asansor';
     if (/^(HAVA|HAVALANDIRMA|AYDINLIK|GALERI|ISIK) ?(BOSLUGU|BOS\.?|BOSL\.?|B\.?)?( ?\d{1,2})?$|^H\.? ?B\.?( ?\d{1,2})?$|^AYDINLIK$|^ISIKLIK$/.test(n)) return 'havabosluk';
@@ -1139,7 +1143,7 @@
     for (const t in P) sec.push([t, P[t]]); sec.sort((a, b) => b[1] - a[1]);
     if (o.area > 90 && /^(mutfak|yatak|islak|depo)$/.test(sec[0][0])) { const i = sec.findIndex(q => q[0] === 'oda'); if (i > 0) sec.unshift(sec.splice(i, 1)[0]); } // 90 m²'den büyük yer, köşesinde ocak çizili diye mutfak değildir
     const [t, p] = sec[0], p2 = sec[1] ? sec[1][1] : 0; let ad = TUR_AD[t];
-    if (t === 'islak') ad = du || (k.vit && (k.vit.dus || k.vit.kuvet)) || o.area >= 3.2 ? 'Banyo' : kl || (k.vit && k.vit.klozet) ? 'WC' : 'Lavabo'; if (t === 'salon' && P.mutfak > 3) ad = 'Salon ve mutfak'; if (t === 'merdiven' && o.kapi >= 3 && o.area > 14) ad = 'Merdiven ve kat holü';
+    if (t === 'islak') ad = !du && o.area < 1.8 && (kl || (k.vit && k.vit.klozet)) ? 'WC' : du || (k.vit && (k.vit.dus || k.vit.kuvet)) || o.area >= 3.2 ? 'Banyo' : kl || (k.vit && k.vit.klozet) ? 'WC' : 'Lavabo'; if (t === 'salon' && P.mutfak > 3) ad = 'Salon ve mutfak'; if (t === 'merdiven' && o.kapi >= 3 && o.area > 14) ad = 'Merdiven ve kat holü';
     const kanit = (N[t] || []).slice(0, 3); if (t !== 'hol' && t !== 'oda' && t !== 'havabosluk' && t !== 'saft') kanit.push(kapiNot); if (!kanit.length) kanit.push(kapiNot, penNot);
     return { tur: t, ad, guven: +Math.max(0.3, Math.min(0.95, 0.35 + p * 0.06 + (p - p2) * 0.05)).toFixed(2), kanit, puan: P };
   }

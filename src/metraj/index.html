@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metraj Aracı · Mehmet Hilmi Tutumlu</title>
 <meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
-<link rel="stylesheet" href="style.css?v=202612290939">
-<script>document.documentElement.className = 'kilitli';</script>
+<link rel="stylesheet" href="style.css?v=202612291150">
+<script>document.documentElement.className = 'kilitli'; if (/(^|\.)quantiroom\.com$/.test(location.hostname)) { document.title = 'Quantiroom'; document.documentElement.classList.add('qr'); }</script>
 </head>
 <body>
 <header class="top">
@@ -233,7 +233,7 @@
 
     <section class="card hidden" id="gezKart">
       <h2><span class="step">3b</span> 3 boyutlu gezinti <small>okunan katların içinde yürüyün</small></h2>
-      <p class="hint">Bina, aracın ölçtüğü odalardan kurulur; her odanın duvarı ayrı renktir. Bir renk yanlış yere taşıyorsa o oda yanlış okunmuştur. Kırmızı yerlerde duvar çizgisi kapanmıyor ya da alan hiçbir odaya girmiyor; turuncu yerlerde iki oda arasında duvar yok.</p>
+      <p class="hint">Bina, aracın ölçtüğü odalardan kurulur; yüzeyler metrajda sayıldıkları malzemenin renginde ve dokusundadır: boya, seramik, mermer, denizlik her odada aynıdır. Pembe taralı yüzey hiçbir kaleme sayılmamıştır. Malzemeler düğmesi oda renklerine döner; bir renk yanlış yere taşıyorsa o oda yanlış okunmuştur. Kırmızı yerlerde duvar çizgisi kapanmıyor ya da alan hiçbir odaya girmiyor; turuncu yerlerde iki oda arasında duvar yok.</p>
       <p><button type="button" class="btn primary" id="gezAc">İçinde gez</button></p>
       <div id="gez"></div>
       <p class="hint hidden" id="duzOzet"></p>
@@ -404,7 +404,7 @@
 </dialog>
 
 <footer class="wrap foot">
-  <p><a href="/yardimci-programlar/">← Yardımcı Programlar</a></p>
+  <p class="kisisel"><a href="/yardimci-programlar/">← Yardımcı Programlar</a></p>
   <p>Hesaplar yaklaşıktır ve çizimin doğruluğuna bağlıdır; ihale ve hakediş öncesi kontrol edin. DWG okuma <a href="https://github.com/mlightcad/libredwg-web">libredwg-web</a> (LibreDWG, GPL-3.0) ile yapılır.</p>
 </footer>
 
@@ -413,41 +413,41 @@
   <p id="turMetin"></p>
   <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
 </div>
-<script src="i18n.js?v=202612290939"></script>
-<script src="i18n-ek.js?v=202612290939"></script>
-<script src="dxf.js?v=202612290939"></script>
-<script src="tesisat.js?v=202612290939"></script>
-<script src="mekan.js?v=202612290939"></script>
-<script src="donati-ozet.js?v=202612290939"></script>
-<script src="birlesik.js?v=202612290939"></script>
-<script src="cati.js?v=202612290939"></script>
-<script src="kiris.js?v=202612290939"></script>
-<script src="demir-tekrar.js?v=202612290939"></script>
-<script src="ek-metraj.js?v=202612290939"></script>
-<script src="malzeme.js?v=202612290939"></script>
-<script src="demir-kesim.js?v=202612290939"></script>
-<script src="kesif.js?v=202612290939"></script>
-<script src="sarfiyat.js?v=202612290939"></script>
-<script src="cetvel-oku.js?v=202612290939"></script>
-<script src="yasal-tr.js?v=202612290939"></script>
-<script src="yasal-liste.js?v=202612290939"></script>
-<script src="ulke-veri.js?v=202612290939"></script>
-<script src="sozluk.js?v=202612290939"></script>
-<script src="ulke.js?v=202612290939"></script>
-<script src="core.js?v=202612290939"></script>
-<script src="uc-nokta.js?v=202612290939"></script>
-<script src="danisman.js?v=202612290939"></script>
-<script src="kural-tr.js?v=202612290939"></script>
-<script src="atif-tr.js?v=202612290939"></script>
-<script src="fiyat-tr.js?v=202612290939"></script>
-<script src="engine.js?v=202612290939"></script>
-<script src="xlsx.js?v=202612290939"></script>
-<script src="duzelt.js?v=202612290939"></script>
-<script src="gez.js?v=202612290939"></script>
-<script src="bekleme.js?v=202612290939"></script>
-<script src="app.js?v=202612290939"></script>
-<script src="supabase-ayar.js?v=202612290939"></script>
-<script src="hesap.js?v=202612290939"></script>
-<script src="giris.js?v=202612290939"></script>
+<script src="i18n.js?v=202612291150"></script>
+<script src="i18n-ek.js?v=202612291150"></script>
+<script src="dxf.js?v=202612291150"></script>
+<script src="tesisat.js?v=202612291150"></script>
+<script src="mekan.js?v=202612291150"></script>
+<script src="donati-ozet.js?v=202612291150"></script>
+<script src="birlesik.js?v=202612291150"></script>
+<script src="cati.js?v=202612291150"></script>
+<script src="kiris.js?v=202612291150"></script>
+<script src="demir-tekrar.js?v=202612291150"></script>
+<script src="ek-metraj.js?v=202612291150"></script>
+<script src="malzeme.js?v=202612291150"></script>
+<script src="demir-kesim.js?v=202612291150"></script>
+<script src="kesif.js?v=202612291150"></script>
+<script src="sarfiyat.js?v=202612291150"></script>
+<script src="cetvel-oku.js?v=202612291150"></script>
+<script src="yasal-tr.js?v=202612291150"></script>
+<script src="yasal-liste.js?v=202612291150"></script>
+<script src="ulke-veri.js?v=202612291150"></script>
+<script src="sozluk.js?v=202612291150"></script>
+<script src="ulke.js?v=202612291150"></script>
+<script src="core.js?v=202612291150"></script>
+<script src="uc-nokta.js?v=202612291150"></script>
+<script src="danisman.js?v=202612291150"></script>
+<script src="kural-tr.js?v=202612291150"></script>
+<script src="atif-tr.js?v=202612291150"></script>
+<script src="fiyat-tr.js?v=202612291150"></script>
+<script src="engine.js?v=202612291150"></script>
+<script src="xlsx.js?v=202612291150"></script>
+<script src="duzelt.js?v=202612291150"></script>
+<script src="gez.js?v=202612291150"></script>
+<script src="bekleme.js?v=202612291150"></script>
+<script src="app.js?v=202612291150"></script>
+<script src="supabase-ayar.js?v=202612291150"></script>
+<script src="hesap.js?v=202612291150"></script>
+<script src="giris.js?v=202612291150"></script>
 </body>
 </html>
