@@ -30,6 +30,9 @@
   fileIn.addEventListener('change', () => { const fs = [...fileIn.files]; fileIn.value = ''; if (fs.length) kuyrugaEkle(fs); });
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  // yönetim listesinden açılan kayıtlı proje (giris.js)
+  document.addEventListener('metraj:ac', e => { kuyrugaEkle(e.detail.dosyalar); if (S.ulkeSecili) $('#girisKart').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  let ulkeBekleyen = null; // ülke seçilmeden açılmak istenen dosya, ülke seçilince açılır
   drop.addEventListener('drop', e => { const fs = [...e.dataTransfer.files]; if (fs.length) kuyrugaEkle(fs); });
   // ---------------- birden çok dosya: önce hepsinin türüne bakılır, sonra birbirine yarayan sırayla okunur (statik önce, mimari sonda) ----------------
   // Hangi dosyanın hangisiyle aynı bina olduğuna ad ya da sıra değil, kolonların üst üste gelmesi karar verir. Mimari önce okunmuşsa ve sonradan gelen statik
@@ -39,7 +42,7 @@
   const TURLER = [['', 'Kendiliğinden'], ['mimari', 'Mimari'], ['statik', 'Statik'], ['mekanik', 'Mekanik tesisat'], ['elektrik', 'Elektrik'], ['vaziyet', 'Vaziyet, peyzaj']];
   const TANI_DXF = 250 * 1048576, TANI_DWG = 25 * 1048576; // bundan büyük çizimde tür ayrıca aranmaz, adına bakılır ve bir kez okunur
   function kuyrugaEkle(files) {
-    if (!S.ulkeSecili) { ulkeSor(); return; }
+    if (!S.ulkeSecili) { ulkeBekleyen = [...files]; ulkeSor(); return; }
     for (const f of files) { const id = KIMLIK(f); let k = TOPLU.liste.find(x => x.id === id); if (!k) TOPLU.liste.push(k = { id, no: TOPLU.liste.length }); Object.assign(k, { file: f, ad: f.name, durum: 'sırada', on: null, denendi: null }); if (!TOPLU.kuyruk.includes(k)) TOPLU.kuyruk.push(k); }
     topluCiz(); kuyrukIsle();
   }
@@ -547,6 +550,7 @@
   /** Ülke değişince açık çizim yeniden okunur: yazılar, kapı ölçüleri ve kurallar o ülkeye göre çözülür. Elle yapılan düzeltmeler dosyayla birlikte saklıdır. */
   async function ulkeSec(k) {
     if (!ulkeVar(k)) return; S.ulkeSecili = k; try { localStorage.setItem(LS + 'ulke', k); } catch (_) { /* yok */ } ulkeCiz(false);
+    if (ulkeBekleyen) { const f = ulkeBekleyen; ulkeBekleyen = null; kuyrugaEkle(f); }
     if (S.kural && S.kural !== 'oto' && S.ulke !== k) { S.kural = 'oto'; localStorage.setItem(LS + 'kural', 'oto'); }
     if (S.model && S.sonReq && S.ulke !== k) { save(); await openInput(Object.assign({}, S.sonReq, { ulke: k })); }
   }
@@ -2427,7 +2431,7 @@
       const b = bl.get(p.blok || '') || { a: [], asn: 0 }; b.a.push(a); b.asn = Math.max(b.asn, res.rooms.filter(r => r.plan === p.id && (r.boslukTur === 'asansor' || r.bosluk === 'asansor' || (/ASANSOR/.test(duzAd(r.name || r.autoName)) && !/MAK(?!INE ?DAIRESIZ)|HOL/.test(duzAd(r.name || r.autoName)) && r.area < 14))).length); bl.set(p.blok || '', b);
     }
     let taban = 0, kat = 0; for (const b of bl.values()) { const x = Math.max(...b.a); taban += x; kat = Math.max(kat, b.a.filter(v => v >= 0.25 * x).length); asn += b.asn; }
-    if (!alan && res.kalip && res.kalip.totals) { const d = res.kalip.totals.find(t => /^Döşeme/.test(t.tip)); if (d && d.beton > 0) { alan = d.beton / (S.t > 0.05 ? S.t : 0.15) * 1.1; kat = Math.max(1, (res.kalip.plans || []).length); } }
+    if (!alan && res.kalip && res.kalip.totals) { const d = res.kalip.totals.find(t => /^Döşeme/.test(t.tip)), sb = (res.kalip.katlar || []).filter(k => /SU ?BASMAN/.test(duzAd(k.kat))).reduce((t, k) => t + (((k.tipler || []).find(q => q.tip === 'Döşeme') || {}).beton || 0), 0), dB = d ? (d.beton > sb + 0.01 ? d.beton - sb : d.beton) : 0; /* su basman döşemesi inşaat alanına katılan ayrı bir kat değildir */ if (dB > 0) { alan = dB / (S.t > 0.05 ? S.t : 0.15) * 1.1; kat = Math.max(1, (res.kalip.plans || []).length); } }
     return { alan, taban, kat: kat || 1, daire, asansor: { adet: asn, durak: kat } };
   }
   function butceCalc(C2) {
@@ -2715,7 +2719,7 @@
     odaRows.filterEnd = odaRows.length;
     if (odaRows.length > 1) acikla(odaRows, 9, [
       `Her odanın ilk (kalın) satırında oda alanı, kat yüksekliği, bu yüksekliğin nereden alındığı (çizimdeki kat kotları ya da sizin girdiğiniz değer) ve duvar yüksekliği yazar. Duvar yüksekliği = kat yüksekliği − döşeme kalınlığı (${fmt(S.t)} m). Oda alanı iç yüzden iç yüze net alandır; sıva payı düşülmez.`,
-      `Zemin alanı döşeme kaplaması (seramik, parke, şap, beton yüzey) için kullanılır. Merdiven basamaklarının kapladığı yer zemine girmez; o alan Merdiven tablosundaki basamak kaplamasındadır. Tavan alanı zemin alanına eşit alınır ve tavan sıvası, boyası ya da asma tavan için kullanılır. Kirişli tavanda kiriş yanakları bu alana girmez; Kalıp planı sayfasındaki kiriş ölçülerinden ayrıca ekleyin.`,
+      `Zemin alanı döşeme kaplaması (seramik, parke, şap, beton yüzey) için kullanılır. Merdiven basamaklarının kapladığı yer zemine girmez; o alan Merdiven tablosundaki basamak kaplamasındadır. En alt katta merdiven kolunun altında kalan döşeme girer. Tavan alanı zemin alanına eşit alınır ve tavan sıvası, boyası ya da asma tavan için kullanılır. Kirişli tavanda kiriş yanakları bu alana girmez; Kalıp planı sayfasındaki kiriş ölçülerinden ayrıca ekleyin.`,
       `Oda çevresi, odanın iç kenarlarının toplam uzunluğudur (mtül). Duvar alanı, brüt = oda çevresi × duvar yüksekliği; kapı ve pencereler düşülmemiş alandır.`,
       `Boşluk düşümü (−) odadaki kapı ve pencerelerin genişlik × yükseklik toplamıdır. Not sütununda hangi kapı ve pencerelerin (kod ve ölçüleriyle) düşüldüğü yazar. İki odaya açılan kapı iki odadan da düşülür, çünkü duvarın iki yüzü de ayrı ayrı sıvanır. Kapı yüksekliği etiketten okunamazsa ${fmt(S.doorH)} m, pencere yüksekliği okunamazsa ${fmt(S.winH)} m alınır.`,
       `Boşluk yanakları (+) kapı ve pencere açıklıklarının iç yüzleridir; her boşlukta iki yan ve üst alınır (yanak alanı = (2 × yükseklik + genişlik) × derinlik). ` + (S.yanakDuvar ? `Derinlik çizimden ölçüldü: kapıda duvar kalınlığının yarısı (yanağın öbür yarısı komşu odaya düşer), pencerede oda yüzünden doğrama çizgisine kadar. Duvarı bulunamayan boşlukta ${fmt(S.yanak)} m alındı.` : `Derinlik bütün boşluklarda sabit ${fmt(S.yanak)} m alındı.`),

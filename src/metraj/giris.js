@@ -90,7 +90,8 @@
   }
   function sirala(is) { if (!is.sirada) { is.sirada = true; kuyruk.push(is); } isle(); }
   const anlik = () => { try { return window.__metrajKayit ? window.__metrajKayit() : null; } catch (e) { console.warn(e); return null; } };
-  document.addEventListener('metraj:dosya', e => { const f = e.detail.dosya; clearTimeout(zaman); etkin = isler.get(f); if (!etkin) isler.set(f, etkin = { dosya: f, sonuc: null, hata: null }); dYaz(''); });
+  const kayittan = new WeakSet(); // yönetim listesinden açılan kayıt yeniden kaydedilmez
+  document.addEventListener('metraj:dosya', e => { const f = e.detail.dosya; clearTimeout(zaman); if (kayittan.has(f)) { etkin = null; dYaz('Kayıtlı proje açıldı, yeniden kaydedilmez.'); return; } etkin = isler.get(f); if (!etkin) isler.set(f, etkin = { dosya: f, sonuc: null, hata: null }); dYaz(''); });
   document.addEventListener('metraj:hesaplandi', e => { if (!etkin || etkin.dosya.name !== e.detail.ad) return; etkin.sonuc = anlik(); etkin.hata = null; sirala(etkin); });
   document.addEventListener('metraj:okunamadi', e => { if (!etkin) return; etkin.hata = String(e.detail.metin || 'okunamadı'); sirala(etkin); });
   // kullanıcı düzeltme yaptıkça (kat yüksekliği, katman rolü, oda adı) son hâli de kaydedilir
@@ -100,7 +101,7 @@
   // ---------------- yarım kalan açılış: sekme hesap bitmeden çökerse kayıt hiç başlamaz; dosya seçilince iz bırakılır, bitince silinir, kalan iz sonraki girişte bildirilir ----------------
   const IZ = 'metraj.iz.', SEKME = (() => { try { let k = sessionStorage.getItem('metraj.sekme'); if (!k) sessionStorage.setItem('metraj.sekme', k = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)); return k; } catch (_) { return null; } })();
   const izSil = () => { if (SEKME) yazS(IZ + SEKME, null); };
-  document.addEventListener('metraj:dosya', e => { const f = e.detail.dosya; if (SEKME) yazS(IZ + SEKME, JSON.stringify({ ad: f.name, boyut: f.size, an: Date.now(), surum: SURUM })); });
+  document.addEventListener('metraj:dosya', e => { const f = e.detail.dosya; if (SEKME && !kayittan.has(f)) yazS(IZ + SEKME, JSON.stringify({ ad: f.name, boyut: f.size, an: Date.now(), surum: SURUM })); });
   for (const ad of ['hesaplandi', 'okunamadi', 'ornek']) document.addEventListener('metraj:' + ad, izSil);
   window.addEventListener('pagehide', izSil); // sayfayı kullanıcı kapattı ya da yeniledi: çökme değil
   async function izBildir() {
@@ -123,7 +124,7 @@
     $('#yonKayit').checked = L.ayar.kayit_acik; $('#yonYer').textContent = `${fmt(L.toplam, 0)} kayıt · alan ${mb(L.yer.db)} / ${mb(L.yer.tavan)}${L.yer.db > 0.85 * L.yer.tavan ? ' · dolmak üzere, dolunca çizimler saklanmaz' : ''}`;
     const bas = '<thead><tr><th>Tarih</th><th>Dosya</th><th>Yükleyen</th><th class="n">Boyut</th><th>Sonuç</th><th></th></tr></thead>';
     $('#yonListe').innerHTML = L.kayitlar.length ? bas + '<tbody>' + L.kayitlar.map((k, i) => { const o = k.ozet || {}, s = k.hata ? 'Okunamadı: ' + k.hata : [o.tur, o.oda ? o.oda + ' oda' : '', o.hata !== undefined ? o.hata + ' kontrol noktası' : ''].filter(Boolean).join(' · ') || 'sonuç gelmedi';
-      return `<tr><td>${tarih(k.olusturma)}</td><td>${kac(k.ad)}</td><td>${k.oturum ? kac(k.oturum) + '. giriş' : 'siz'}</td><td class="n">${k.ham_boyut ? mb(k.ham_boyut) : ''}</td><td>${kac(s)}</td><td class="yonDug">${k.tamam ? `<button type="button" class="btn small" data-indir="${i}">İndir</button> ` : `<small>${k.neden === 'dolu' ? 'yer dolu, çizim yok' : k.neden === 'buyuk' ? 'çok büyük, çizim yok' : 'yükleme yarım'}</small> `}<button type="button" class="btn small" data-sil="${i}">Sil</button></td></tr>`; }).join('') + '</tbody>' : '<tbody><tr><td>Henüz kayıt yok.</td></tr></tbody>';
+      return `<tr><td>${tarih(k.olusturma)}</td><td>${kac(k.ad)}</td><td>${k.oturum ? kac(k.oturum) + '. giriş' : 'siz'}</td><td class="n">${k.ham_boyut ? mb(k.ham_boyut) : ''}</td><td>${kac(s)}</td><td class="yonDug">${k.tamam ? `<button type="button" class="btn small primary" data-ac="${i}">Aç</button> <button type="button" class="btn small" data-indir="${i}">İndir</button> ` : `<small>${k.neden === 'dolu' ? 'yer dolu, çizim yok' : k.neden === 'buyuk' ? 'çok büyük, çizim yok' : 'yükleme yarım'}</small> `}<button type="button" class="btn small" data-sil="${i}">Sil</button></td></tr>`; }).join('') + '</tbody>' : '<tbody><tr><td>Henüz kayıt yok.</td></tr></tbody>';
   }
   $('#yonSifreForm').addEventListener('submit', async e => {
     e.preventDefault(); const i = $('#yonSifre'), s = i.value.trim(); if (s.length < 8) { yYaz('Şifre en az 8 karakter olsun.', 'err'); return; }
@@ -131,13 +132,18 @@
   });
   $('#yonKayit').addEventListener('change', async e => { const v = e.target.checked; try { await cagir('metraj_kayit_ayari', { p_acik: v }); D.kayit_acik = v; kayitNotu(); yYaz(v ? 'Kayıt açık: yüklenen projeler ve hata listeleri saklanır.' : 'Kayıt kapalı: yüklenen hiçbir şey saklanmaz, eski kayıtlar durur.', 'ok'); } catch (er) { e.target.checked = !v; yYaz('Değiştirilemedi: ' + er.message, 'err'); } });
   $('#yonYenile').addEventListener('click', () => { yYaz(''); liste(); });
+  /** Kayıtlı çizimin parçalarını getirip birleştirir, sıkıştırılmışsa açar. */
+  async function kayitDosyasi(k, ilerle) {
+    const P = []; for (let i = 0; i < k.parca; i++) { ilerle(Math.round(i / k.parca * 100)); const r = await israrla('metraj_indir', { p_id: k.id, p_sira: i }), s = atob(String(r.veri).replace(/\s/g, '')), u = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) u[j] = s.charCodeAt(j); P.push(u); }
+    const blob = new Blob(P); return k.sikisik ? new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob() : blob;
+  }
   $('#yonListe').addEventListener('click', async e => {
-    const b = e.target.closest('button'); if (!b || !L) return; const k = L.kayitlar[+(b.dataset.indir || b.dataset.sil)]; if (!k) return;
+    const b = e.target.closest('button'); if (!b || !L) return; const k = L.kayitlar[+(b.dataset.ac || b.dataset.indir || b.dataset.sil)]; if (!k) return;
     if (b.dataset.sil !== undefined) { if (!confirm(`"${k.ad}" kaydı ve çizimi kalıcı olarak silinsin mi?`)) return; b.disabled = true; try { await cagir('metraj_sil', { p_id: k.id }); yYaz('Kayıt silindi.', 'ok'); } catch (er) { yYaz('Silinemedi: ' + er.message, 'err'); } liste(); return; }
-    b.disabled = true; const eski = b.textContent;
-    try { const P = []; for (let i = 0; i < k.parca; i++) { b.textContent = `%${Math.round(i / k.parca * 100)}`; const r = await israrla('metraj_indir', { p_id: k.id, p_sira: i }), s = atob(String(r.veri).replace(/\s/g, '')), u = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) u[j] = s.charCodeAt(j); P.push(u); }
-      let blob = new Blob(P); if (k.sikisik) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = k.ad; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } catch (er) { yYaz('İndirilemedi: ' + er.message, 'err'); }
+    b.disabled = true; const eski = b.textContent, ac = b.dataset.ac !== undefined;
+    try { const blob = await kayitDosyasi(k, y => { b.textContent = '%' + y; });
+      if (ac) { const f = new File([blob], k.ad); kayittan.add(f); yYaz(''); document.dispatchEvent(new CustomEvent('metraj:ac', { detail: { dosyalar: [f] } })); }
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = k.ad; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } } catch (er) { yYaz((ac ? 'Açılamadı: ' : 'İndirilemedi: ') + er.message, 'err'); }
     b.textContent = eski; b.disabled = false;
   });
   kontrol();

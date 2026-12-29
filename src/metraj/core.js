@@ -814,7 +814,7 @@
       if (pl.H > 0) { if (pl.Hkesit && plans.some(q => q !== pl && Number.isFinite(q.kot) && Number.isFinite(pl.kot) && Math.abs(q.kot - pl.kot - pl.H) < 0.03)) continue; /* kesitteki kot bir üst katın kotunu tutuyor: merdivenin yazısı eksik bir kolu gösteriyordur */ const r = pl.H / g.m.yazili; if (Math.abs(pl.H - g.h) < 0.3 || (r > 0.13 && r < 0.215)) continue; }
       pl.H = +g.h.toFixed(2); pl.Hsrc = `merdivenden: ${g.m.yazili} rıht × ${fmt(g.m.riht * 100)} cm${G.length > 1 ? `; başka bir merdiven ${fmt(G[1].h)} m gösteriyor` : ''}`; for (const m of out) if (m.plan === pl.id) { const r = pl.H / m.n; m.katA = r > 0.085 && r < 0.235; } }
     // basamakların kapladığı yer holün döşemesi değildir: merdiven ayrı ölçülür. Odanın projede yazan alanı zaten merdivenli hali tutuyorsa dokunulmaz.
-    const top = new Map(); for (const m of out) if (m.oda && (m.st || m.no >= 3)) top.set(m.oda, (top.get(m.oda) || 0) + m.alan);
+    const top = new Map(); for (const m of out) { basamakOda(m, rooms); if (m.oda && (m.st || m.no >= 3)) top.set(m.oda, (top.get(m.oda) || 0) + Math.min(m.alan, m.icAlan)); }
     for (const r of rooms) { const t = top.get(r.key); if (!t || t > 0.6 * r.area || /MERDIVEN/.test(norm(r.autoName || '')) || r.boslukTur) continue; if (r.drawnArea > 0 && Math.abs(r.area - r.drawnArea) <= Math.abs(r.area - t - r.drawnArea)) continue; r.area -= t; r.merdivenAlan = +t.toFixed(2); r.note = [r.note, `içindeki merdiven basamakları (${fmt(t)} m²) ayrı ölçüldü`].filter(Boolean).join('; '); }
     return out;
   }
@@ -2158,7 +2158,8 @@
                   if (shaftVar(F1) || texts.some(t => /ASANSOR|ELEVATOR/.test(norm(t.text)) && inPoly(t.p, F1))) continue;
                   const ad = texts.filter(t => (nameScore(t.text) >= 4 || CODE_RX.test(norm(String(t.text).split('\n')[0]).trim())) && inPoly(t.p, F1)).sort((x, y) => nameScore(y.text) - nameScore(x.text))[0], ya = ad ? labelArea(ad) : null; if (ya && Math.abs(ya - en.area) > 0.1 * ya) continue;
                   const y = { pts: F1, area: Math.abs(polyArea(F1)), perim: polyLen(F1, true), src: 'duvar çizgilerinden', layer: '', exArea: 0, _artan: true, _bb: bbox(F1) };
-                  if (ad) Object.assign(y, { _lbl: String(ad.text).split('\n')[0].trim(), _la: ya || null, note: 'ilk aramada kapanmamıştı; dış duvardan kontrolde bulundu' }); else if (y.area < 3 && !prims.some(p => p.t === 'arc' && p.c && isDoorArc(p) && Math.abs(p.c.x - q.x) < 3 && Math.abs(p.c.y - q.y) < 3 && (inPoly(p.c, F1) || distToBoundary(p.c, F1) < Math.max(0.12, duvarT * 0.6)))) Object.assign(y, { _adsiz: true, _ad: 'Şaft (tahmin)', _lbl: 'Şaft', _la: null, bosluk: true, tahmin: { tur: 'saft', guven: 0.6, kanit: ['kapısı yok', 'dış duvardan kontrolde hiçbir odaya girmediği görüldü'] }, note: 'oda yazısı yok; kapısı olmayan küçük boşluk, dış duvardan kontrolde bulundu' });
+                  const kapili = !ad && y.area < 6 && (closureSrc.thr || []).filter(t => t.door && t.door.c && t.quad && t.quad.length >= 4 && [0, 1, 2, 3].some(i => { const u = t.quad[i], v = t.quad[(i + 1) % 4], l = Math.hypot(v.x - u.x, v.y - u.y); return l > 0.55 && distToBoundary({ x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 }, F1) < 0.05; })).length;
+                  if (ad) Object.assign(y, { _lbl: String(ad.text).split('\n')[0].trim(), _la: ya || null, note: 'ilk aramada kapanmamıştı; dış duvardan kontrolde bulundu' }); else if (kapili >= 2) Object.assign(y, { _adsiz: true, _ad: 'Hol (tahmin)', _lbl: 'Hol', _la: null, tahmin: { tur: 'hol', guven: 0.7, kanit: [kapili + ' kapı buraya açılıyor'] }, note: 'oda yazısı yok; ' + kapili + ' kapının açıldığı yer' }); else if (y.area < 3 && !prims.some(p => p.t === 'arc' && p.c && isDoorArc(p) && Math.abs(p.c.x - q.x) < 3 && Math.abs(p.c.y - q.y) < 3 && (inPoly(p.c, F1) || distToBoundary(p.c, F1) < Math.max(0.12, duvarT * 0.6)))) Object.assign(y, { _adsiz: true, _ad: 'Şaft (tahmin)', _lbl: 'Şaft', _la: null, bosluk: true, tahmin: { tur: 'saft', guven: 0.6, kanit: ['kapısı yok', 'dış duvardan kontrolde hiçbir odaya girmediği görüldü'] }, note: 'oda yazısı yok; kapısı olmayan küçük boşluk, dış duvardan kontrolde bulundu' });
                   else Object.assign(y, { _adsiz: true, _ad: 'Adsız alan', _lbl: 'Adsız alan', _la: null, tahmin: { tur: 'oda', guven: 0.4, kanit: ['dış duvardan kontrolde hiçbir odaya girmediği görüldü'] }, note: 'oda yazısı yok; dış duvardan kontrolde hiçbir odaya girmeyen alan olarak bulundu, adını kontrol edin' });
                   rooms.push(y); rs.push(y); ek++; nA++; }
                 if (!ek) break; } }
@@ -2365,6 +2366,12 @@
           const o = { pts: polyArea(P) < 0 ? P.slice().reverse() : P, area: f.area, perim: polyLen(P, true), src: 'duvar çizgilerinden', layer: '', exArea: 0, _gezgin: true, disTur: tur === 'giris' ? 'giris' : undefined, kapiYok: !kn.length && tur === 'balkon', brutAlan: f.brut < f.area * 1.45 ? f.brut : undefined, brutPts: f.brut < f.area * 1.45 ? D : undefined, note: 'binanın dışı dolaşılırken bulundu: ' + f.L.split(' + ')[0] + ' çizgisi duvardan çıkıp duvara dönüyor' + (kn.length || tur !== 'balkon' ? '' : ', çıkılan kapı okunamadı') };
           if (!ad) Object.assign(o, { _adsiz: true, _ad: tur === 'giris' ? 'Bina girişi' : 'Balkon (tahmin)', _lbl: tur === 'giris' ? 'Bina girişi' : 'Balkon', tahmin: { tur: 'balkon', guven, kanit: ['dışarıdan dolaşırken duvardan çıkıp duvara dönen çizgi'] } }); rooms.push(o); } }
       dbg('dış gezgin: ' + GEZ.kat.length + ' kat, çevre ' + GEZ.dis.toFixed(0) + ' m, eklenen ' + ek + ', markiz ' + GEZ.markiz.length + ', ' + (Date.now() - t0) + ' ms'); } catch (e) { asamaHatasi('dış gezgin', e); } }
+    // kapalı otopark: rampa ağzı açık ya da plan komşu blokta kesilmiş olduğu için kapanmayan büyük mekân, adının çevresinden bulunur
+    if (closureSrc && closureSrc.duvar && rooms.length >= 3) { try { const OT = texts.filter(t => /^(KAPALI |ACIK KAPALI )?OTOPARK( ALANI)?$/.test(norm(String(t.text).split('\n')[0]).trim())), RB = rooms.map(r => bbox(r.pts)), icte = q => rooms.some((r, i) => { const b = RB[i] || (RB[i] = bbox(r.pts)); return q.x > b.x0 && q.x < b.x1 && q.y > b.y0 && q.y < b.y1 && inPoly(q, r.pts); }); let sekil = null;
+      for (const t of OT) { if (icte(t.p) || RB.filter(b => Math.hypot((b.x0 + b.x1) / 2 - t.p.x, (b.y0 + b.y1) / 2 - t.p.y) < 80).length < 3) continue;
+        if (!sekil) { sekil = []; for (const p of prims) { const r = roleOf(p.layer); if (r === 'wall' || r === 'column' || p.t !== 'seg' && p.t !== 'poly' || isFurniture(p) || /AKS|AXIS|OLCU|^DIM|GRID|LOGO/.test(norm(p.layer))) continue; if (p.t === 'seg') sekil.push([p.a, p.b]); else if (p.pts.length >= 2 && p.pts.length <= 40) sekil.push(p.closed ? p.pts.concat([p.pts[0]]) : p.pts); } }
+        const F = MEK.acikOtopark({ p: t.p, sinir: closureSrc.sinir, duvar: closureSrc.duvar.filter(q => q.w), sekil, yuzey: facesFromSegments }); if (!F) continue; const ici = rooms.filter(r => inPoly(interiorPoint(r.pts), F.pts)).length; if (ici < 2) continue;
+        const P = cleanPoly(ccw(F.pts)); rooms.push({ pts: P, area: Math.abs(polyArea(P)), perim: polyLen(P, true), src: 'duvar çizgilerinden', layer: '', exArea: 0, _otopark: true, note: 'rampa ağzı ve komşu bloğun kesim çizgisi sınır sayıldı' }); for (const e of F.ek) KESIM.push(e); dbg('kapanmayan otopark bulundu ' + F.area.toFixed(1) + ' m², içinde ' + ici + ' mekân'); } } catch (e) { asamaHatasi('kapalı otopark', e); } }
     dbg('// --- adlar, çizimdeki alan y');
     // --- adlar, çizimdeki alan yazısı ---
     rooms.forEach((r, i) => {
@@ -2518,14 +2525,17 @@
           // dış duvarında kapı ya da geçiş boşluğu olan çekirdek duvar çizgilerinden kapanmaz: içindeki oda boşta kalıyorsa kapı boşlukları kapatılmış sınırdan bakılır
           const icinde = (p, f) => p.x > f.bb.x0 && p.x < f.bb.x1 && p.y > f.bb.y0 && p.y < f.bb.y1 && inPoly(p, f.pts), kacan = rooms.filter((o, j) => o !== r && ips[j] && o.area < 0.5 * r.area && ips[j].x > bb.x0 && ips[j].x < bb.x1 && ips[j].y > bb.y0 && ips[j].y < bb.y1 && inPoly(ips[j], r.pts) && !ada.some(g => icinde(ips[j], g)));
           if (kacan.length) { if (!adalar2) adalar2 = facesFromSegments(closureSrc.sinir || closureSrc.duvar, { tol: 0.005, gap: 0.05, cell: 0.5, dis: true }).disler.filter(f => f.area >= 1).map(f => ({ pts: f.pts, area: f.area, bb: bbox(f.pts), ip: interiorPoint(f.pts) }));
-            for (const o of kacan) { const q = ips[rooms.indexOf(o)]; if (ada.some(g => icinde(q, g))) continue; let f = adalar2.filter(g => g.area < 0.5 * Math.abs(polyArea(r.pts)) && icinde(q, g) && g.pts.every((p, i) => i % 7 || inPoly(p, r.pts) || distToBoundary(p, r.pts) < 0.05)).sort((u, v) => v.area - u.area)[0]; if (!f) f = { pts: o.pts, area: Math.abs(polyArea(o.pts)), bb: bbox(o.pts), ip: q };
+            for (const o of kacan) { const q = ips[rooms.indexOf(o)]; if (ada.some(g => icinde(q, g))) continue;
+              // otoparkın köşesi, kolondan duvara çekilen kapatma çizgisiyle ayrı bir oda gibi kalmış olabilir: adı yok ve bir yanı en az 2 m boyunca duvarsızsa otoparkın parçasıdır
+              if (r._otopark && wq && !(o.texts || []).some(t => nameScore(t.text) >= 4)) { let ac = 0; for (let i = 0; i < o.pts.length; i++) { const a = o.pts[i], b = o.pts[(i + 1) % o.pts.length], L = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(L / 0.25)); for (let k = 0; k < n; k++) { const z = { x: a.x + (b.x - a.x) * (k + 0.5) / n, y: a.y + (b.y - a.y) * (k + 0.5) / n }; if (!wq(z.x - 0.06, z.y - 0.06, z.x + 0.06, z.y + 0.06).some(s => distSeg(z, s.a, s.b) < 0.05)) ac += L / n; } } if (ac >= 2 && ac > 0.15 * polyLen(o.pts, true)) { env.add(o); continue; } }
+              let f = adalar2.filter(g => g.area < 0.5 * Math.abs(polyArea(r.pts)) && icinde(q, g) && g.pts.every((p, i) => i % 7 || inPoly(p, r.pts) || distToBoundary(p, r.pts) < 0.05)).sort((u, v) => v.area - u.area)[0]; if (!f) f = { pts: o.pts, area: Math.abs(polyArea(o.pts)), bb: bbox(o.pts), ip: q };
               for (let k = ada.length - 1; k >= 0; k--) if (icinde(ada[k].ip, f)) ada.splice(k, 1); ada.push(f); } dbg('açık çekirdek ' + kacan.length); }
           const brut = Math.abs(polyArea(r.pts)), net = brut - ada.reduce((q, f) => q + f.area, 0); if (net < 0.2 * brut || net < 25) return false;
           r.ada = ada.map(f => ({ pts: ccw(f.pts), area: f.area, ic: f.area })); r.area = net; r.perim = polyLen(r.pts, true) + ada.reduce((q, f) => q + polyLen(f.pts, true), 0); r.ip = adaliNokta(r.pts, r.ada); r.texts = oz; r.autoName = titleCase(String(ad.text).split('\n')[0].trim()) === ad.text ? ad.text : String(ad.text).split('\n')[0].trim(); r.code = ''; r.named = true; r.drawnArea = null; r.multiName = null; r.buyukIc = true; r.key = Math.round(r.ip.x * 10) + ':' + Math.round(r.ip.y * 10) + ':' + Math.round(r.area * 10); r.note = (r.note ? r.note + '; ' : '') + `içindeki ${ada.length} kolon, oda ve çekirdek alandan düşüldü`; dbg('büyük iç mekân ' + r.autoName + ' ' + net.toFixed(1) + ' m², ada ' + ada.length); return true; };
         const env = new Set();
         rooms.forEach((r, i) => { if (!r.pts || r.area < 40) return; const bb = bbox(r.pts); let n = 0;
           for (let j = 0; j < rooms.length && n < 3; j++) { if (j === i || !ips[j] || rooms[j].area >= r.area) continue; const q = ips[j]; if (q.x < bb.x0 || q.x > bb.x1 || q.y < bb.y0 || q.y > bb.y1) continue; if (inPoly(q, r.pts)) n++; }
-          if (n >= 3 && !icMekan(r)) env.add(r); });
+          if ((n >= 3 || r._otopark) && !icMekan(r)) env.add(r); });
         if (env.size) { for (let i = rooms.length - 1; i >= 0; i--) if (env.has(rooms[i])) rooms.splice(i, 1); dbg('zarf yüzey atıldı: ' + env.size); }
       }
       if (before > rooms.length) warnings.push(`İçinde oda adı ya da alan yazısı olmayan ${before - rooms.length} kapalı alan oda sayılmadı (kat sınırı, emsal alanı gibi).`);
@@ -2820,6 +2830,12 @@
       if (openLabels.some(L => { if (L.kind !== kind || L.w !== w || L.h !== h) return false; const ex = cp.x - L.p.x, ey = cp.y - L.p.y; return Math.abs(-ex * Math.sin(ra) + ey * Math.cos(ra)) < Math.max(0.06, 0.85 * (t.h || 0.1)) && Math.abs(ex * Math.cos(ra) + ey * Math.sin(ra)) < 0.16; })) continue; // aynı ölçünün etiketi üst üste iki kez yazılmış (kodu farklı da olsa okunan tek kapıdır)
       openLabels.push({ code: m[1].replace(/'$/, ''), kind, w, h, sill: sm ? +sm[1] / 100 : null, p: cp, ins: t.ins || null, near, text: OPEN_RX.test(norm(String(t.text).split('\n')[0].trim())) ? String(t.text).split('\n')[0].trim() : tx });
     }
+    // doğrama katmanında çizilmiş kenarlar (uzunluk ve orta nokta)
+    let dogK = null; const dogKenar = () => { if (dogK) return dogK; dogK = []; for (const p of prims) if (roleOf(p.layer) === 'window' && (p.t === 'seg' || p.t === 'poly')) { const P = p.t === 'seg' ? [p.a, p.b] : p.closed ? p.pts.concat([p.pts[0]]) : p.pts; for (let i = 0; i + 1 < P.length; i++) { const l = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y); if (l > 0.45) dogK.push({ l, x: (P[i].x + P[i + 1].x) / 2, y: (P[i].y + P[i + 1].y) / 2 }); } } return dogK; };
+    // etiketi ters dönmüş pencere ("210" üstte, "170" altta): pencerelerde en sık yükseklik 210 ise ve çizilen doğrama 1,70 m ise genişlik 1,70'tir
+    { const W = openLabels.filter(L => L.kind === 'window'), say = new Map(); for (const L of W) say.set(L.h, (say.get(L.h) || 0) + 1); const en = [...say].sort((p, q) => q[1] - p[1])[0]; let n = 0;
+      if (en && en[1] >= 4 && en[1] >= 0.4 * W.length) { const A = W.filter(L => Math.abs(L.w - en[0]) < 0.005 && Math.abs(L.h - en[0]) > 0.05); if (A.length) { const D = dogKenar();
+          for (const L of A) { const Y = D.filter(q => Math.hypot(q.x - L.p.x, q.y - L.p.y) < 1.3); if (Y.some(q => Math.abs(q.l - L.h) < 0.12) && !Y.some(q => Math.abs(q.l - L.w) < 0.12)) { [L.w, L.h] = [L.h, L.w]; L.text = L.code + ' ' + Math.round(L.w * 100) + '/' + Math.round(L.h * 100); n++; } } } } if (n) dbg('ölçüsü ters yazılmış pencere etiketi ' + n); }
     // kodsuz ölçü yazıları: kapının ya da pencerenin yanında yalnız "100/210" ya da üst üste (yan yana) "180" "160"
     const olculer = [];
     if (rooms.length) { const S = v => { const m = String(v).trim().match(/^(\d{2,3})\s*[\n\/xX*]\s*(\d{2,3})(\s*CM)?$/i); return m ? [+m[1] / 100, +m[2] / 100] : null; };
@@ -2842,7 +2858,7 @@
     // (Yazı duvardan 1 m uzakta durunca pencere cepheden düşülmüyor, 3 boyutluda da çıkmıyordu.)
     const blokCizgi = new Map(); { const ist = new Set(openLabels.filter(L => L.ins).map(L => L.ins.id)); if (ist.size) for (const p of prims) { if (!p.ins || !ist.has(p.ins.id) || p.t === 'text') continue; const r = roleOf(p.layer); if (!/^(window|door|wall|column)$/.test(r)) continue;
       for (const k of [p.ins.id + ':hepsi', p.ins.id + ':' + r]) { let b = blokCizgi.get(k); if (!b) blokCizgi.set(k, b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }); for (const q of p.pts || (p.a ? [p.a, p.b] : [])) { if (q.x < b.x0) b.x0 = q.x; if (q.x > b.x1) b.x1 = q.x; if (q.y < b.y0) b.y0 = q.y; if (q.y > b.y1) b.y1 = q.y; } } } }
-    const etiketYeri = L => {
+    const etiketYeri = L => { if (L.dog) return L.dog;
       const orta = k => { const b = L.ins && blokCizgi.get(L.ins.id + ':' + k); return b && Number.isFinite(b.x0) ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, en: Math.max(b.x1 - b.x0, b.y1 - b.y0) } : null; }, kenarda = m => rooms.some(r => { const c = r.bbox; return m.x > c.x0 - 0.45 && m.x < c.x1 + 0.45 && m.y > c.y0 - 0.45 && m.y < c.y1 + 0.45 && distToBoundary(m, r.pts) < 0.45; });
       // önce doğrama ile birlikte çizilmiş duvar yanakları (tam en), sonra yalnız doğrama çizgileri
       const tum = orta('hepsi'), dog = orta(L.kind === 'door' ? 'door' : 'window'); for (const [m, pay] of [[tum, 0.2], [dog, 0.6]]) if (m && Math.abs(m.en - L.w) < pay && Math.hypot(m.x - L.p.x, m.y - L.p.y) < 2.5 && kenarda(m)) return { x: m.x, y: m.y };
@@ -2883,7 +2899,11 @@
           const w = windows[best]; usedWin.add(best);
           if (Math.abs(w.w - L.w) > 0.25) w.wDrawn = w.w;
           w.w = L.w; w.h = L.h; w.sill = L.sill; w.code = L.code; w.label = L.text;
-        } else windows.push({ w: L.w, h: L.h, sill: L.sill, code: L.code, label: L.text, mid: L.p, _L: L, src: 'etiket', rooms: [L.near[0].r.key] });
+        } else {
+          // yazı pencerenin dışına, başka bir odanın yakınına konmuş olabilir: aynı ende çizilmiş doğrama yakındaysa pencere oradadır ve onun değdiği odanındır
+          let en = null, ed = 1.3; for (const q of dogKenar()) { if (Math.abs(q.l - L.w) > 0.03) continue; const d = Math.hypot(q.x - L.p.x, q.y - L.p.y); if (d >= ed || windows.some(w => w.mid && Math.hypot(w.mid.x - q.x, w.mid.y - q.y) < 0.4) || doors.some(k => k.mid && !k.gecis && Math.abs(k.w - L.w) < 0.6 && Math.hypot(k.mid.x - q.x, k.mid.y - q.y) < Math.max(0.35, 0.3 * L.w))) continue; /* kapı olarak okunmuş doğrama aşağıda etiketiyle birleşir */ const Y = nearRooms(q, 0.45); if (Y.length) { ed = d; en = { q, Y }; } }
+          if (en) L.dog = { x: en.q.x, y: en.q.y };
+          windows.push({ w: L.w, h: L.h, sill: L.sill, code: L.code, label: L.text, mid: L.dog || L.p, _L: L, src: 'etiket', rooms: [(en ? en.Y : L.near)[0].r.key] }); }
       }
     }
     for (let i = doors.length - 1; i >= 0; i--) if (!doors[i].rooms || !doors[i].rooms.length) { if (doors[i].src === 'etiket') doors.splice(i, 1); }
@@ -3419,6 +3439,7 @@
     // iki plana bölünmüş merdiven: alt katın planı ilk basamakları, üst katın planı son basamakları çizer; basamaklar üst üste oturtulup tek kol yapılır
     if (birlesik && merdivenler.length > 1) { try { const n = sonKatInis(merdivenler, birlesik, cati, texts, rooms); if (n) dbg('son katta alttan gelen merdiven: ' + n); } catch (e) { asamaHatasi('son kat merdiveni', e); } }
     if (birlesik && merdivenler.length > 1) { try { const n = kolBirlestir(merdivenler, birlesik); if (n) dbg('iki plana bölünmüş merdiven birleştirildi: ' + n); } catch (e) { asamaHatasi('kol birleştirme', e); } }
+    if (merdivenler.length && mode !== 'kalip') { try { const n = merdivenAlti(merdivenler, birlesik, rooms, plans); if (n) dbg('altında döşeme olan merdiven: ' + merdivenler.filter(m => m.altAlan).map(m => `${m.plan} ${m.odaAd} ${m.altAlan} m²`).join(', ')); } catch (e) { asamaHatasi('merdiven altı', e); } }
     if (birlesik && mode !== 'kalip') { try { const k = kardesIsle(rooms, doors, windows, birlesik, getWallQuery()); if (k.kapi + k.kenar) { dbg('aynı katlardan işlenen: ' + JSON.stringify(k)); if (k.kapi) warnings.push(`${k.kapi} kapı bu katta bulunamadı, aynı çizilmiş öteki kattan alındı.`); } } catch (e) { asamaHatasi('kardeş kapı', e); } }
     // çatı planı yoksa: her yapının üstünde bir çatı vardır; en üst katın dış hattından tahmin edilir, toplama katılmaz
     if (CAT && mode !== 'kalip' && mode !== 'tesisat' && !cati.length && rooms.length >= 3) { try { const t = catiTahmin(rooms, plans, birlesik); if (t) { cati.push(t); dbg('çatı planı yok, tahmin: ' + t.ustKat + ' ' + t.plan.toFixed(1) + ' m²'); } } catch (e) { asamaHatasi('çatı tahmini', e); } }
@@ -3426,7 +3447,7 @@
     // antetteki "KAT ADEDİ: B+Z+4": tek "NORMAL KAT PLANI" paftası kaç kat içindir, bulunan katlar antetle tutuyor mu
     let katAdedi = []; if (mode !== 'kalip' && mode !== 'tesisat') try { katAdedi = KAT_ADEDI; katAdediIsle(katAdedi, plans, checks, t => DUZEN.sira ? DUZEN.sira(t.p) : ''); } catch (e) { asamaHatasi('kat adedi', e); }
     // odanın içinde, sınırına değmeden duran bölme ve kolon yüzleri: çevrede yoktur, sıva ve seramikte ayrıca sayılır
-    if (mode !== 'kalip' && mode !== 'tesisat' && MEK.icYuzey) try { const wq = getWallQuery(); if (wq) { const kol = prims.filter(p => p.t === 'poly' && p.closed && p.pts.length >= 4 && p.pts.length <= 40 && !isFurniture(p) && (roleOf(p.layer) === 'column' || roleOf(p.layer) === 'wall')).map(p => p.pts).filter(p => { const b = bbox(p), a = Math.abs(polyArea(p)); return a >= 0.04 && a <= 3 && a > 0.6 * (b.x1 - b.x0) * (b.y1 - b.y0); });
+    if (mode !== 'kalip' && mode !== 'tesisat' && MEK.icYuzey) try { const wq = getWallQuery(); if (wq) { const uc = p => { const a = p.pts[0], c = p.pts[p.pts.length - 1]; return Math.hypot(a.x - c.x, a.y - c.y) < 0.012; }, kol = prims.filter(p => p.t === 'poly' && p.pts.length >= (p.closed ? 4 : 5) && p.pts.length <= 40 && (p.closed || uc(p)) && !isFurniture(p) && (roleOf(p.layer) === 'column' || roleOf(p.layer) === 'wall')).map(p => !p.closed || uc(p) ? p.pts.slice(0, -1) : p.pts).filter(p => { const b = bbox(p), a = Math.abs(polyArea(p)); return a >= 0.04 && a <= 3 && a > 0.6 * (b.x1 - b.x0) * (b.y1 - b.y0); });
         let nI = 0; for (const r of rooms) { if (!r.pts || r.pts.length < 3 || r.boslukTur || (r.tahmin && r.tahmin.tur === 'balkon') || /BALKON|TERAS|BAHCE|MERDIVEN|ASANSOR|SAFT/.test(norm(r.autoName || ''))) continue; const b = bbox(r.pts), dis = rooms.filter(o => o !== r && o.pts && o.ip && o.area < r.area && o.ip.x > b.x0 && o.ip.x < b.x1 && o.ip.y > b.y0 && o.ip.y < b.y1 && inPoly(o.ip, r.pts)).map(o => o.pts);
           const q = MEK.icYuzey(r, wq(b.x0 - 0.4, b.y0 - 0.4, b.x1 + 0.4, b.y1 + 0.4), kol, dis); if (q) { r.icYuz = q; nI++; } } if (nI) dbg('oda içi bölme yüzü ' + nI + ' odada ' + rooms.reduce((t, r) => t + (r.icYuz ? r.icYuz.boy : 0), 0).toFixed(1) + ' m'); } } catch (e) { asamaHatasi('oda içi yüz', e); }
     if (mode !== 'kalip' && mode !== 'tesisat') katCogalt({ rooms, plans, doors, windows, walls, items, warnings }, (opts && opts.katRep) || {});
@@ -3435,6 +3456,8 @@
     if (mode !== 'kalip' && mode !== 'tesisat') { try { terasOrtu(rooms, plans, birlesik, cati); tezgahlar(rooms, prims); } catch (e) { asamaHatasi('teras ve tezgâh', e); } }
     let odaYazi = null; if (mode !== 'kalip' && mode !== 'tesisat') try { odaYazi = odaYazilari(rooms, plans, texts, nameTexts.filter(isStrongLabel)); } catch (e) { asamaHatasi('oda yazıları', e); }
     if (mode !== 'kalip' && mode !== 'tesisat') { const n = giydirme(windows, texts); if (n) dbg('giydirme cephe camı ' + n); }
+    // etiketi olmayan pencere: etiketli pencerelerin en az %70'i aynı yükseklikteyse (küçük havalandırma pencereleri dışında) o yükseklik alınır, genel varsayılan değil
+    { const E = windows.filter(w => w.h > 0 && w.code && w.w > 0.6), say = new Map(); for (const w of E) { const k = w.h.toFixed(2); say.set(k, (say.get(k) || 0) + 1); } const en = [...say].sort((p, q) => q[1] - p[1])[0]; if (en && en[1] >= 6 && en[1] >= 0.7 * E.length) { let n = 0; for (const w of windows) if (!w.h && !w.hVars && !w.icBolme && w.w > 0.6 && w.w <= 3.2 && !w.camYuz && !w.giydirme) { w.hVars = +en[0]; w.hKomsu = true; n++; } if (n) dbg('etiketsiz ' + n + ' pencereye etiketlilerin yüksekliği ' + en[0]); } }
     for (const w of windows) if (w.icBolme && !w.h) { const r = rooms.find(r => (w.rooms || []).includes(r.key)), p = r && plans.find(p => p.id === r.plan); w.hVars = Math.max(2.1, ((p && p.H) || 3) - 0.15); }
     return { mode, kirisler, rooms, plans, odaYazi, skippedViews, checks, cati, gezgin, kalip, tesisat, gorunusEs, birlesik, items, doors, windows, walls, closure, merdivenler, merCizgi, prims: OLCUM.length ? prims.map(p => p.layer === '__OLCUM' ? Object.assign({}, p, { layer: p.asil }) : p) : prims, olcumler: OLCUM, kotsuzKat, inserts: fl.inserts, warnings, ulke, projeIpucu, extent: allPts.length ? bbox(allPts) : { x0: 0, y0: 0, x1: 1, y1: 1 } };
   }
@@ -3604,6 +3627,28 @@
       D.basamak = b1.concat(ara.filter(Boolean), U.basamak.map(b => b.map(tas))); D.n = D.cizgi.length; D.rihtN = Math.max(D.n, U.yazili); D.yazili = U.yazili; D.riht = U.riht; D.genislik = U.genislik || D.genislik; D.bosIlk = b1.length + ara.filter(Boolean).length; D.alan = +D.basamak.reduce((t, b) => t + Math.abs(polyArea(b)), 0).toFixed(2); D.not = 'ilk ' + en.i0 + ' basamağı bu katın, kalanı üst katın planında çizili'; U.altKol = true; const o = D.cizgi[Math.floor(D.cizgi.length / 2)]; D.m = orta(o); n++; }
     return n;
   }
+  /** Her basamak hangi odanın içinde: m.basOda[i] (odasızsa null; duvarın üstündedir ya da dışarıdadır). m.icAlan: merdivenin kendi odasında kalan basamak alanı.
+   *  Kolun altında ya da üstünde ayrı bir mahal (enerji odası, banyo) varsa oraya düşen basamak merdiven mahallinin döşemesinden düşülmez, o yer zaten onun alanında değildir. */
+  function basamakOda(m, rooms) {
+    const R = rooms.filter(r => r.plan === m.plan && r.pts && r.bbox), kok = k => String(k || '').replace(/#\d+$/, '');
+    m.basOda = (m.basamak || []).map(g => { const c = { x: g.reduce((t, q) => t + q.x, 0) / g.length, y: g.reduce((t, q) => t + q.y, 0) / g.length }; let e = null; for (const r of R) if ((!e || r.area < e.area) && c.x >= r.bbox.x0 && c.x <= r.bbox.x1 && c.y >= r.bbox.y0 && c.y <= r.bbox.y1 && inPoly(c, r.pts)) e = r; return e ? kok(e.key) : null; });
+    m.icAlan = +(m.basamak || []).reduce((t, g, i) => t + (m.basOda[i] && m.basOda[i] === kok(m.oda) ? Math.abs(polyArea(g)) : 0), 0).toFixed(2);
+  }
+  /** Merdivenin en altta başladığı katta kolun altı da döşemedir, kaplanır (üst katlarda orası döşeme boşluğudur). Kolun yere oturduğu ilk basamak ve altında ayrı mahal olan basamaklar girmez.
+   *  m.altBas: altında döşeme olan basamaklar, m.altAlan: onların alanı (m²). Alttaki katın merdiveni okunamadıysa oranın boşluk olup olmadığı bilinmez, sayılmaz. */
+  function merdivenAlti(M, bir, rooms, plans) {
+    const K = bir ? bir.kat.filter(k => k.bagli) : [], P = new Map(plans.map(p => [p.id, p])), oda = new Map(rooms.map(r => [r.key, r])), kok = k => String(k || '').replace(/#\d+$/, ''), ort = g => ({ x: g.reduce((t, q) => t + q.x, 0) / g.length, y: g.reduce((t, q) => t + q.y, 0) / g.length }); let n = 0; for (const m of M) basamakOda(m, rooms);
+    for (const m of M) { const r = oda.get(m.oda), p = P.get(m.plan); if (!r || !p || m.alttan || m.inis || r.merdivenBos || r.boslukTur || r.disTur || !(m.basamak || []).length || !(m.n >= 8) || !(m.katA || m.yazili >= 10)) continue;
+      const ad = norm((p.title || '') + ' ' + (p.name || '') + ' ' + (p.katAd || '')), i = K.findIndex(k => k.id === p.id); if (/CATI/.test(ad)) continue;
+      if (i < 0) { if (K.length || plans.filter(q => (q.rooms || []).length).length > 1 || !/ZEMIN|BODRUM/.test(ad)) continue; }
+      else { const ai = BIR.altKat(K, i); if (ai < 0) { if ((!/BODRUM/.test(ad) && plans.some(q => (q.rooms || []).length && !K.some(k => k.id === q.id) && /BODRUM/.test(norm((q.title || '') + ' ' + (q.name || ''))))) || (/NORMAL|(^|[^\d.,-])[1-9]\d?\s*\.?\s*KAT/.test(ad) && !/ZEMIN|BODRUM/.test(ad))) continue; }
+        else { const a = K[ai], u = K[i], L = M.filter(d => d.plan === a.id && !d.inis && (d.basamak || []).length && d.n >= 8); if (!L.length) continue; const tas = q => ({ x: q.x - u.ox + a.ox, y: q.y - u.oy + a.oy }), kb = L.map(d => bbox(d.basamak.flat()));
+          if (m.basamak.some(g => { const c = tas(ort(g)); return kb.some(b => c.x > b.x0 - 0.3 && c.x < b.x1 + 0.3 && c.y > b.y0 - 0.3 && c.y < b.y1 + 0.3); })) continue; } }
+      const H = p.H > 1.8 ? p.H : 3, rh = H / Math.max(m.n, m.yazili || 0); // kolun alt yüzü: basamak ortasının altında plak kalınlığı kadar
+      m.altBas = m.basamak.filter((g, j) => (j + 0.5) * rh - 0.18 >= 0.05 && m.basOda[j] && m.basOda[j] === kok(m.oda));
+      m.altAlan = +m.altBas.reduce((t, g) => t + Math.abs(polyArea(g)), 0).toFixed(2); if (m.altAlan > 0) n++; else delete m.altBas; }
+    return n;
+  }
   /** Çatı planı olmayan projede en üst katın dış hattından çatı: eğim yazılmadığı için %33 (kiremit çatıda yaygın eğim) kabul edilir, sayfadan değiştirilir. */
   function catiTahmin(rooms, plans, bir) {
     const T = p => norm((p.title || '') + ' ' + (p.name || '')), P = plans.filter(p => !/BODRUM|VAZIYET|TEMEL/.test(T(p)) && !(p.kot < -1) && rooms.filter(r => r.plan === p.id && r.area > 2).length >= 3); if (!P.length) return null;
@@ -3681,6 +3726,19 @@
       { const es = out.liste.find(q => Math.abs(q.plan - R.plan) < 0.03 * R.plan && Math.abs((q.bbox.x1 - q.bbox.x0) - (B.x1 - B.x0)) < 0.05 * (B.x1 - B.x0) && Math.abs((q.bbox.y1 - q.bbox.y0) - (B.y1 - B.y0)) < 0.05 * (B.y1 - B.y0)); if (es) { es.kopya = (es.kopya || 0) + 1; continue; } }
       out.liste.push(Object.assign({ id: a.id, ad: a.ad, bbox: B, kule: kule.map(r => ({ key: r.key, ad: r.autoName, pts: r.pts })) }, R));
     }
+    // aynı çatının ikinci çizimi (çatı katı planı ile çatı planı, kenarda döndürülüp yeniden çizilmiş parça): dış hattında art arda gelen kenar boyları ve aradaki açılar tutar.
+    // En geniş okunan kalır; kat planı olanın yerine geçer ki 3 boyutluda kendi katında dursun
+    if (out.liste.length > 1) { const koseler = c => { const L = []; for (const b of c.bolum) { let P = b.P; if (polyArea(P) < 0) P = P.slice().reverse(); const n = P.length; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n], r = P[(i + 2) % n], u = Math.hypot(q.x - p.x, q.y - p.y), v = Math.hypot(r.x - q.x, r.y - q.y); L.push({ u, v, a: Math.atan2((q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x), (q.x - p.x) * (r.x - q.x) + (q.y - p.y) * (r.y - q.y)), p }); } } return L; };
+      const es = (A, C) => { let top = 0, tut = 0; const kay = []; for (const x of A) { top += x.u; if (x.u < 0.3 || x.v < 0.3) continue; const y = C.find(y => Math.abs(y.u - x.u) < 0.03 && Math.abs(y.v - x.v) < 0.03 && Math.abs(Math.sin((y.a - x.a) / 2)) < 0.02); if (y) { tut += x.u; kay.push({ x: y.p.x - x.p.x, y: y.p.y - x.p.y }); } } return { oran: top ? tut / top : 0, kay }; };
+      const ort = v => v.sort((p, q) => p - q)[v.length >> 1], blokU = c => (g.plans.find(p => p.id === c.id) || {}).blok || '', odali = c => ((g.plans.find(p => p.id === c.id) || {}).rooms || []).length > 0 || (c.kule || []).length > 0, tasi = (o, dx, dy) => { if (Array.isArray(o)) { o.forEach(q => tasi(q, dx, dy)); return; } if (!o || typeof o !== 'object') return; if (typeof o.x === 'number' && typeof o.y === 'number') { o.x += dx; o.y += dy; return; } for (const k of Object.keys(o)) if (k !== 'n') tasi(o[k], dx, dy); };
+      // yönü aynı iki çizim kutu ortasından üst üste konur: alanlarının en az %85'i ortaksa aynı çatıdır (biri saçağın iç, öbürü dış çizgisinden okunmuş olabilir); kayma bacalardan inceltilir
+      const ortus = (A, C) => { const kt = c => bbox([].concat(...c.bolum.map(b => b.P))), a = kt(A), c = kt(C); if (Math.abs((a.x1 - a.x0) - (c.x1 - c.x0)) > 0.05 * (a.x1 - a.x0) || Math.abs((a.y1 - a.y0) - (c.y1 - c.y0)) > 0.05 * (a.y1 - a.y0)) return null;
+        let dx = (c.x0 + c.x1 - a.x0 - a.x1) / 2, dy = (c.y0 + c.y1 - a.y0 - a.y1) / 2; const F = []; for (const p of A.baca || []) for (const q of C.baca || []) if (p.c && q.c && Math.hypot(q.c.x - p.c.x - dx, q.c.y - p.c.y - dy) < 1) F.push([q.c.x - p.c.x, q.c.y - p.c.y]); if (F.length >= 4) { dx = ort(F.map(f => f[0])); dy = ort(F.map(f => f[1])); }
+        const g = Math.max(0.3, Math.sqrt((a.x1 - a.x0) * (a.y1 - a.y0) / 2500)), ic = (p, L) => L.some(b => inPoly(p, b.P)); let k = 0, t = 0; for (let x = a.x0 + g / 2; x < a.x1; x += g) for (let y = a.y0 + g / 2; y < a.y1; y += g) { const u = ic({ x, y }, A.bolum), v = ic({ x: x + dx, y: y + dy }, C.bolum); if (u || v) t++; if (u && v) k++; } return t && k >= 0.85 * t ? { dx, dy } : null; };
+      const L = out.liste.slice().sort((a, b) => b.plan - a.plan), K = new Map(L.map(c => [c, koseler(c)])); for (let i = 0; i < L.length; i++) { const A = L[i]; if (!out.liste.includes(A)) continue; for (let j = i + 1; j < L.length; j++) { const C = L[j]; if (!out.liste.includes(C) || blokU(A) && blokU(C) && blokU(A) !== blokU(C)) continue; const e = es(K.get(C), K.get(A)), u = ortus(A, C); if (!u && (e.oran < 0.5 || e.kay.length < 6)) continue;
+        let dx, dy, duz; if (u) { dx = -u.dx; dy = -u.dy; duz = true; } else { dx = ort(e.kay.map(q => q.x)); dy = ort(e.kay.map(q => q.y)); duz = e.kay.filter(q => Math.hypot(q.x - dx, q.y - dy) < 0.1).length >= 0.6 * e.kay.length; }
+        if (odali(C) && !odali(A)) { if (!duz) continue; const Y = JSON.parse(JSON.stringify(A)); for (const k of ['bolum', 'baca', 'dis', 'serit']) if (Y[k]) tasi(Y[k], -dx, -dy); Object.assign(A, Y, { id: C.id, ad: C.ad, bbox: C.bbox, kule: C.kule, sacakKot: A.sacakKot !== undefined ? A.sacakKot : C.sacakKot }); K.set(A, koseler(A)); }
+        A.kopya = (A.kopya || 0) + 1; out.liste.splice(out.liste.indexOf(C), 1); } } }
     // vaziyet planındaki ya da küçük ölçekli özetteki çatı, asıl çatı planının kopyasıdır
     if (out.liste.length > 1) { const SITE = /(^|\s)YOL(\s|$)|PARSEL|(^|\s)ADA(\s|$)|TAKS|KAKS|CEKME MESAFE|TRETUAR|KALDIRIM|IMAR/, tut = c => { const l = c.bolum.filter(b => b.tut && b.tut.hesap.top > 0), t = l.reduce((q, b) => q + b.tut.hesap.top, 0); return t ? l.reduce((q, b) => q + b.tut.hesap.oran * b.tut.hesap.top, 0) / t : 0; }, saha = c => g.texts.filter(t => ica(t.p, c.bbox, 5) && SITE.test(norm(String(t.text).split('\n')[0]))).length >= 2, planli = c => g.plans.some(p => p.id === c.id), puan = c => tut(c) + (planli(c) ? 0.3 : 0) - (saha(c) ? 0.5 : 0);
       const en = out.liste.reduce((a, b) => puan(b) > puan(a) ? b : a), sekil = c => c.sacak * c.sacak / c.plan; out.liste = out.liste.filter(c => { if (c === en || planli(c)) return true; const kucuk = Math.abs(sekil(c) / sekil(en) - 1) < 0.06 && c.plan < 0.9 * en.plan; if (kucuk || saha(c) || (tut(c) < 0.5 && tut(en) > tut(c) + 0.15)) { en.kopya = (en.kopya || 0) + 1; return false; } return true; }); }
@@ -4000,6 +4058,10 @@
       const sig = mem.map(e => e.k + e.name).sort().join('|');
       return { box: { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1 }, els: mem, name, title: tt, kot, kotSrc, kotCm: cm, kotL: kt && kotSrc === 'pafta başlığı' ? [...String(kt.t.text).matchAll(/([+\-±]?)\s*(\d{1,2})[.,](\d{2})/g)].map(q => (q[1] === '-' ? -1 : 1) * +(q[2] + '.' + q[3])) : [], kotAra: kotAlt, sig, dTitle: tt ? Math.hypot(tt.t.p.x - cx, tt.t.p.y - g.y0) : 1e9 };
     });
+    // ideCAD temel ve su basman katını aynı "TEMEL APLİKASYON PLANI" yazısıyla verir; antette "SUBASMAN KAT KALIP PLANI" da yazar. Temel etiketi olmayan, perdesi ve kirişi olan plan su basman katıdır
+    const SUB = /SU ?BASMAN/, perdeE = e => e.k === 'col' && /^(P|SP)/.test(e.pre);
+    { const sb = titles.filter(o => SUB.test(o.s) && /KALIP/.test(o.s)); if (sb.length && plans.some(p => p.els.filter(e => e.foot).length >= 3)) for (const p of plans) { if (!p.title || !/TEMEL/.test(p.title.s) || SUB.test(p.title.s) || p.els.some(e => e.foot || e.radye || /^BK/.test(e.name)) || p.els.filter(perdeE).length < 3 || !p.els.some(e => e.k === 'beam')) continue;
+      const w = p.box.x1 - p.box.x0, h = p.box.y1 - p.box.y0, o = sb.find(o => o.t.p.x > p.box.x0 - 0.3 * w && o.t.p.x < p.box.x1 + 0.3 * w && o.t.p.y > p.box.y0 - 0.3 * h && o.t.p.y < p.box.y1 + 0.3 * h); if (o) { p.sub = true; p.name = 'SUBASMAN KAT'; p.title = { t: o.t, s: o.s, th: o.th }; } } }
     // pafta başlığında KALIP geçen planlar varsa yalnız onları al (kolon aplikasyonu, merdiven detayı vb. dışarıda)
     // anahtar (dilatasyon) planları bütün blokları küçük ölçekte gösterir: metraja girmez
     plans = plans.filter(p => !(p.title && /ANAHTAR|KEY PLAN/.test(p.title.s)));
@@ -4008,7 +4070,7 @@
     // aynı planın kopyaları (kalıp + donatı paftası) ya da aynı başlığa düşen iki küme: birini tut
     const cesit = p => (p.els.some(e => e.k === 'beam') ? 1 : 0) + (p.els.some(e => e.k === 'slab') ? 1 : 0); // yalnız kolon gösteren aplikasyon değil, kirişi ve döşemesi olan kalıp planı
     const bySig = {};
-    plans.forEach(p => { const k = p.title ? 'T' + tx.indexOf(p.title) : p.sig; const o = bySig[k]; if (!o || (cesit(p) !== cesit(o) ? cesit(p) > cesit(o) : p.dTitle < o.dTitle)) bySig[k] = p; });
+    plans.forEach(p => { const k = p.sub ? 'SUB' + p.sig : p.title ? 'T' + tx.indexOf(p.title) : p.sig; const o = bySig[k]; if (!o || (cesit(p) !== cesit(o) ? cesit(p) > cesit(o) : p.dTitle < o.dTitle)) bySig[k] = p; });
     plans = Object.values(bySig);
     // aynı etiketler ayrı katlarda da kullanılabilir: başlıklarındaki kat adı farklıysa iki plan kopya değildir
     const katAnah = p => { const s = p.title ? norm(p.name || p.title.s) : '', L = s.match(/\d{1,2}\s*\.\s*BODRUM|BODRUM|ZEMIN|SU ?BASMAN|CATI|ASMA|\d{1,2}\s*\.?\s*(NORMAL\s*)?KAT/g); return L ? L.map(q => q.replace(/[\s.]|NORMAL/g, '')).sort().join('|') : ''; }, ayriKat = (a, b) => { const x = katAnah(a), y = katAnah(b); return x !== '' && y !== '' && x !== y; };
@@ -4017,7 +4079,7 @@
     plans = Object.values(bySig2);
     // aynı planın ikinci kopyası (kalıp ve donatı paftası, ya da iki pafta yan yana): etiketlerin %90'ı ortaksa
     // ikisi de ölçülür, sonra döşemesi daha iyi bulunan tutulur (aşağıda)
-    const dupPairs = [];
+    const dupPairs = [], temelMi = pl => !!(pl.title && /TEMEL/.test(pl.title.s)) || pl.els.some(e => e.foot); plans.forEach(p => { p.temel = temelMi(p); }); // temel planı üstteki katın kolon ve perde adlarını da taşır: o katın kopyası değildir
     {
       const U = plans.map(p => new Set(p.els.map(e => e.k + e.name)));
       plans.forEach((p, i) => { p.dupR = 1 - U[i].size / Math.max(1, p.els.length); p.uniq = U[i].size; p.uSet = U[i]; });
@@ -4033,10 +4095,19 @@
     }
     let dropped = n0 - plans.length;
     // temel planında kolon/perde etiketleri filiz gösterimidir: üstteki katta sayılır
-    plans.forEach(pl => { pl.temel = !!(pl.title && /TEMEL/.test(pl.title.s)) || pl.els.some(e => e.foot); if (pl.temel) pl.els = pl.els.filter(e => e.foot || e.k === 'slab'); else pl.els = pl.els.filter(e => !e.foot); });
+    plans.forEach(pl => { pl.temel = temelMi(pl); if (pl.temel) pl.els = pl.els.filter(e => e.foot || e.k === 'slab'); else pl.els = pl.els.filter(e => !e.foot); });
     plans = plans.filter(pl => pl.els.length);
     // aynı plan içinde aynı konumda yinelenen etiket
     plans.forEach(pl => { const s = new Set(); pl.els = pl.els.filter(e => { const k = e.k + e.name + '@' + Math.round(e.p.x * 5) + ',' + Math.round(e.p.y * 5); if (s.has(k)) return false; s.add(k); return true; }); });
+
+    // su basman katının kotları perde ve kolon açılımlarında yazar: "SUBASMAN KAT" yazısının üstündeki ve altındaki kot
+    const subH = plans.some(p => !p.temel && p.name && SUB.test(norm(p.name))) ? (() => {
+      const L = []; for (const o of tx) { const v = kotVal(o.s); if (v !== null && /^[+\-±]/.test(o.s)) L.push({ v, x: o.t.p.x, y: o.t.p.y }); } const say = new Map();
+      for (const o of tx) { if (!/^SU ?BASMAN( KATI?)?$/.test(o.s)) continue; let ust = null, alt = null; for (const q of L) { const dy = q.y - o.t.p.y; if (Math.abs(q.x - o.t.p.x) > 6 || Math.abs(dy) > 4) continue; if (dy > 0 && (!ust || dy < ust.d)) ust = { v: q.v, d: dy }; if (dy <= 0 && (!alt || -dy < alt.d)) alt = { v: q.v, d: -dy }; } if (!ust || !alt || !(ust.v - alt.v >= 0.3 && ust.v - alt.v <= 3)) continue; const k = alt.v + '|' + ust.v; say.set(k, (say.get(k) || 0) + 1); }
+      const e = [...say.entries()].sort((a, b) => b[1] - a[1])[0]; if (e) { const [a, u] = e[0].split('|').map(Number); return { a, u, src: 'perde ve kolon açılımındaki kotlar' }; }
+      const c = new Map(); for (const q of L) if (q.v >= -3 && q.v <= 1.5) c.set(q.v, (c.get(q.v) || 0) + 1); const S = [...c.entries()].sort((a, b) => b[1] - a[1]); // açılım yoksa: döşeme altındaki en çok yazılmış iki kot
+      return S.length > 1 && S[1][1] >= 3 && (!S[2] || S[2][1] <= 0.5 * S[1][1]) && Math.abs(S[0][0] - S[1][0]) >= 0.3 ? { a: Math.min(S[0][0], S[1][0]), u: Math.max(S[0][0], S[1][0]), src: 'en çok yazılmış iki kot' } : null; })() : null;
+    if (subH) plans.forEach(p => { if (!p.temel && p.name && SUB.test(norm(p.name)) && (p.kot === null || p.kot === subH.u || p.sub)) { p.kot = subH.u; p.kotAlt0 = subH.a; p.kotCm = plans.some(q => q.kotCm); } });
 
     // ---- kat yüksekliği: kot farkından ----
     const colKots = new Set();
@@ -4045,6 +4116,7 @@
     const ks = [...colKots].sort((a, b) => a - b);
     plans.forEach(p => {
       if (p.kot === null) return;
+      if (p.kotAlt0 !== undefined) { p.H = +(p.kot - p.kotAlt0).toFixed(3); p.Hsrc = `${subH.src}: ${fmtK(p.kotAlt0)} → ${fmtK(p.kot)}`; p.kotAlt = p.kotAlt0; return; }
       if (p.kotAra !== null && p.kotAra !== undefined) { p.H = +(p.kot - p.kotAra).toFixed(3); p.Hsrc = `pafta başlığı ${fmtK(p.kotAra)} → ${fmtK(p.kot)}`; p.kotAlt = p.kotAra; return; }
       const lower = (p.kotCm ? [...new Set(plans.filter(q => q.kotCm && q.kot !== null).map(q => q.kot))].sort((a, b) => a - b) : ks).filter(k => k < p.kot - 0.5);
       if (lower.length) { p.H = +(p.kot - lower[lower.length - 1]).toFixed(3); p.Hsrc = `kot farkı ${fmtK(lower[lower.length - 1])} → ${fmtK(p.kot)}`; p.kotAlt = lower[lower.length - 1]; }
@@ -4063,6 +4135,8 @@
     }
     // 2,2 m'den kısa kot farkı kat yüksekliği değildir (rampa, sahanlık ya da yerel kot): girilen yükseklik kullanılır; su basman ve ara kat hariç
     plans.forEach(p => { if (!p.temel && p.H > 0 && p.H < 2.2 && !(p.name && /SU ?BASMAN|ASMA|ARA ?KAT|MEZAN|PODYUM/.test(norm(p.name)))) { delete p.H; delete p.Hsrc; delete p.kotAlt; } });
+    // kotu hiç yazılmamış su basman katına normal kat yüksekliği verilmez
+    plans.forEach(p => { if (!p.temel && !(p.H > 0) && p.name && SUB.test(norm(p.name))) { p.H = 1; p.Hsrc = 'su basman yüksekliği çizimde bulunamadı, 1,00 m alındı'; } });
     // bir plan birden çok katı gösteriyorsa ("ZEMİN-1.-2.-3. KAT", "2.-3. NORMAL KAT") metrajı kat sayısıyla çarpılır
     plans.forEach(p => {
       p.rep = 1;
@@ -5494,9 +5568,11 @@
     // pencerenin denizliği bir tanedir: balkona ya da ışıklığa bakan pencerede yalnız iç odaya yazılır
     const odaK = new Map(model.rooms.map(r => [r.key, r])), denizlikYeri = w => { const R = w.rooms.map(k => odaK.get(k)).filter(r => r && !ovOf(r).off), e = R.find(r => !balkonMu(r) && !bosTurOf(r)) || R.find(r => !bosTurOf(r)) || R[0]; return e ? e.key : null; };
     // merdiven basamaklarının odada kapladığı yer döşeme değildir, basamak dibindeki duvar kenarı da düz süpürgelik değildir
-    const basamakYeri = r => { if (r.merdivenBos) return { alan: r.area, boy: Infinity, bos: true }; const L = (model.merdivenler || []).filter(m => m.oda && anaKey(m.oda) === anaKey(r.key) && (m.st || m.no >= 3 || /MERDIVEN/.test(norm(r.autoName || '')))); if (!L.length || !r.pts) return null; const G = L.flatMap(m => m.basamak || []), P = r.pts, n = P.length, yon = polyArea(P) < 0 ? -1 : 1; let boy = 0;
-      if (G.length) for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], u = Math.hypot(b.x - a.x, b.y - a.y); if (u < 0.05) continue; const ux = (b.x - a.x) / u, uy = (b.y - a.y) / u, k = Math.max(1, Math.round(u / 0.05)); for (let j = 0; j < k; j++) { const t = (j + 0.5) / k * u, q = { x: a.x + ux * t - uy * yon * 0.12, y: a.y + uy * t + ux * yon * 0.12 }; if (G.some(g => inPoly(q, g))) boy += u / k; } }
-      return { alan: r.merdivenAlan ? 0 : Math.min(r.area, L.reduce((t, m) => t + (m.alan || 0), 0)), boy }; };
+    const basamakYeri = r => { if (r.merdivenBos) return { alan: r.area, boy: Infinity, bos: true }; const L = (model.merdivenler || []).filter(m => m.oda && anaKey(m.oda) === anaKey(r.key) && (m.st || m.no >= 3 || /MERDIVEN/.test(norm(r.autoName || '')))); const tasan = !(r.tahmin && /^(hol|merdiven)$/.test(r.tahmin.tur) && !(r.drawnArea > 0)) ? 0 : (model.merdivenler || []).reduce((t, m) => t + (m.plan !== r.plan || !m.basOda || m.altAlan || !(m.st || m.no >= 3) || !m.oda || anaKey(m.oda) === anaKey(r.key) ? 0 : m.basamak.reduce((q, g, i) => q + (m.basOda[i] === anaKey(r.key) ? Math.abs(polyArea(g)) : 0), 0)), 0);
+      if (!(L.length || tasan > 0.005) || !r.pts) return null; const G = L.flatMap(m => m.basamak || []), P = r.pts, n = P.length, yon = polyArea(P) < 0 ? -1 : 1; const GA = L.flatMap(m => m.altBas || []); let boy = 0, altBoy = 0;
+      if (G.length) for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], u = Math.hypot(b.x - a.x, b.y - a.y); if (u < 0.05) continue; const ux = (b.x - a.x) / u, uy = (b.y - a.y) / u, k = Math.max(1, Math.round(u / 0.05)); for (let j = 0; j < k; j++) { const t = (j + 0.5) / k * u, q = { x: a.x + ux * t - uy * yon * 0.12, y: a.y + uy * t + ux * yon * 0.12 }; if (G.some(g => inPoly(q, g))) { boy += u / k; if (GA.some(g => inPoly(q, g))) altBoy += u / k; } } }
+      // yalnız bu odanın içindeki basamaklar; adı ve alanı yazılmamış hole taşan basamaklar da o holden düşülür
+      const top = f => L.reduce((t, m) => t + (m.basOda ? f(m) : m.alan || 0), 0), alt = L.reduce((t, m) => t + (m.altAlan || 0), 0); return { alan: r.merdivenAlan ? 0 : Math.min(r.area, top(m => m.icAlan) + tasan), boy, alt, altBoy, dis: r.merdivenAlan ? -alt : Math.max(0, top(m => m.icAlan) + tasan - alt) }; };
     const wetTip = new Set();
     { const c = {};
       model.rooms.forEach(r => { const t = r.fin && r.fin.duvar; if (!t) return; const e = c[t] || (c[t] = { n: 0, w: 0 }); e.n++; if (wetName(r)) e.w++; });
@@ -5509,7 +5585,7 @@
       const h = ov.h > 0 ? ov.h : Math.max(0, Hk - tSlab);
       const wetT = !wetName(r) && !!(r.fin && r.fin.duvar && wetTip.has(r.fin.duvar));
       const wet = ov.wet !== undefined ? !!ov.wet : (wetName(r) || wetT);
-      const bosTur = bosTurOf(r), balkon = !wet && !bosTur && balkonMu(r), giris = balkon && r.disTur === 'giris', girisDuvar = giris && !!pl && Number.isFinite(pl.kot) && pl.kot < -0.5 /* bu katın dış duvarı cephe toplamına girmez, duvar burada kalır */, bsm = bosTur ? null : basamakYeri(r), zeminN = r.area - (bsm ? bsm.alan : 0);
+      const bosTur = bosTurOf(r), balkon = !wet && !bosTur && balkonMu(r), giris = balkon && r.disTur === 'giris', girisDuvar = giris && !!pl && Number.isFinite(pl.kot) && pl.kot < -0.5 /* bu katın dış duvarı cephe toplamına girmez, duvar burada kalır */, bsm = bosTur ? null : basamakYeri(r), altZ = bsm && !balkon && bsm.alt > 0 ? bsm.alt : 0, zeminN = !bsm ? r.area : bsm.bos ? 0 : balkon ? r.area - bsm.alan : Math.max(0, r.area - bsm.dis);
       const doors = model.doors.filter(d => d.rooms.includes(r.key));
       const wins = model.windows.filter(w => w.rooms.includes(r.key));
       const dh = d => Math.min(d.h || doorH, h), wh = w => Math.min(w.h || w.hVars || winH, h);
@@ -5571,7 +5647,7 @@
       const doubts = [];
       const gecK = doors.filter(d => d.gecis), asnK = doors.filter(d => d.asansor), kapK = doors.filter(d => !d.gecis && !d.asansor);
       const lst = arr => { const c = {}; arr.forEach(o => { const k = (o.code ? o.code + ' ' : '') + fmt(o.w) + (o.h ? '×' + fmt(o.h) : ''); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).map(([k, n]) => (n > 1 ? n + ' adet ' : '') + k).join(', '); };
-      rows.push({ kalem: 'Zemin alanı (döşeme kaplaması)', m2: zeminN, group: 'oda', not: zeminN < r.area - 0.005 ? `oda alanı ${fmt(r.area)} m² − merdiven basamakları ${fmt(r.area - zeminN)} m²; basamak kaplaması Merdiven bölümünde` : undefined });
+      rows.push({ kalem: 'Zemin alanı (döşeme kaplaması)', m2: zeminN, group: 'oda', not: [bsm && bsm.alan > 0.005 ? `oda alanı ${fmt(r.area)} m² − merdiven basamakları ${fmt(bsm.alan)} m²; basamak kaplaması Merdiven bölümünde` : '', altZ > 0.005 ? `merdiven kolunun altında kalan ${fmt(altZ)} m² döşeme eklendi` : ''].filter(Boolean).join('; ') || undefined });
       if (tavanN > 0.005) rows.push({ kalem: 'Tavan alanı (tavan sıvası, boyası)', m2: tavanN, group: 'oda', not: tavanN < r.area - 0.005 ? `terasın %${Math.round(100 * ortu.pay)} kadarının üstünde ${ortu.kaynak === 'ust' ? ortu.ad : 'çatı'} var; açık kısmın tavanı yoktur` : undefined });
       if (ortu && !ortu.pay) doubts.push(ortu.kaynak === 'ust' ? `Terasın üstü açık: ${ortu.ad} buraya kadar gelmiyor. Tavan sıvası ve boyası yazılmadı.` : ortu.kaynak === 'cati' ? 'Terasın üstü açık: çatı buraya kadar gelmiyor. Tavan sıvası ve boyası yazılmadı.' : 'Terasın üstünü örten kat ya da çatı bulunamadı; tavan sıvası ve boyası yazılmadı. Üstü kapalıysa tavanı ekleyin.');
       rows.push({ kalem: 'Oda çevresi', mtul: r.perim, group: 'oda' });
@@ -5607,8 +5683,8 @@
       if (wet) { const don = Math.max(0, r.perim - dWtum - openL) * 0.30;
         rows.push({ kalem: 'Su yalıtımı (ıslak hacim zemini + 30 cm dönüş)', m2: r.area + don, group: 'oda', not: `zemin ${fmt(r.area)} m² + (çevre − kapı genişlikleri) × 0,30 m = ${fmt(don)} m² dönüş; duş bölgesinde duvara daha yükseğe çıkılıyorsa ayrıca ekleyin` }); }
       if (!wet && !ciplakD) {
-        const sLt = Math.max(0, r.perim - dW - openL + (r.icSup || 0)), mL = bsm ? Math.min(sLt, bsm.boy) : 0, sL = camL > 0 && sLt - mL < 0.05 ? 0 : sLt - mL, supH = settings.supH > 0 ? settings.supH : 0;
-        const nt = [r.icSup ? `elle eklenen duvarın iki yüzü ${fmt(r.icSup)} m` : '', dW ? (camL ? `çevre − kapı ve yerden başlayan cam genişlikleri (${fmt(dW)} m)` : `çevre − kapı genişlikleri (${fmt(dW)} m)`) : '', openL ? `duvarsız açık sınır ${fmt(openL)} m düşüldü` : '', K.supBosluk && dW - camL < dWtum ? `${K.ad}: ${fmt(K.supBosluk)} m ye kadar kapı kesintisi düşülmedi` : '', mL > 0.005 ? (bsm.bos ? 'merdiven boşluğu, döşemesi yok' : `merdiven basamaklarının yanındaki ${fmt(mL)} m ayrı satırda`) : '', supH ? `m² = mtül × ${fmt(supH)} m süpürgelik yüksekliği${K.kod === 'tr' ? '; Bayındırlık döşeme kaplaması tariflerinde süpürgelik kaplama alanına eklenir' : ''}` : ''].filter(Boolean).join(' · ');
+        const sLt = Math.max(0, r.perim - dW - openL + (r.icSup || 0)), mL = bsm ? Math.min(sLt, bsm.boy) : 0, altS = altZ ? Math.min(mL, bsm.altBoy) : 0, sL = (camL > 0 && sLt - mL < 0.05 ? 0 : sLt - mL) + altS, supH = settings.supH > 0 ? settings.supH : 0;
+        const nt = [r.icSup ? `elle eklenen duvarın iki yüzü ${fmt(r.icSup)} m` : '', dW ? (camL ? `çevre − kapı ve yerden başlayan cam genişlikleri (${fmt(dW)} m)` : `çevre − kapı genişlikleri (${fmt(dW)} m)`) : '', openL ? `duvarsız açık sınır ${fmt(openL)} m düşüldü` : '', K.supBosluk && dW - camL < dWtum ? `${K.ad}: ${fmt(K.supBosluk)} m ye kadar kapı kesintisi düşülmedi` : '', mL > 0.005 ? (bsm.bos ? 'merdiven boşluğu, döşemesi yok' : `merdiven basamaklarının yanındaki ${fmt(mL)} m ayrı satırda`) : '', altS > 0.005 ? `merdiven kolunun altındaki ${fmt(altS)} m duvar dibi dahil` : '', supH ? `m² = mtül × ${fmt(supH)} m süpürgelik yüksekliği${K.kod === 'tr' ? '; Bayındırlık döşeme kaplaması tariflerinde süpürgelik kaplama alanına eklenir' : ''}` : ''].filter(Boolean).join(' · ');
         rows.push({ kalem: 'Süpürgelik', mtul: sL, m2: supH ? sL * supH : undefined, group: 'oda', not: nt });
         if (mL > 0.005 && !bsm.bos) rows.push({ kalem: 'Süpürgelik, merdiven basamağı yanı', mtul: mL, group: 'oda', not: 'planda ölçülen yatay boy; basamağın çıkıntısını izleyen merdiven süpürgeliği' });
       }
@@ -6071,7 +6147,7 @@
 
   if (TES) TES.kur({ norm, polyArea, polyLen, bbox, inPoly, distSeg, clusterBoxes, interiorPoint, facesFromSegments, nameScore, areaTextValue, titleCase, fmt, centroid });
   if (MEK) MEK.kur({ norm, polyArea, polyLen, bbox, inPoly, distSeg, clusterBoxes, interiorPoint, distToBoundary, facesFromSegments, nameScore, areaTextValue, labelParts, titleCase, fmt, fmtK, centroid, cleanPoly, isFurniture });
-  const api = { _deneme: { girisSar, giydirme, ruzgarlikCam }, alanBirimi, readFinish, dosyaTani, OKUMA_SIRASI, zincirDenetimi, kuyrukKes, catiBul, catiTahmin, computeCati, merdivenKolon, merdivenGirdi, merdivenBul, darGecit, katNumaralari, scalePrims, wallPieces, openingOnWall, wallMaterial, duvarSupheli, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, kalipYazilari, uzakDuvarlar, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, inferWallLayers, mobilVeri, labelParts, ulkeBul, projeTuru, projeIpucuBul, viewTypeOfTitle: t => null, KURALLAR, setLocale };
+  const api = { _deneme: { merdivenAlti, girisSar, giydirme, ruzgarlikCam }, alanBirimi, readFinish, dosyaTani, OKUMA_SIRASI, zincirDenetimi, kuyrukKes, catiBul, catiTahmin, computeCati, merdivenKolon, merdivenGirdi, merdivenBul, darGecit, katNumaralari, scalePrims, wallPieces, openingOnWall, wallMaterial, duvarSupheli, facadeOutline, donati, DONATI_RX, RX, OPEN_RX, structuralModel, kalipYazilari, uzakDuvarlar, computeKalip, CODE_RX, clusterBoxes, bbox, interiorPoint, distSeg, distToBoundary, isDoorArc, UNITS, ROLE_LABELS, norm, nameScore, areaTextValue, polyArea, polyLen, centroid, inPoly, longSide, flatten, prepare, buildModel, compute, facesFromSegments, loadDxfBytes, fmt, defaultRole, layerStats, guessUnit, layerGeometry, inferRoleFromGeometry, inferWallLayers, mobilVeri, labelParts, ulkeBul, projeTuru, projeIpucuBul, viewTypeOfTitle: t => null, KURALLAR, setLocale };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

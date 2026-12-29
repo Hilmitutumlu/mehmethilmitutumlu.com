@@ -525,6 +525,29 @@
       out.push({ a: { x: c.a.x + ux * (a0 - 0.05), y: c.a.y + uy * (a0 - 0.05) }, b: { x: c.a.x + ux * (a1 + 0.05), y: c.a.y + uy * (a1 + 0.05) }, uc: uc.length }); }
     return out;
   }
+  /** Kapalı otopark gibi büyük mekânın adı yazıyor ama sınırı kapanmıyor: araç rampasının ağzı açık, plan komşu blokta kesilmiş. Rampanın yön okları (V biçimli, iki ucu
+   *  duvara değen eş çizgiler) ve duvar uçlarının dayandığı, öbür yanı boş uzun çizgi sınır sayılınca adı çeviren en küçük yüz aranır.
+   *  o: { p: adın yeri, sinir: [{a,b}], duvar: [{a,b}], sekil: [[nokta...]] duvar olmayan açık çizgiler, yuzey: facesFromSegments, enAz: m² } → { pts, area, ek: [{a,b}] } | null */
+  function acikOtopark(o) {
+    const R = o.R || 140, ic = q => Math.max(q.a.x, q.b.x) > o.p.x - R && Math.min(q.a.x, q.b.x) < o.p.x + R && Math.max(q.a.y, q.b.y) > o.p.y - R && Math.min(q.a.y, q.b.y) < o.p.y + R, uz = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+    const S = o.sinir.filter(ic), D = o.duvar.filter(ic); if (D.length < 8) return null; const sorgu = izgara(D, 1), yakin = q => [...sorgu(q.x - 0.12, q.y - 0.12, q.x + 0.12, q.y + 0.12)].some(i => Y.distSeg(q, D[i].a, D[i].b) < 0.12), ek = [], G = new Map(), uzun = [];
+    for (const P of o.sekil) { if (!ic({ a: P[0], b: P[P.length - 1] })) continue; for (let i = 0; i + 1 < P.length; i++) if (uz(P[i], P[i + 1]) >= 8) uzun.push({ a: P[i], b: P[i + 1] });
+      if (P.length !== 3) continue; const [a, m, b] = P, u = uz(a, m), v = uz(m, b); if (u < 1 || u > 8 || Math.abs(u - v) > 0.12 * Math.max(u, v)) continue; const w = uz(a, b); if (w > 0.985 * (u + v) || w < 0.5 * (u + v) || !yakin(a) || !yakin(b)) continue; const k = Math.round(u * 5) + ',' + Math.round(w * 5); if (!G.has(k)) G.set(k, []); G.get(k).push(P); }
+    const uzat = (a, b, d) => { const l = uz(a, b) || 1; return { x: a.x + (a.x - b.x) / l * d, y: a.y + (a.y - b.y) / l * d }; };
+    for (const L of G.values()) if (L.length >= 4) for (const [a, m, b] of L) ek.push({ a: uzat(a, m, 0.13), b: m }, { a: m, b: uzat(b, m, 0.13) });
+    for (const c of uzun) { const L = uz(c.a, c.b), ux = (c.b.x - c.a.x) / L, uy = (c.b.y - c.a.y) / L, T = [], yer = q => ({ t: (q.x - c.a.x) * ux + (q.y - c.a.y) * uy, n: -(q.x - c.a.x) * uy + (q.y - c.a.y) * ux }); let art = 0, eks = 0;
+      const K = D.map(q => [yer(q.a), yer(q.b)]); for (const [p, q] of K) { const l = Math.hypot(q.t - p.t, q.n - p.n); if (l < 0.3 || Math.abs(q.n - p.n) < 0.4 * l) continue; const en = Math.min(p.n, q.n), bo = Math.max(p.n, q.n); if (en > 0.12 || bo < -0.12) continue; const t = p.t + (q.t - p.t) * Math.max(0, Math.min(1, -p.n / (q.n - p.n))); if (t < -0.1 || t > L + 0.1 || T.some(x => Math.abs(x - t) < 0.04)) continue; T.push(t); }
+      if (T.length < 4) continue; const t0 = Math.min(...T), t1 = Math.max(...T); if (t1 - t0 < 3) continue;
+      for (const [p, q] of K) { const t = (p.t + q.t) / 2, n = (p.n + q.n) / 2; if (t < t0 || t > t1 || Math.abs(n) < 0.13 || Math.abs(n) > 6) continue; const l = Math.min(6, Math.hypot(q.t - p.t, q.n - p.n)); if (n > 0) art += l; else eks += l; }
+      if (Math.max(art, eks) < 10 || Math.min(art, eks) > 0.25 * Math.max(art, eks)) continue; const N = t => ({ x: c.a.x + ux * t, y: c.a.y + uy * t }); ek.push({ a: N(t0 - 0.05), b: N(t1 + 0.05), kesim: true }); }
+    if (!ek.length) return null;
+    // tek bir kesim çizgisi yetiyorsa en geniş mekânı veren alınır (içeriden geçen çizgi mekânı bölmesin), yetmiyorsa hepsi birlikte denenir
+    const rampa = ek.filter(e => !e.kesim), kesim = ek.filter(e => e.kesim), dene = E => { const F = o.yuzey(S.concat(E), { tol: 0.005, gap: 0.05, cell: 0.5 }).faces.filter(f => f.area >= (o.enAz || 100) && Y.inPoly(o.p, f.pts)).sort((a, b) => a.area - b.area)[0]; return F ? { pts: F.pts, area: F.area, ek: E } : null; };
+    // iki yanı da aynı mekân olan yön oku sınır değildir (rampa mekânın içinde kalmış): çıkarılıp yeniden bakılır
+    const sade = F => { const g = F.ek.filter(e => { if (e.kesim) return true; const L = uz(e.a, e.b), m = { x: (e.a.x + e.b.x) / 2, y: (e.a.y + e.b.y) / 2 }, nx = -(e.b.y - e.a.y) / L * 0.05, ny = (e.b.x - e.a.x) / L * 0.05; return !(Y.inPoly({ x: m.x + nx, y: m.y + ny }, F.pts) && Y.inPoly({ x: m.x - nx, y: m.y - ny }, F.pts)); }); if (g.length === F.ek.length) return F; const K = dene(g); return K && K.area < 1.1 * F.area ? K : F; };
+    let en = rampa.length ? dene(rampa) : null; if (en) return sade(en); for (const k of kesim) { const F = dene(rampa.concat([k])); if (F && (!en || F.area > en.area)) en = F; }
+    en = en || (kesim.length > 1 ? dene(ek) : null); return en && sade(en);
+  }
   /** Dilatasyon derzi ve benzeri dar aralık: iki kolon ya da iki duvar birkaç santim arayla sırt sırta durur, aradan dışarı çıkılıyor görünür. Aralığın ağızları kapatılır (oda bu yarıktan sızmaz). */
   function derzKapat(segs, g) {
     const sorgu = izgara(segs, 1), out = [], var1 = new Set(), an = q => Math.round(q.x * 100) + ',' + Math.round(q.y * 100);
@@ -1203,5 +1226,5 @@
     return boy > 0.2 ? { boy, cizgi } : null;
   }
 
-  return { icYuzey, dolguDisiDograma, dogramaBosluklari, agizDuzelt, girinti, alanNedeni, gezDis, izCevre, cizgiyeOturt, enBuyukParca, sivaArtigi, sivadanDuvara, merdivenler, kova, kesimCizgisi, derzKapat, disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, dolasimBirlestir, kapiGirintisi, duvarCerceve, planKatlari, cumleMi, SIRALAR, paftaDuzeni, katAdediCoz, katAdedi, bodrumAdi, antetsizler, antetsizler, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
+  return { icYuzey, dolguDisiDograma, dogramaBosluklari, agizDuzelt, girinti, alanNedeni, gezDis, izCevre, cizgiyeOturt, enBuyukParca, sivaArtigi, sivadanDuvara, merdivenler, kova, kesimCizgisi, acikOtopark, derzKapat, disKontrol, duvarUstuPencere, sivaHalkalari, duvarIcinde, yaziliBirlestir, dolasimBirlestir, kapiGirintisi, duvarCerceve, planKatlari, cumleMi, SIRALAR, paftaDuzeni, katAdediCoz, katAdedi, bodrumAdi, antetsizler, antetsizler, ortakAcik, halkaEkle, surguKapilar, gorunusAciklik, gorunustenYukseklik, kur, baslikTuru, katlar, kotKati, kotSutunlari, katYuksekligi, gorunusler, KATLI, izgara, serbestUclar, isin, duvarKalinligi, kucukBosluk, carpilar, acikliklar, aciklikKaniti, enIc, adTuru, boslukTuru, TUR_AD, icerik, turBul, daireTahmini, merdivenAyir, dondurulmusKutu };
 });

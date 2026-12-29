@@ -485,6 +485,10 @@
   const SAB = [
     // --- proje danışmanı
     ['zemin # m² + (bina duvarı − kapı genişlikleri) × # m = # m² dönüş', 'floor # m² + (building wall − door widths) × # m = # m² upstand', 'suelo # m² + (pared del edificio − anchos de puerta) × # m = # m² de remonte'],
+    ['merdiven kolunun altında kalan # m² döşeme eklendi', '# m² of floor under the stair flight added', 'se suman # m² de suelo bajo el tramo de escalera'], ['merdiven kolunun altındaki # m duvar dibi dahil', 'includes # m of wall base under the stair flight', 'incluye # m de zócalo bajo el tramo de escalera'],
+    ['rampa ağzı ve komşu bloğun kesim çizgisi sınır sayıldı', 'the ramp opening and the cut line of the adjoining block were taken as the boundary', 'la boca de la rampa y la línea de corte del bloque contiguo se tomaron como límite'],
+    ['içindeki # kolon, oda ve çekirdek alandan düşüldü', '# columns, rooms and cores inside were deducted from the area', 'se dedujeron de la superficie # pilares, recintos y núcleos interiores'],
+    ['En alt katta merdiven kolunun altında kalan döşeme girer.', 'On the lowest floor, the floor under the stair flight is included.', 'En la planta más baja se incluye el suelo bajo el tramo de escalera.'],
     ['merdiven basamaklarının yanındaki # m ayrı satırda', '# m beside the stair treads is on a separate line', 'los # m junto a los peldaños van en línea aparte'],
     ['oda alanı # m² − merdiven basamakları # m²; basamak kaplaması Merdiven bölümünde', 'room area # m² − stair treads # m²; tread finish is in the Stairs section', 'superficie # m² − peldaños # m²; el revestimiento de peldaños está en la sección Escaleras'],
     ['# pencerenin denizliği öbür yüzündeki odada yazıldı', 'the sill of # windows is listed in the room on the other side', 'el vierteaguas de # ventanas figura en la estancia del otro lado'],
@@ -626,6 +630,8 @@
     ['beton: kesit × # m', 'concrete: section × # m', 'hormigón: sección × # m'], ['net alan, kirişler arası', 'net area between beams', 'superficie neta entre vigas'],
     ['aralarında ayırıcı çizgi olmayan # döşeme tek bölge olarak ölçüldü (alan bir kez sayıldı), beton # cm ile', '# slabs with no dividing line were measured as one zone (area counted once), concrete at # cm', '# forjados sin línea divisoria se midieron como una zona (superficie contada una vez), hormigón con # cm'],
     ['bulunamadı, üstteki kat yüksekliği kullanılıyor', 'not found, using the storey height above', 'no encontrada, se usa la altura de planta superior'],
+    ['kat yüksekliği # m (perde ve kolon açılımındaki kotlar: # → #)', 'storey height # m (levels on the wall and column details: # → #)', 'altura de planta # m (cotas en los detalles de muros y pilares: # → #)'], ['kat yüksekliği # m (en çok yazılmış iki kot: # → #)', 'storey height # m (the two most frequent levels: # → #)', 'altura de planta # m (las dos cotas más repetidas: # → #)'],
+    ['su basman yüksekliği çizimde bulunamadı, 1,00 m alındı', 'plinth height not found on the drawing, 1.00 m assumed', 'altura del zócalo no encontrada en el plano, se toma 1,00 m'],
     ['kat yüksekliği # m (kot farkı # → #)', 'storey height # m (level difference # → #)', 'altura de planta # m (diferencia de cotas # → #)'],
     ['döşeme # cm', 'slab # cm', 'forjado # cm'], ['#/# cm (çizimden)', '#/# cm (from drawing)', '#/# cm (del plano)'],
     ['yazı döşeme sınırının dışında', 'label outside the slab boundary', 'texto fuera del contorno del forjado'], ['en yakın bölge alındı', 'nearest zone taken', 'se tomó la zona más cercana'],
