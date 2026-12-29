@@ -121,6 +121,8 @@ table.maliyet input.poz { min-width: 90px; width: 100px; }
 table.maliyet input.fiyat { min-width: 90px; width: 110px; text-align: right; }
 input.kucuk { width: 60px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; font: inherit; text-align: right; }
 .busy { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; width: min(600px, 92vw); box-shadow: 0 6px 24px rgba(0,0,0,.15); display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #eef4fb; border: 1px solid #c9dbef; border-radius: 8px; }
+.bekleme { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 61; width: min(600px, 92vw); pointer-events: none; }
+.bekleme svg { display: block; width: 100%; height: auto; }
 .busy span { flex: 0 0 auto; font-weight: 600; color: #12324f; }
 .busy .bar { flex: 1 1 auto; height: 8px; background: #d7e3f1; border-radius: 4px; overflow: hidden; }
 .busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
@@ -288,6 +290,7 @@ div.kucuk { font-size: 12px; color: var(--muted, #667); margin-top: 3px; }
 .gez-duz button[data-dz="tamam"].sil { background: #b91c1c; border-color: #b91c1c; }
 .gez-dayar:empty { display: none; }
 .gez-dayar label { font: 13px system-ui, sans-serif; color: #0f172a; }
+.gez-dayar input { width: 84px; display: inline-block; }
 .gez-dayar input, .gez-dayar select { font: inherit; min-height: 34px; padding: 3px 6px; border-radius: 6px; border: 1px solid #94a3b8; background: #fff; color: #0f172a; max-width: 250px; }
 .gez-dnot { margin: 0; font: 14px/1.35 system-ui, sans-serif; color: #0f172a; }
 .gez-sahne.duzen .gez-bilgi, .gez-sahne.duzen .gez-metraj { display: none; }

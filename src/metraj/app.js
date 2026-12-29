@@ -271,10 +271,36 @@
     if (p.stage === 'read' && BZ.size > 5e6 && pct !== null) parts.push(`${(BZ.size * pct / 100 / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} / ${(BZ.size / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} MB`);
     if ((p.stage === 'read' || p.stage === 'parse') && pct !== null && pct >= 3 && pct < 100 && el > 1.5) parts.push(`kalan yaklaşık ${sure(el * (100 - pct) / pct)}`);
     else if (all > 3) parts.push(`${sure(all)} geçti`);
+    if (p.stage === 'build' && all > 20) parts.push('hesap yarıda kesilmez, bitince eksiksiz sonuç çıkar');
     return { t: (BZ.on ? BZ.on + ' · ' : '') + t + (parts.length ? ' · ' + parts.join(' · ') : '') + '…', pct };
+  }
+  // bekleme animasyonu (bekleme.js): iş 1,2 saniyeyi geçince açılır, iş sürdükçe oynar, bitince kapanış sahnesini oynatıp kendiliğinden kapanır; sonucu bekletmez
+  const BKL = { el: $('#bekleme'), t0: 0, son: 0, bit: null, acik: false, kare: 0, tip: 'cizgi' };
+  const bekleKapat = () => { BKL.acik = false; BKL.t0 = 0; BKL.bit = null; clearTimeout(BKL.son); if (BKL.el) BKL.el.classList.add('hidden'); };
+  function bekleCiz(z) {
+    if (!BKL.acik) return;
+    requestAnimationFrame(bekleCiz);
+    const az = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (z - BKL.kare < (az ? 2500 : 32)) return;
+    BKL.kare = z;
+    const t = Math.max(0, (performance.now() - BKL.t0) / 1000);
+    if (BKL.bit !== null && t - BKL.bit > 9) { bekleKapat(); return; }
+    BKL.el.style.bottom = BKL.bit === null && !busyEl.classList.contains('hidden') ? (busyEl.offsetHeight + 16 - BKL.el.offsetHeight * .05) + 'px' : ''; // ayakları yazı kutusunun üst kenarına basar
+    BKL.el.firstElementChild.innerHTML = window.Bekleme.svg(t, BKL.bit, BKL.tip);
+  }
+  function bekle(on) {
+    if (!BKL.el || !window.Bekleme) return;
+    clearTimeout(BKL.son);
+    if (on) {
+      if (BKL.bit !== null) bekleKapat(); // kapanış oynarken yeni iş başladı
+      if (BKL.acik) return;
+      if (!BKL.t0) BKL.t0 = performance.now();
+      BKL.son = setTimeout(() => { BKL.t0 = performance.now(); BKL.acik = true; BKL.kare = 0; BKL.el.classList.remove('hidden'); requestAnimationFrame(bekleCiz); }, Math.max(0, 1200 - (performance.now() - BKL.t0)));
+    } else BKL.son = setTimeout(() => { if (BKL.acik && performance.now() - BKL.t0 > 2500) BKL.bit = (performance.now() - BKL.t0) / 1000; else bekleKapat(); }, 350); // aşama aralarında bir an kapanıp açılırsa sürer
   }
   function busy(on, p) {
     if (!busyEl) return;
+    if (on === busyEl.classList.contains('hidden')) bekle(on);
     busyEl.classList.toggle('hidden', !on);
     if (!on) { clearInterval(BZ.timer); BZ.timer = null; BZ.stage = null; BZ.all0 = 0; return; }
     if (!p) return;
@@ -290,7 +316,7 @@
     busyEl.classList.toggle('belirsiz', pct === null);
     if (!BZ.timer) BZ.timer = setInterval(() => { if (BZ.last && !busyEl.classList.contains('hidden')) busyEl.querySelector('span').textContent = busyText(BZ.last).t; }, 1000);
   }
-  if (busyEl) busyEl.querySelector('button').addEventListener('click', () => { TOPLU.dur = true; ENG.cancel(); busy(false); msg('İşlem iptal edildi.', 'err'); });
+  if (busyEl) busyEl.querySelector('button').addEventListener('click', () => { TOPLU.dur = true; ENG.cancel(); busy(false); bekleKapat(); msg('İşlem iptal edildi.', 'err'); });
 
   let dwgLib = null;
   async function dwgToDxf(bytes) {
@@ -840,6 +866,8 @@
   function oturumaEkle() {
     const B = S.model && S.model.birlesik; if (!B || !B.kat.some(k => k.kolon.length >= 4)) return;
     const k = { dosya: S.fileName, tur: B.tur, kat: B.kat.map(q => ({ id: q.id, ad: q.ad, kot: q.kot, kotTahmin: q.kotTahmin, H: q.H, kolon: q.kolon, L: [], oda: [] })) };
+    // kat sayısı: adı okunan katlar bir kez, adsız planlar ayrı ayrı; çatı katı statikte çoğu zaman ayrı pafta olmadığı için sayılmaz
+    { const kt = window.MetrajMekan.katlar, ad = new Set(), adsiz = []; const L = B.tur === 'mimari' ? S.model.plans.filter(p => !p.cati && !p.kopyaOf && p.rooms.length >= 2) : B.kat; for (const p of L) { const t = p.title || p.ad || '', z = kt(t).filter(x => x !== 'C'); if (z.length) z.forEach(x => ad.add(x)); else if (!/CATI/.test(C.norm(t))) adsiz.push(p.name || p.ad || ''); } k.sayi = { ad: [...ad], adsiz }; }
     const i = OTURUM.findIndex(o => o.dosya === k.dosya); if (i >= 0) OTURUM[i] = k; else OTURUM.push(k);
   }
   /** Mimari ve statik dosyalardan aynı binaya ait olanlar: kolonların çoğu üst üste geliyorsa aynı binadır. */
@@ -847,7 +875,9 @@
     const B = window.MetrajBirlesik, son = []; if (!B) return son;
     for (const m of OTURUM) if (m.tur === 'mimari') for (const s of OTURUM) if (s.tur === 'statik') {
       const r = B.karsilastir(m.kat.map(k => Object.assign({}, k, { kolon: k.kolon.map(z => Object.assign({}, z)) })), s.kat); const iyi = r.hiza.filter(h => h.kolon >= 6 && h.kolon >= 0.6 * h.kolonN || h.kolon >= 4 && h.kolon === h.kolonN);
-      if (iyi.length) son.push({ m, s, hiza: iyi, bulgu: r.bulgu.filter(b => iyi.some(h => h.alt === b.kat)) }); }
+      if (!iyi.length) continue; const bulgu = r.bulgu.filter(b => iyi.some(h => h.alt === b.kat)), a = m.sayi, b = s.sayi;
+      if (a && b && b.ad.length && !b.adsiz.length) { const f = a.ad.filter(x => !b.ad.includes(x)), nM = a.ad.length + a.adsiz.length; if (nM > b.ad.length && (a.adsiz.length || f.length > 1)) bulgu.unshift({ tip: 'kat-sayisi', onem: 3, metin: `Mimaride ${nM} kat sayıldı, statikte ${b.ad.length} kat var.${a.adsiz.length ? ` Fazla görünen plan: ${a.adsiz.join(', ')}.` : ''} Fazla plan kat değilse katman tablosundan çıkarın; alan ve bütçe ona göre düşer.` }); }
+      son.push({ m, s, hiza: iyi, bulgu }); }
     return son;
   }
   function kat3B(B) {
@@ -1819,7 +1849,6 @@
     L.push({ baslik: 'Kapsama', iyi: !g.yok.length, metin: `Çizimde adı ya da alanı yazan ${g.n} yerin ${g.olculen} tanesi ölçüldü.`, alt: g.yok.length ? 'Ölçülemeyen yerler:' : '', yer: g.yok.map(y => ({ ad: yerAdi(y), kat: y.plan, x: y.x, y: y.y })) });
     if (Y.length) L.push({ baslik: 'Yazılı alanla karşılaştırma', iyi: !acik.length, metin: `Alanı yazan ${Y.length} odanın ${Y.length - F.length} tanesinde hesap, yazıyla %3 içinde aynı.${F.length ? ` Farklı çıkan ${F.length} odanın ${F.length - acik.length} tanesinde neden bulundu.` : ''}`, alt: acik.length ? 'Farkının nedeni bulunamayan odalar (ölçülen / yazan):' : '', yer: acik.map(r => ({ ad: `${r.autoName}: ${fmt(r.area)} / ${fmt(r.drawnArea)} m²`, kat: kat.get(r.plan) || '', pts: r.pts })) });
     if (tah) L.push({ baslik: 'Adı yazmayan yerler', iyi: true, metin: `${tah} yerin adı çizimde yazmıyor; adını araç tahmin etti, listede "tahmin" yazar.`, alt: '', yer: [] });
-    if (m.sureKesik) L.push({ baslik: 'Arama süresi', iyi: false, metin: 'Çizim çok büyük olduğu için bazı yer aramaları süre sınırında durdu, küçük yerler eksik kalmış olabilir. Daha hızlı bir bilgisayarda yeniden deneyin.', alt: '', yer: [] });
     L.push({ baslik: 'Kontrol bekleyen satır', iyi: !sat, metin: sat ? `${sat} satır kontrol bekliyor; tablolarda sarı görünür.` : 'Kontrol bekleyen satır yok.', alt: '', yer: [] });
     return L;
   }
