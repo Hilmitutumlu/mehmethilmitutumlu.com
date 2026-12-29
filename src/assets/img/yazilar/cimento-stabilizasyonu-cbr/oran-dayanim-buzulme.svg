@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 560" width="860" height="560" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">Çimento oranı, dayanım ve büzülme (şematik)</title>
+<desc id="d">Üstteki şematik grafikte çimento oranı arttıkça 7 günlük serbest basınç dayanımı artar. Yatay çizgiler: UFC 3-250-11'de alttemel ve taban için en az 1,7 MPa, esnek üstyapıda temel için en az 5,2 MPa; taralı bant KTŞ'de çimento bağlayıcılı granüler temel için 35–55 kg/cm² yani yaklaşık 3,4–5,4 MPa aralığı. Alttaki şematik grafikte büzülme çimento oranıyla U biçiminde değişir; belli bir orandan sonra arttıkça büzülme ve geniş çatlak riski büyür. Eğriler örnektir, ölçüm değildir.</desc>
+<rect width="860" height="560" fill="#FAFBF8"/>
+<text x="40" y="32" font-size="15" text-anchor="start" fill="#1F2428" font-weight="600">7 günlük serbest basınç dayanımı</text>
+<line x1="110" y1="270.0" x2="640" y2="270.0" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="274.0" font-size="12" text-anchor="end" fill="#586267">0</text>
+<line x1="110" y1="238.6" x2="640" y2="238.6" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="242.6" font-size="12" text-anchor="end" fill="#586267">1</text>
+<line x1="110" y1="207.1" x2="640" y2="207.1" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="211.1" font-size="12" text-anchor="end" fill="#586267">2</text>
+<line x1="110" y1="175.7" x2="640" y2="175.7" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="179.7" font-size="12" text-anchor="end" fill="#586267">3</text>
+<line x1="110" y1="144.3" x2="640" y2="144.3" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="148.3" font-size="12" text-anchor="end" fill="#586267">4</text>
+<line x1="110" y1="112.9" x2="640" y2="112.9" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="116.9" font-size="12" text-anchor="end" fill="#586267">5</text>
+<line x1="110" y1="81.4" x2="640" y2="81.4" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="85.4" font-size="12" text-anchor="end" fill="#586267">6</text>
+<line x1="110" y1="50.0" x2="640" y2="50.0" stroke="#CDD2CA" stroke-width="0.8"/>
+<text x="100" y="54.0" font-size="12" text-anchor="end" fill="#586267">7</text>
+<text x="50" y="160.0" font-size="12.5" text-anchor="middle" fill="#586267">MPa</text>
+<rect x="110" y="100.6" width="530" height="61.6" fill="#E7C98F" fill-opacity="0.55"/>
+<text x="652" y="125.4" font-size="12.5" text-anchor="start" fill="#8C5E1A" font-weight="700">KTŞ, ÇBGT:</text>
+<text x="652" y="141.4" font-size="12.5" text-anchor="start" fill="#8C5E1A" font-weight="700">35–55 kg/cm²</text>
+<text x="652" y="157.4" font-size="12" text-anchor="start" fill="#8C5E1A">(≈ 3,4–5,4 MPa)</text>
+<line x1="110" y1="215.9" x2="640" y2="215.9" stroke="#3F5A36" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="110" y1="107.5" x2="640" y2="107.5" stroke="#3F5A36" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="652" y="219.9" font-size="12" text-anchor="start" fill="#3F5A36" font-weight="600">UFC: alttemel,</text>
+<text x="652" y="234.9" font-size="12" text-anchor="start" fill="#3F5A36" font-weight="600">taban ≥ 1,7 MPa</text>
+<text x="652" y="71.5" font-size="12" text-anchor="start" fill="#3F5A36" font-weight="600">UFC: temel</text>
+<text x="652" y="86.5" font-size="12" text-anchor="start" fill="#3F5A36" font-weight="600">≥ 5,2 MPa</text>
+<polyline points="110.0,260.6 115.3,259.6 120.6,258.4 125.9,257.1 131.2,255.8 136.5,254.4 141.8,252.9 147.1,251.4 152.4,249.9 157.7,248.4 163.0,246.8 168.3,245.2 173.6,243.6 178.9,241.9 184.2,240.3 189.5,238.6 194.8,236.9 200.1,235.2 205.4,233.5 210.7,231.7 216.0,230.0 221.3,228.2 226.6,226.4 231.9,224.6 237.2,222.8 242.5,221.0 247.8,219.2 253.1,217.3 258.4,215.5 263.7,213.6 269.0,211.8 274.3,209.9 279.6,208.0 284.9,206.1 290.2,204.2 295.5,202.3 300.8,200.4 306.1,198.5 311.4,196.5 316.7,194.6 322.0,192.6 327.3,190.7 332.6,188.7 337.9,186.7 343.2,184.8 348.5,182.8 353.8,180.8 359.1,178.8 364.4,176.8 369.7,174.8 375.0,172.8 380.3,170.7 385.6,168.7 390.9,166.7 396.2,164.6 401.5,162.6 406.8,160.5 412.1,158.5 417.4,156.4 422.7,154.4 428.0,152.3 433.3,150.2 438.6,148.1 443.9,146.0 449.2,143.9 454.5,141.8 459.8,139.7 465.1,137.6 470.4,135.5 475.7,133.4 481.0,131.3 486.3,129.2 491.6,127.0 496.9,124.9 502.2,122.7 507.5,120.6 512.8,118.5 518.1,116.3 523.4,114.1 528.7,112.0 534.0,109.8 539.3,107.6 544.6,105.5 549.9,103.3 555.2,101.1 560.5,98.9 565.8,96.7 571.1,94.6 576.4,92.4 581.7,90.2 587.0,87.9 592.3,85.7 597.6,83.5 602.9,81.3 608.2,79.1 613.5,76.9 618.8,74.7 624.1,72.4 629.4,70.2 634.7,68.0 640.0,65.7" fill="none" stroke="#1F2428" stroke-width="2.6"/>
+<text x="124" y="68.85714285714286" font-size="12.5" text-anchor="start" fill="#586267" font-style="italic">örnek eğri</text>
+<line x1="110" y1="270" x2="640" y2="270" stroke="#1F2428" stroke-width="1.2"/>
+<line x1="110" y1="50" x2="110" y2="270" stroke="#1F2428" stroke-width="1.2"/>
+<text x="40" y="314" font-size="15" text-anchor="start" fill="#1F2428" font-weight="600">Büzülme ve çatlak riski</text>
+<line x1="110" y1="470" x2="640" y2="470" stroke="#1F2428" stroke-width="1.2"/>
+<line x1="110" y1="330" x2="110" y2="470" stroke="#1F2428" stroke-width="1.2"/>
+<text x="50" y="342" font-size="12" text-anchor="middle" fill="#586267">çok</text>
+<text x="50" y="466" font-size="12" text-anchor="middle" fill="#586267">az</text>
+<polyline points="110.0,358.0 115.3,363.4 120.6,368.6 125.9,373.6 131.2,378.4 136.5,383.0 141.8,387.5 147.1,391.7 152.4,395.7 157.7,399.5 163.0,403.2 168.3,406.6 173.6,409.9 178.9,412.9 184.2,415.8 189.5,418.4 194.8,420.9 200.1,423.1 205.4,425.2 210.7,427.0 216.0,428.7 221.3,430.2 226.6,431.5 231.9,432.5 237.2,433.4 242.5,434.1 247.8,434.6 253.1,434.9 258.4,435.0 263.7,434.9 269.0,434.7 274.3,434.4 279.6,434.0 284.9,433.5 290.2,433.0 295.5,432.5 300.8,431.9 306.1,431.2 311.4,430.5 316.7,429.8 322.0,429.0 327.3,428.2 332.6,427.4 337.9,426.5 343.2,425.5 348.5,424.6 353.8,423.6 359.1,422.5 364.4,421.5 369.7,420.4 375.0,419.2 380.3,418.1 385.6,416.9 390.9,415.7 396.2,414.4 401.5,413.1 406.8,411.8 412.1,410.5 417.4,409.1 422.7,407.7 428.0,406.3 433.3,404.9 438.6,403.4 443.9,401.9 449.2,400.4 454.5,398.8 459.8,397.2 465.1,395.6 470.4,394.0 475.7,392.4 481.0,390.7 486.3,389.0 491.6,387.2 496.9,385.5 502.2,383.7 507.5,381.9 512.8,380.1 518.1,378.3 523.4,376.4 528.7,374.5 534.0,372.6 539.3,370.7 544.6,368.7 549.9,366.8 555.2,364.8 560.5,362.7 565.8,360.7 571.1,358.6 576.4,356.6 581.7,354.5 587.0,352.3 592.3,350.2 597.6,348.0 602.9,345.9 608.2,343.6 613.5,341.4 618.8,339.2 624.1,336.9 629.4,334.6 634.7,332.3 640.0,330.0" fill="none" stroke="#9A3412" stroke-width="2.6"/>
+<circle cx="258.4" cy="435.0" r="5" fill="#9A3412"/>
+<text x="258.4" y="459.0" font-size="12.5" text-anchor="middle" fill="#9A3412" font-weight="600">en az büzülme</text>
+<text x="438.6" y="352" font-size="12.5" text-anchor="middle" fill="#9A3412" font-weight="700">fazla çimento:</text>
+<text x="438.6" y="368" font-size="12.5" text-anchor="middle" fill="#9A3412">geniş büzülme çatlakları</text>
+<text x="652" y="360" font-size="12" text-anchor="start" fill="#586267">Teksas'taki üç</text>
+<text x="652" y="376" font-size="12" text-anchor="start" fill="#586267">malzemede en az</text>
+<text x="652" y="392" font-size="12" text-anchor="start" fill="#586267">büzülme çoğunlukla</text>
+<text x="652" y="408" font-size="12" text-anchor="start" fill="#586267">%3 civarında [3]</text>
+<text x="375.0" y="494" font-size="13" text-anchor="middle" fill="#586267">Çimento oranı →</text>
+<text x="40" y="530" font-size="12.5" text-anchor="start" fill="#586267">Şematik: eğriler örnektir, ölçüm değildir. Sınır çizgileri KTŞ 2013 [1] ve UFC 3-250-11 [2] değerleridir.</text>
+</svg>
