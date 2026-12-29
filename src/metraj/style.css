@@ -119,6 +119,7 @@ table.qty td.neg { color: var(--bad); }
 table.qty input[type=text] { width: 100%; min-width: 120px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
 table.maliyet input.poz { min-width: 90px; width: 100px; }
 table.maliyet input.fiyat { min-width: 90px; width: 110px; text-align: right; }
+input.orta { width: 96px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; font: inherit; text-align: right; }
 input.kucuk { width: 60px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; font: inherit; text-align: right; }
 .busy { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; width: min(600px, 92vw); box-shadow: 0 6px 24px rgba(0,0,0,.15); display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #eef4fb; border: 1px solid #c9dbef; border-radius: 8px; }
 .bekleme { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 61; width: min(600px, 92vw); pointer-events: none; }
@@ -279,6 +280,9 @@ div.kucuk { font-size: 12px; color: var(--muted, #667); margin-top: 3px; }
 .gez-mgrup { display: block; font: 600 12px system-ui, sans-serif; color: #475569; padding: 8px 8px 2px; }
 .gez-bilgi small { display: block; color: #475569; }
 .gez-bilgi small.uyar { color: #b45309; }
+.gez-bilgi small.gez-tl { font-size: 14px; color: #0f172a; margin-top: 2px; }
+.gez-bilgi small span { color: inherit; }
+.gez-mliste em { text-align: right; }
 .gez-malz { position: absolute; right: 10px; top: 150px; width: 176px; box-sizing: border-box; max-height: calc(100% - 330px); overflow-y: auto; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 8px; background: rgba(255, 255, 255, .94); color: #0f172a; font: 12.5px/1.35 system-ui, sans-serif; }
 .gez-malz[hidden] { display: none; }
 .gez-malz summary { font-weight: 600; cursor: pointer; min-height: 24px; }

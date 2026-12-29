@@ -204,6 +204,7 @@
     // duvarların üstündeki kirişler: önce aynı dosyadaki, yoksa oturan statik dosyalardaki kalıp planlarından
     if (model.mode !== 'kalip' && model.mode !== 'tesisat' && !model.kirisler && (model.walls || []).length) try { kirisBagla(model, st.es || []); } catch (_) { /* kirişsiz sürer: duvarlar döşeme altına kadar */ }
     if (model.iliski && tur === 'mimari') for (const q of model.iliski) q.kiris = model.kirisler && model.kirisler.kaynak === 'statik' ? (model.kirisler.es || []).filter(e => e.id === q.id).length : 0;
+    if (tur === 'mimari' && (st.es || []).length) try { model.tasiyici = tasiyici(model, st.es, opts); } catch (_) { /* bütçe m² kabulüyle sürer */ }
     return lite(model);
   }
   /** Bellek sınırı: önce bu dosyayla ilgisi olmayan en eski modeller bırakılır. */
@@ -225,6 +226,18 @@
       out.push(q); if (q.kullan) st.es.push(Object.assign({ eslik: E, kat }, o));
     }
     st.es.sort((a, b) => b.kat - a.kat); return out;
+  }
+  /** Bu mimariye oturan statiklerin kaba inşaat metrajı (bütçe için): yalnız kolonları mimarinin katlarına oturan kalıp planları, onlarla aynı elemanları taşıyan öbür katlar ve temel.
+   *  Aynı dosyadaki başka yapı (güvenlik kulübesi gibi) sayılmaz; aynı katları gösteren ikinci statik dosya bir daha sayılmaz. */
+  function tasiyici(mim, es, opts) {
+    const T = { dosya: [], beton: 0, kalip: 0, doseme: 0, temel: 0, kat: 0, tip: {} }, kap = new Set(), Hm = (mim.plans || []).map(p => p.H).filter(v => v > 0).sort((a, b) => a - b), H = Hm.length ? Hm[Hm.length >> 1] : opts.H > 0 ? opts.H : 3;
+    for (const s of es) { const P = (s.model.kalip && s.model.kalip.plans || []), iyi = h => h && (h.h.n >= 6 && h.h.oran >= 0.55 || h.h.n >= 4 && h.h.oran >= 0.9), var1 = new Set(), mk = new Set();
+      for (const e of s.eslik || []) for (const h of [e.ust, e.sec]) if (iyi(h)) { var1.add(h.p); mk.add(e.mp.id); } if (!var1.size || [...mk].every(k => kap.has(k))) continue;
+      const ad = p => new Set((p.els || []).map(e => e.k + e.name)), A = [...var1].map(ad), benzer = p => { const a = ad(p); return a.size && A.some(b => [...a].filter(x => b.has(x)).length >= 0.5 * Math.min(a.size, b.size)); };
+      const al = new Set(P.filter(p => p.temel || var1.has(p) || benzer(p))), R = C.compute(s.model, { H, kalipH: H, doorH: 2.1, winH: 1.5, t: 0.15, yanak: 0.1, plans: {}, rooms: {} }).kalip; if (!R || !R.rows) continue; let b = 0;
+      for (const r of R.rows) { if (!al.has(P[r.pi])) continue; b += r.beton || 0; T.beton += r.beton || 0; T.kalip += r.kalip || 0; T.tip[r.tip] = (T.tip[r.tip] || 0) + (r.beton || 0); if (r.tip === 'Temel') T.temel += r.beton || 0; if (r.tip === 'Döşeme') T.doseme += r.kalip || 0; }
+      if (b > 0) { T.dosya.push(s.ad); T.kat += [...al].filter(p => !p.temel).reduce((n, p) => n + (p.rep > 1 ? p.rep : 1), 0); mk.forEach(k => kap.add(k)); } }
+    return T.beton > 0 ? T : null;
   }
   const kirisVar = m => (m.kalip && m.kalip.plans || []).some(p => (p.els || []).some(e => e.k === 'beam' && !e.foot));
   /** Mimari modele kirişleri bağlar: önce dosyanın kendi kalıp planları, yoksa aynı binaya oturan statik dosyalar (her kat, kolonları en iyi oturan plandan). es: [{ ad, model, eslik? }] ya da tek dosya */
