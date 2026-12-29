@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 560" width="860" height="560" role="img" aria-labelledby="t d" font-family="Archivo, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<title id="t">KTŞ 2013'te tabakalara göre yaş CBR sınırları</title>
+<desc id="d">Yatay çubuk grafik. Esnek üstyapılı yolda yarma tabanında yaş CBR 8 veya altındaysa malzeme kaldırılır. Koruyucu tabaka seçme malzemesinde yaş CBR yüzde 10'dan büyük olmalıdır. Alttemelde en az yüzde 30 (Tip-A) ve yüzde 50 (Tip-B), granüler temelde en az yüzde 100, plent-miks temelde en az yüzde 120 istenir. Çimento bağlayıcılı granüler temelde CBR sınırı yoktur; 7 günlük serbest basınç dayanımı 35 ile 55 kg/cm² arasında olmalıdır.</desc>
+<defs><pattern id="tarama" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#8C5E1A" stroke-width="1.4"/></pattern></defs>
+<rect width="860" height="560" fill="#FAFBF8"/>
+<text x="40" y="40" font-size="17" text-anchor="start" fill="#1F2428" font-weight="600">Yaş CBR alt sınırları (%)</text>
+<text x="40" y="62" font-size="13" text-anchor="start" fill="#586267">Karayolu Teknik Şartnamesi 2013; deney TS 1900-2 / AASHTO T 193</text>
+<line x1="300.0" y1="90" x2="300.0" y2="434" stroke="#CDD2CA"/>
+<text x="300.0" y="454" font-size="12" text-anchor="middle" fill="#586267">0</text>
+<line x1="376.9" y1="90" x2="376.9" y2="434" stroke="#CDD2CA"/>
+<text x="376.9" y="454" font-size="12" text-anchor="middle" fill="#586267">20</text>
+<line x1="453.8" y1="90" x2="453.8" y2="434" stroke="#CDD2CA"/>
+<text x="453.8" y="454" font-size="12" text-anchor="middle" fill="#586267">40</text>
+<line x1="530.8" y1="90" x2="530.8" y2="434" stroke="#CDD2CA"/>
+<text x="530.8" y="454" font-size="12" text-anchor="middle" fill="#586267">60</text>
+<line x1="607.7" y1="90" x2="607.7" y2="434" stroke="#CDD2CA"/>
+<text x="607.7" y="454" font-size="12" text-anchor="middle" fill="#586267">80</text>
+<line x1="684.6" y1="90" x2="684.6" y2="434" stroke="#CDD2CA"/>
+<text x="684.6" y="454" font-size="12" text-anchor="middle" fill="#586267">100</text>
+<line x1="761.5" y1="90" x2="761.5" y2="434" stroke="#CDD2CA"/>
+<text x="761.5" y="454" font-size="12" text-anchor="middle" fill="#586267">120</text>
+<text x="550.0" y="476" font-size="13" text-anchor="middle" fill="#586267">Yaş CBR (%)</text>
+<text x="40" y="105.5" font-size="11" text-anchor="start" fill="#586267" font-weight="700">TEMEL</text>
+<text x="40" y="121.5" font-size="14" text-anchor="start" fill="#1F2428" font-weight="600">Plent-miks temel</text>
+<text x="40" y="137.5" font-size="11.5" text-anchor="start" fill="#586267">MP %100 sıkıştırma</text>
+<rect x="300" y="106.5" width="461.5" height="22" rx="3" fill="#3F5A36"/>
+<text x="753.5" y="122.5" font-size="13" text-anchor="end" fill="#FAFBF8" font-weight="600">≥ 120</text>
+<text x="40" y="164.5" font-size="14" text-anchor="start" fill="#1F2428" font-weight="600">Granüler temel</text>
+<text x="40" y="180.5" font-size="11.5" text-anchor="start" fill="#586267">MP %98 sıkıştırma</text>
+<rect x="300" y="149.5" width="384.6" height="22" rx="3" fill="#3F5A36"/>
+<text x="676.6" y="165.5" font-size="13" text-anchor="end" fill="#FAFBF8" font-weight="600">≥ 100</text>
+<text x="40" y="207.5" font-size="13.5" text-anchor="start" fill="#1F2428" font-weight="600">Çimento bağlayıcılı granüler temel</text>
+<rect x="300" y="186.5" width="500" height="34" rx="4" fill="url(#tarama)" fill-opacity="0.25" stroke="#8C5E1A" stroke-dasharray="5 4"/>
+<rect x="310" y="191.5" width="480" height="24" rx="3" fill="#FAFBF8"/>
+<text x="550.0" y="208.5" font-size="13.5" text-anchor="middle" fill="#8C5E1A" font-weight="700">CBR sınırı yok → 7 gün serbest basınç 35–55 kg/cm²</text>
+<text x="40" y="250.5" font-size="11" text-anchor="start" fill="#586267" font-weight="700">ALTTEMEL</text>
+<text x="40" y="266.5" font-size="14" text-anchor="start" fill="#1F2428" font-weight="600">Tip-B</text>
+<text x="40" y="282.5" font-size="11.5" text-anchor="start" fill="#586267">MP %98 sıkıştırma</text>
+<rect x="300" y="251.5" width="192.3" height="22" rx="3" fill="#8C5E1A"/>
+<text x="484.3" y="267.5" font-size="13" text-anchor="end" fill="#FAFBF8" font-weight="600">≥ 50</text>
+<text x="40" y="309.5" font-size="14" text-anchor="start" fill="#1F2428" font-weight="600">Tip-A</text>
+<text x="40" y="325.5" font-size="11.5" text-anchor="start" fill="#586267">MP %98 sıkıştırma</text>
+<rect x="300" y="294.5" width="115.4" height="22" rx="3" fill="#8C5E1A"/>
+<text x="407.4" y="310.5" font-size="13" text-anchor="end" fill="#FAFBF8" font-weight="600">≥ 30</text>
+<text x="40" y="352.5" font-size="11" text-anchor="start" fill="#586267" font-weight="700">TOPRAK İŞLERİ</text>
+<text x="40" y="368.5" font-size="14" text-anchor="start" fill="#1F2428" font-weight="600">Koruyucu tabaka</text>
+<text x="40" y="384.5" font-size="11.5" text-anchor="start" fill="#586267">seçme malzeme</text>
+<rect x="300" y="353.5" width="38.5" height="22" rx="3" fill="#E7C98F"/>
+<text x="346.5" y="369.5" font-size="13" text-anchor="start" fill="#1F2428" font-weight="600">&gt; 10</text>
+<text x="40" y="411.5" font-size="14" text-anchor="start" fill="#1F2428" font-weight="600">Yarma tabanı</text>
+<text x="40" y="427.5" font-size="11.5" text-anchor="start" fill="#586267">esnek üstyapı</text>
+<rect x="300" y="396.5" width="30.8" height="22" rx="3" fill="#9A3412"/>
+<text x="338.8" y="412.5" font-size="13" text-anchor="start" fill="#9A3412" font-weight="600">≤ 8 ise kaldırılır</text>
+<line x1="300" y1="90" x2="300" y2="434" stroke="#1F2428" stroke-width="1.2"/>
+<text x="40" y="512" font-size="12.5" text-anchor="start" fill="#586267">MP: Modifiye Proktor maksimum kuru birim hacim ağırlığı (TS 1900-1 / AASHTO T 180).</text>
+<text x="40" y="532" font-size="12.5" text-anchor="start" fill="#586267">Çimento tabakayı bağlı hâle getirdiğinde ölçüt CBR'den basınç dayanımına geçer.</text>
+</svg>

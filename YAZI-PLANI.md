@@ -1,6 +1,6 @@
-# Haftalık teknik yazı planı
+# Aylık teknik yazı planı
 
-Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin kuralları ve konu havuzu burada tutulur.
+Her ay bir teknik yazı hazırlanır (Hilmi'nin 29.12.2026 kararıyla haftalıktan aylığa geçildi). Bu dosya sitede yayımlanmaz; serinin kuralları ve konu havuzu burada tutulur.
 
 ## Yayın akışı (Hilmi'nin 08.12.2026 kararı: onaysız yayın yok)
 
@@ -26,12 +26,12 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 
 | Gönderim | Dal | Yazı |
 |---|---|---|
-| 2026-12-29 | `taslak/cimento-stabilizasyonu-cbr` | Zemine çimento ne zaman katılır? Çimento stabilizasyonu ve CBR (konu havuzu 5) |
 
 ## Yayımlananlar
 
 | Tarih | Yazı | Konu |
 |---|---|---|
+| 2026-12-29 | Zemine çimento ne zaman katılır? Çimento stabilizasyonu ve CBR | KTŞ 2013 CBR sınırları ve ÇBGT basınç dayanımı, modifikasyon/stabilizasyon, uygun zemin, UFC 3-250-11 ile oran tayini, büzülme çatlakları, saha süre/sıcaklık/kür, Konya Altyapı Hizmetleri Yönetmeliği md. 10 ve 13 (Hilmi onayıyla) |
 | 2026-12-22 | Kazıdan çıkan toprak nereye gider? Altyapı kazılarında hafriyat ve moloz | Hafriyat Yönetmeliği (ayırma, asfalt atığı, bitkisel toprak, tehlikeli atık, atık taşıma ve kabul belgesi, taşıma izin belgesi, döküm yasağı), Konya Altyapı Hizmetleri Yönetmeliği md. 10 ve 13, Büyükşehir'in GPS ve taşıma izni uygulaması (Hilmi onayıyla) |
 | 2026-12-16 | Geri dolgu zemini nasıl etkiler? Tranşede dayanım ve oturmanın mekaniği | Literatür derlemesi: sıkışma ve kalıcı deformasyon, derinlik, kabarma nemi ve çökme, kemerlenme, etki bölgesi (Hilmi'nin talimatıyla onaya gönderilmeden yayımlandı) |
 | 2026-12-16 | Akışkan dolgu (CLSM): tranşede ne zaman mantıklı? | Tanım ve dayanım aralıkları, ne zaman mantıklı, kazılabilirlik, boru yüzdürme, çökme, don, korozyon, D6103/D6024 saha deneyleri, Konya'da AYKOME (Hilmi onayıyla) |
@@ -46,7 +46,7 @@ Her hafta bir teknik yazı hazırlanır. Bu dosya sitede yayımlanmaz; serinin k
 2. ~~Kireçle zemin stabilizasyonu~~ (yayımlandı 2026-12-15)
 3. ~~Akışkan dolgu (CLSM): tranşede ne zaman mantıklı?~~ (yayımlandı 2026-12-16)
 4. ~~Sahada sıkışma kontrolü: kum konisi, nükleer yoğunluk ölçer, DCP~~ (2026-12-22 taslağı Hilmi tarafından reddedildi: niş ve uygulaması zor bulundu; gerçek yönetmelik ve uygulamalar tercih edilir)
-5. Çimento ile zemin stabilizasyonu ve CBR
+5. ~~Çimento ile zemin stabilizasyonu ve CBR~~ (yayımlandı 2026-12-29)
 6. Kazı güvenliği: şev, iksa ve derin kazıda iş güvenliği mevzuatı
 7. Plaka yükleme deneyi (Ev2, Ev2/Ev1) ve hafif düşen ağırlık (LWD)
 8. Don kabarması ve İç Anadolu'da altyapı derinlikleri
