@@ -84,16 +84,31 @@
   }
   /** Bir katın altındaki kat: aynı bloğun ya da bütün blokların ortak (otopark) katının en yakını. L, modeldenYap'ın verdiği sırada. Dönüş: sıra no ya da -1 */
   function altKat(L, i) { for (let j = i - 1; j >= 0; j--) if (L[j].bagli && (!L[j].blok || !L[i].blok || L[j].blok === L[i].blok)) return j; return -1; }
+  /** Katın yeri: p çizimdeki nokta, dönen bütün katların ortak yeri. k.don: blok, ortak kata göre kaç çeyrek tur dönük duruyor (saat yönünün tersine). */
+  const cevir = (x, y, n) => { n = ((n || 0) % 4 + 4) % 4; return n === 1 ? { x: -y, y: x } : n === 2 ? { x: -x, y: -y } : n === 3 ? { x: y, y: -x } : { x, y }; };
+  const yere = (k, p) => cevir(p.x - k.ox, p.y - k.oy, k.don), yerden = (k, g) => { const q = cevir(g.x, g.y, -(k.don || 0)); return { x: q.x + k.ox, y: q.y + k.oy }; }, gecir = (p, k1, k2) => (k1.don || 0) === (k2.don || 0) ? { x: p.x - k1.ox + k2.ox, y: p.y - k1.oy + k2.oy } : yerden(k2, yere(k1, p));
+  /** İki blok ortak katta aynı yere oturmuşsa (eş ya da dönük duran kuleler) ikincinin asıl yeri ortak katın kolonlarından yeniden aranır: dört yönde, öbür bloğun üstüne binmeyen ve kolonların çoğu tutan yer. */
+  function blokYeri(kendi, oncekiler, ortak) {
+    const B = kendi.filter(k => k.bagli), T = ortak.filter(k => k.bagli && k.kolon.length >= 12); if (!B.length || !T.length || !oncekiler.length) return null;
+    const binen = (don, t) => { let en = 0; for (const u of B) { if (u.oda.length < 3) continue; const a = oncekiler.filter(k => k.oda.length >= 3).reduce((e, k) => !e || Math.abs(k.kot - u.kot) < Math.abs(e.kot - u.kot) ? k : e, null); if (!a || Math.abs(a.kot - u.kot) > 2) continue; const P = a.oda.filter(r => r.pts && r.pts.length > 2).map(r => { const p = r.pts.map(q => yere(a, q)); return { p, b: kutu(p) }; }); let n = 0, top = 0; for (const r of u.oda) { if (!r.pts || r.pts.length < 3) continue; const c = icNokta(r.pts), q = t ? cevir(c.x - u.ox, c.y - u.oy, don) : yere(u, c), g = t ? { x: q.x + t.x, y: q.y + t.y } : q; top += r.area; if (P.some(o => g.x > o.b.x0 && g.x < o.b.x1 && g.y > o.b.y0 && g.y < o.b.y1 && icinde(g, o.p))) n += r.area; } if (top) en = Math.max(en, n / top); } return en; };
+    if (binen(0, null) < 0.5) return null;
+    denetle(kendi); const z = kendi.filter(k => k.bagli && k.kolon.length >= 12).sort((a, b) => a.kot - b.kot)[0]; if (!z) return { don: 0, t: null }; let iyi = null;
+    for (const o of T) for (let don = 0; don < 4; don++) { const K = z.kolon.map(c => Object.assign(cevir(c.x - z.ox, c.y - z.oy, don), don % 2 ? { w: c.h, h: c.w } : { w: c.w, h: c.h })), O = o.kolon.map(c => Object.assign(yere(o, c), { w: c.w, h: c.h })), oy = new Map();
+      for (const a of O) for (const b of K) if (Math.abs(a.w - b.w) < 0.03 && Math.abs(a.h - b.h) < 0.03) { const x = a.x - b.x, y = a.y - b.y, kk = Math.round(x * 5) + ',' + Math.round(y * 5); let e = oy.get(kk); if (!e) oy.set(kk, e = { n: 0, x: 0, y: 0 }); e.n++; e.x += x; e.y += y; }
+      for (const e of [...oy.values()].sort((a, b) => b.n - a.n).slice(0, 4)) { const t = { x: e.x / e.n, y: e.y / e.n }; let n = 0; for (const b of K) if (O.some(a => Math.hypot(a.x - b.x - t.x, a.y - b.y - t.y) < 0.08)) n++; if (n < 12 || n < 0.6 * K.length || (iyi && n <= iyi.n) || binen(don, t) > 0.1) continue; iyi = { don, t, n, top: K.length }; } }
+    return iyi || { don: 0, t: null }; }
   /** Dosyada iki ayrı blok varsa her blok kendi katlarıyla üst üste oturtulur; ortak otopark iki bloğun da altındadır ve blokları birbirine göre yerleştirir. */
   function bloklariDenetle(K, bloklar) {
-    const ortak = K.filter(k => !k.blok), hiza = [], bulgu = [], kat = [], kutuA = L => { const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }; for (const k of L) if (k.bagli) { b.x0 = Math.min(b.x0, k.b.x0 - k.ox); b.y0 = Math.min(b.y0, k.b.y0 - k.oy); b.x1 = Math.max(b.x1, k.b.x1 - k.ox); b.y1 = Math.max(b.y1, k.b.y1 - k.oy); } return b; };
+    const ortak = K.filter(k => !k.blok), hiza = [], bulgu = [], kat = [], kutuA = L => { const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }; for (const k of L) if (k.bagli) for (const p of [yere(k, { x: k.b.x0, y: k.b.y0 }), yere(k, { x: k.b.x1, y: k.b.y1 })]) { b.x0 = Math.min(b.x0, p.x); b.y0 = Math.min(b.y0, p.y); b.x1 = Math.max(b.x1, p.x); b.y1 = Math.max(b.y1, p.y); } return b; };
     let taban = null, sag = null; const gordu = new Set();
     for (const bl of bloklar) { const kendi = K.filter(k => k.blok === bl); if (!kendi.length) continue; let L = ortak.map(k => Object.assign({}, k)).concat(kendi), d = denetle(L); const say = () => kendi.filter(k => k.bagli).length;
       if (say() < Math.max(1, kendi.length * 0.5)) { const d2 = denetle(kendi); d = d2; L = kendi; }
       const oL = L.filter(k => !k.blok && k.bagli); let dx = 0, dy = 0;
       if (!taban) { taban = new Map(oL.map(k => [k.id, k])); kat.push(...L.filter(k => !k.blok)); L.filter(k => !k.blok).forEach(k => gordu.add(k.id)); }
       else { const e = say() ? oL.find(k => taban.has(k.id)) : null; if (e) { const t = taban.get(e.id); dx = t.ox - e.ox; dy = t.oy - e.oy; } else if (say()) { const b = kutuA(kendi); dx = -(sag.x1 + 10 - b.x0); dy = -(sag.y0 - b.y0); } }
-      kendi.forEach(k => { k.ox += dx; k.oy += dy; }); kat.push(...kendi.sort((a, b) => a.kot - b.kot)); sag = kutuA(kat); hiza.push(...d.hiza); for (const b of d.bulgu) { const im = b.tip + '|' + b.metin; if (gordu.has(im)) continue; gordu.add(im); bulgu.push(b); } }
+      kendi.forEach(k => { k.ox += dx; k.oy += dy; }); const by = blokYeri(kendi, kat.filter(k => k.blok && k.bagli), kat.filter(k => !k.blok));
+      if (by) { let t = by.t; if (!t) { const b = kutuA(kendi); t = { x: sag.x1 + 10 - b.x0, y: sag.y0 - b.y0 }; } const g = cevir(t.x, t.y, -by.don); kendi.forEach(k => { k.ox -= g.x; k.oy -= g.y; k.don = by.don; }); d = { hiza: d.hiza.filter(q => kendi.some(k => k.ad === q.alt)), bulgu: d.bulgu.filter(q => !ortak.some(k => k.ad === q.altAd)) }; if (by.n) hiza.push({ alt: ortak[ortak.length - 1].ad, ust: kendi[0].ad, oran: 0, tut: 0, kolon: by.n, kolonN: by.top, iyi: true, don: by.don }); }
+      kat.push(...kendi.sort((a, b) => a.kot - b.kot)); sag = kutuA(kat); hiza.push(...d.hiza); for (const b of d.bulgu) { const im = b.tip + '|' + b.metin; if (gordu.has(im)) continue; gordu.add(im); bulgu.push(b); } }
     ortak.forEach(k => { if (!gordu.has(k.id)) { k.bagli = false; k.ox = k.oy = 0; kat.unshift(k); } });
     return { hiza, bulgu, kat };
   }
@@ -147,9 +162,9 @@
     const d = cok ? bloklariDenetle(K, bloklar) : denetle(K); const G = m.gorunusEs;
     if (G && (G.yok || []).length && G.yok.length <= 0.25 * Math.max(8, G.es)) { const g = new Map(); for (const y of G.yok) { const q = y.w && y.w.mid || y.mid; if (!q) continue; const ad = (y.plan && (y.plan.title || y.plan.name) || '').split('\n')[0].trim(); if (!g.has(ad)) g.set(ad, []); g.get(ad).push({ x: q.x, y: q.y }); } for (const [ad, yer] of g) d.bulgu.push({ tip: 'gor-yok', onem: 2, metin: `${ad ? ad + ': ' : ''}planda olup cephe görünüşünde karşılığı bulunamayan ${yer.length} pencere ya da kapı.`, yer }); }
     d.bulgu.sort((a, b) => b.onem - a.onem || (SIRA[a.tip] === undefined ? 9 : SIRA[a.tip]) - (SIRA[b.tip] === undefined ? 9 : SIRA[b.tip]));
-    return { tur, hiza: d.hiza, bulgu: d.bulgu, kat: d.kat.map(k => ({ id: k.id, ad: k.ad, blok: cok && k.blok || undefined, kot: k.kot, kotTahmin: k.kotTahmin || undefined, H: k.H || 0, ox: k.ox || 0, oy: k.oy || 0, bagli: !!k.bagli, kolonKesin: k.kolonKesin, b: k.b, kolon: k.kolon.map(z => ({ x: +z.x.toFixed(4), y: +z.y.toFixed(4), w: +z.w.toFixed(3), h: +z.h.toFixed(3), A: +z.A.toFixed(4) })) })) };
+    return { tur, hiza: d.hiza, bulgu: d.bulgu, kat: d.kat.map(k => ({ id: k.id, ad: k.ad, blok: cok && k.blok || undefined, kot: k.kot, kotTahmin: k.kotTahmin || undefined, H: k.H || 0, ox: k.ox || 0, oy: k.oy || 0, don: k.don || undefined, bagli: !!k.bagli, kolonKesin: k.kolonKesin, b: k.b, kolon: k.kolon.map(z => ({ x: +z.x.toFixed(4), y: +z.y.toFixed(4), w: +z.w.toFixed(3), h: +z.h.toFixed(3), A: +z.A.toFixed(4) })) })) };
   }
-  const api = { modeldenYap, altKat, kardesOnar, karsilastir, icNokta, katOku, hizala, denetle, katlarYap, bosTur };
+  const api = { modeldenYap, altKat, yere, yerden, gecir, cevir, blokYeri, bloklariDenetle, kardesOnar, karsilastir, icNokta, katOku, hizala, denetle, katlarYap, bosTur };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MetrajBirlesik = api;
 })(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis);

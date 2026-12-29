@@ -238,6 +238,7 @@
     for (const t of tum) t._cihaz = false;
     const SR = tum.slice().sort((a, b) => a.d - b.d);
     for (const t of SR) { if (!t.prims || t.prims[1] <= t.prims[0] || ustKap(t)) continue; const nl = kat(t.layer), nb = norm(t.name); if (/^(LOGO|ISO|_|\*D)/.test(nb) || /_[0-9A-F]{8}_/.test(nb)) continue;
+      if (/\d\s*[A-Z]{1,8}\s*\+\s*\d\s*[A-Z]/.test(nb)) continue; // "1Ş+1UD+1TV+1DATA": birkaç prizin yan yana durduğu grup tek cihaz değildir, içindekiler ayrı sayılır
       let f = izB.get(t.name + '|' + Math.round(t.sx * 100)); const L = prims.slice(t.prims[0], Math.min(t.prims[1], t.prims[0] + 1500)); if (f === undefined) { f = parmak(L); izB.set(t.name + '|' + Math.round(t.sx * 100), f); } if (!f) continue;
       const lr = ledB.get(t.name) || null; const icK = new Set(L.slice(0, 200).map(p => p.layer)); const tesKat = Object.keys(ALT).some(k => ALT[k].katman.test(nl) || [...icK].some(q => ALT[k].katman.test(norm(q)))); const adB = cihazAdi(t.name);
       if (f.boy > 4 && !lr && !(adB && f.boy < 6)) continue; // kat bloğu, pafta: içindekilere bakılır

@@ -887,7 +887,8 @@
   function kat3B(B) {
     const K = B.kat.filter(k => k.bagli); if (K.length < 2) return '';
     const rm = new Map(); S.model.rooms.forEach(r => { if (!r.off && r.pts && r.pts.length > 2) { if (!rm.has(r.plan)) rm.set(r.plan, []); rm.get(r.plan).push(r); } });
-    const kt = K.map(k => ({ k, P: (rm.get(k.id) || []).map(r => ({ r, p: r.pts.map(q => [q.x - k.ox, q.y - k.oy]) })), C: k.kolon.map(z => [z.x - k.ox, z.y - k.oy, z.w, z.h]) }));
+    const yer3 = (k, q) => { const p = k.don ? window.MetrajBirlesik.yere(k, q) : { x: q.x - k.ox, y: q.y - k.oy }; return [p.x, p.y]; };
+    const kt = K.map(k => ({ k, P: (rm.get(k.id) || []).map(r => ({ r, p: r.pts.map(q => yer3(k, q)) })), C: k.kolon.map(z => [...yer3(k, z), k.don % 2 ? z.h : z.w, k.don % 2 ? z.w : z.h]) }));
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const gen = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
     kt.forEach(q => { q.P.forEach(o => o.p.forEach(p => gen(p[0], p[1]))); q.C.forEach(c => gen(c[0], c[1])); }); if (!(x1 > x0)) return '';
     const a = K3.aci * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - x0, y1 - y0), W = 680, sc = (W - 40) / R, EG = 0.45;
@@ -896,7 +897,7 @@
     const top = Math.max(...z), Hh = R * sc * EG + top + 40, Y0 = Hh - 20 - R * sc * EG / 2;
     const pr = (x, y, h) => { const u = x - mx, v = y - my; return (W / 2 + (u * ca - v * sa) * sc).toFixed(1) + ',' + (Y0 - (u * sa + v * ca) * sc * EG - h).toFixed(1); };
     let g = '';
-    const isaret = []; (B.bulgu || []).forEach((b, i) => (b.yer || []).slice(0, 20).forEach(q => { const j = kt.findIndex(o => q.x > o.k.b.x0 - 1 && q.x < o.k.b.x1 + 1 && q.y > o.k.b.y0 - 1 && q.y < o.k.b.y1 + 1); if (j >= 0) isaret.push({ j, x: q.x - kt[j].k.ox, y: q.y - kt[j].k.oy, onem: b.onem, i }); }));
+    const isaret = []; (B.bulgu || []).forEach((b, i) => (b.yer || []).slice(0, 20).forEach(q => { const j = kt.findIndex(o => q.x > o.k.b.x0 - 1 && q.x < o.k.b.x1 + 1 && q.y > o.k.b.y0 - 1 && q.y < o.k.b.y1 + 1); if (j >= 0) isaret.push({ j, x: yer3(kt[j].k, q)[0], y: yer3(kt[j].k, q)[1], onem: b.onem, i }); }));
     kt.forEach((q, i) => {
       if (i) g += '<g stroke="#0f766e" stroke-width=".8" opacity=".45">' + q.C.map(c => { const ai = altta(i); if (ai < 0) return ''; const e = kt[ai].C.find(d => Math.abs(d[0] - c[0]) < 0.6 && Math.abs(d[1] - c[1]) < 0.6); if (!e) return ''; const p = pr(e[0], e[1], z[ai]).split(','), r = pr(c[0], c[1], z[i]).split(','); return `<line x1="${p[0]}" y1="${p[1]}" x2="${r[0]}" y2="${r[1]}"/>`; }).join('') + '</g>';
       g += '<g fill="#eef4ff" fill-opacity=".82" stroke="#64748b" stroke-width=".6">' + q.P.map(o => `<polygon points="${o.p.map(p => pr(p[0], p[1], z[i])).join(' ')}"${o.r.boslukTur || (o.r.tahmin && o.r.tahmin.bosluk) ? ' fill="#fde68a"' : ''}><title>${escH(o.r.autoName || '')}</title></polygon>`).join('') + '</g>';
@@ -2437,7 +2438,7 @@
   function butceCalc(C2) {
     const D = FT(); if (!D || !ortAcik()) return null; const b = binaOzet() || { alan: 0, taban: 0, kat: 1, daire: 0, asansor: { adet: 0, durak: 0 } }, top = src => C2.rows.filter(r => r.src === src).reduce((a, r) => a + r.tutar, 0), kt = (S.res.kalip && S.res.kalip.totals) || [], beton = kt.reduce((a, t) => a + (t.beton || 0), 0);
     const ince = top('Oda kalemleri') > 0;
-    return Object.assign(D.butce(Object.assign(b, { cizim: C2.genel, cizimIsc: C2.isc, ince, statik: ince && top('Kalıp planı') > 0 && beton > 0.05 * b.alan, demirVar: top('Donatı') > 0, beton, catiVar: top('Çatı') > 0, H: S.H, tas: S.model && S.model.tasiyici || null }), S.butce || {}), { g: b });
+    return Object.assign(D.butce(Object.assign(b, { cizim: C2.genel, cizimIsc: C2.isc, ince, statik: ince && top('Kalıp planı') > 0 && beton > 0.05 * b.alan, demirVar: top('Donatı') > 0, beton, catiVar: C2.rows.some(r => r.src === 'Çatı' && r.tutar > 0 && !/^(Teras, bahçe|Giriş saçağı)/.test(r.kalem)), /* otopark üstü ve giriş saçağı binanın çatısı değildir */ H: S.H, tas: S.model && S.model.tasiyici || null }), S.butce || {}), { g: b });
   }
   const tl = v => fmt(Math.round(v), 0), mlyn = v => v >= 1e6 ? fmt(v / 1e6, v >= 1e8 ? 0 : 1) + ' milyon TL' : tl(Math.round(v / 1000) * 1000) + ' TL';
   function renderButce(C2) {
