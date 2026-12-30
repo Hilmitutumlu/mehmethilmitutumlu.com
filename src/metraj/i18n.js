@@ -802,7 +802,7 @@
   }
   const DILLER = ['tr', 'en', 'es'];
   let dil = 'tr';
-  try { const d = localStorage.getItem('metraj.dil'); if (DILLER.includes(d)) dil = d; else { const n = (navigator.language || 'tr').slice(0, 2).toLowerCase(); let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { /* yok */ } const turk = /^(Europe\/Istanbul|Asia\/Istanbul)$/.test(tz) || (navigator.languages || []).some(x => /^tr/i.test(x)); dil = n === 'tr' || turk ? 'tr' : n === 'es' ? 'es' : 'en'; } } catch (_) { /* yerel depolama yok */ }
+  try { const d = localStorage.getItem('metraj.dil'); if (DILLER.includes(d)) dil = d; else if (root.QR_ULKE) dil = root.QR_ULKE.dil; else { const n = (navigator.language || 'tr').slice(0, 2).toLowerCase(); let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { /* yok */ } const turk = /^(Europe\/Istanbul|Asia\/Istanbul)$/.test(tz) || (navigator.languages || []).some(x => /^tr/i.test(x)); dil = n === 'tr' || turk ? 'tr' : n === 'es' ? 'es' : 'en'; } } catch (_) { /* yerel depolama yok */ }
 
   // Yabancı çizimde aracın kendi verdiği kat ve oda adları (Zemin Kat Planı, 1-04 SALON) da arayüz dilinde yazılır; Türkiye çiziminde ad çizimin yazısıdır, dokunulmaz
   const KANON = [['KAT HOLÜ', 'STAIR LOBBY', 'VESTÍBULO DE PLANTA'], ['GİRİŞ HOLÜ', 'ENTRANCE HALL', 'VESTÍBULO DE ENTRADA'], ['MERDİVEN', 'STAIR', 'ESCALERA'], ['ASANSÖR', 'LIFT', 'ASCENSOR'], ['ŞAFT', 'SHAFT', 'PATINILLO'], ['HAVA BOŞLUĞU', 'LIGHT WELL', 'PATIO DE LUCES'], ['GİYİNME ODASI', 'DRESSING ROOM', 'VESTIDOR'], ['YATAK ODASI', 'BEDROOM', 'DORMITORIO'], ['MUTFAK', 'KITCHEN', 'COCINA'], ['ÇAMAŞIR ODASI', 'LAUNDRY', 'LAVADERO'], ['KİLER', 'PANTRY', 'DESPENSA'], ['SALON', 'LIVING ROOM', 'SALÓN'], ['YEMEK ODASI', 'DINING ROOM', 'COMEDOR'], ['ÇOCUK ODASI', 'CHILD ROOM', 'CUARTO INFANTIL'], ['HİDROFOR ODASI', 'PUMP ROOM', 'CUARTO DE BOMBAS'], ['ELEKTRİK ODASI', 'ELECTRICAL ROOM', 'CUARTO ELÉCTRICO'], ['SAYAÇ ODASI', 'METER ROOM', 'CUARTO DE CONTADORES'], ['ÇÖP ODASI', 'WASTE ROOM', 'CUARTO DE BASURAS'], ['ODA', 'ROOM', 'HABITACIÓN'], ['OFİS', 'OFFICE', 'OFICINA'], ['BALKON', 'BALCONY', 'BALCÓN'], ['SIĞINAK', 'SHELTER', 'REFUGIO'], ['ISI MERKEZİ', 'BOILER ROOM', 'SALA DE CALDERAS'], ['SU DEPOSU', 'WATER TANK', 'DEPÓSITO DE AGUA'], ['OTOPARK', 'PARKING', 'APARCAMIENTO'], ['DEPO', 'STORAGE', 'TRASTERO'], ['DÜKKAN', 'SHOP', 'LOCAL'], ['ANTRE', 'HALL', 'VESTÍBULO'], ['BANYO', 'BATHROOM', 'BAÑO']];
@@ -852,9 +852,10 @@
       gozcu.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
   }
-  function sec(d) {
+  /** gecici: ziyaretçinin seçimi değil, ülkeden gelen dil; saklanmaz */
+  function sec(d, gecici) {
     if (!DILLER.includes(d)) return; dil = d;
-    try { localStorage.setItem('metraj.dil', d); } catch (_) { /* yok */ }
+    if (!gecici) try { localStorage.setItem('metraj.dil', d); } catch (_) { /* yok */ }
     uygula();
     if (root.MetrajCore && root.MetrajCore.setLocale) root.MetrajCore.setLocale(d);
     if (typeof root.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') root.dispatchEvent(new CustomEvent('metraj-dil', { detail: d }));
@@ -863,7 +864,7 @@
   root.MetrajDil = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof document !== 'undefined') {
-    const bas = () => { if (root.MetrajCore && root.MetrajCore.setLocale) root.MetrajCore.setLocale(dil); const s = document.getElementById('dilSec'); if (s) { s.value = dil; s.addEventListener('change', e => sec(e.target.value)); } if (dil !== 'tr') uygula(); };
+    const bas = () => { if (root.MetrajCore && root.MetrajCore.setLocale) root.MetrajCore.setLocale(dil); const s = document.getElementById('dilSec'); if (s) { s.value = dil; s.addEventListener('change', e => sec(e.target.value)); } if (dil !== 'tr') uygula(); if (root.QR_ULKE) root.QR_ULKE.kesin(d => { if (s) s.value = d; sec(d, true); }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bas); else bas();
   }
 })(typeof window !== 'undefined' ? window : globalThis);

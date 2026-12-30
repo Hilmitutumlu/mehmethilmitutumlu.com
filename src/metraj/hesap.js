@@ -3,6 +3,10 @@
   const A = window.METRAJ_SUPABASE || {};
   const $ = s => document.querySelector(s);
   if (!A.url || !A.anonKey) return;
+  if ((window.METRAJ_AYAR || {}).hesap === false) { // ilk Quantiroom sürümünde hesap kapalı: giriş, üyelik ve e-posta alanı sayfadan kalkar; site sahibi adresin sonuna #yonetim yazınca yalnız giriş görür
+    if (location.hash !== '#yonetim') { for (const k of ['#hesapDlg', '#hesabaKaydet', '#hesapDurum', '#otoKaydetKutu']) { const e = $(k); if (e) e.remove(); } return; }
+    for (const k of ['#hesapYeni', '#otoKaydetKutu', '#hesabaKaydet']) { const e = $(k); if (e) e.style.display = 'none'; }
+  }
   let sb = null, yuklen = null;
   // kitaplık sitenin kendi kopyasından yüklenir; yoksa (araç başka yerde açıldıysa) paket deposundan
   const betik = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => window.supabase ? ok() : no(new Error('yok')); s.onerror = () => no(new Error('yüklenemedi')); document.head.appendChild(s); });

@@ -66,7 +66,8 @@
     if (o.ag > .3 && !o.gz) D.egri(-5 + bx, 17, bx, 17 - o.ag * 5, 5 + bx, 17, 2.2, D.kiz ? 'kizgin' : 'goz');
   };
   /* kişi: x, s boy, o: y ayak, yur adım evresi, eg eğilme, cok çömelme, göz/kaş alanları, sol/sag el yeri, arka/on/onde çizen işlevler, otur, bagli */
-  const kisi = (D, tip, x, s, o) => D.g(x, o.y == null ? G : o.y, 0, s, () => {
+  let yerX = 320; // bilgisayarın son çizilen yeri (dar ekranda kamera onu izler)
+  const kisi = (D, tip, x, s, o) => D.g(yerX = x, o.y == null ? G : o.y, 0, s, () => {
     const c = o.cok || 0, ph = o.yur, zip = ph == null ? 0 : Math.abs(sin(ph)) * 3, oy = -68 + c - zip, kw = tip === 'cizgi' ? 2.8 : tip === 'piksel' ? 5 : 5;
     D.kiz = !!o.kiz;
     for (const [i, n] of [[-1, 0], [1, PI]]) {
@@ -186,6 +187,6 @@
     return A;
   };
   const pikselSvg = (t, bit) => { const A = piksel(t, bit); let s = ''; for (let j = 0; j < PH; j++) for (let i = 0; i < PW;) { const c = A[j * PW + i]; let e = i + 1; while (e < PW && A[j * PW + e] === c) e++; if (c) s += `<rect x="${i * PB}" y="${j * PB}" width="${(e - i) * PB}" height="${PB}" fill="${c}"/>`; i = e; } return `<g shape-rendering="crispEdges">${s}</g>`; };
-  kok.Bekleme = { svg, piksel, pikselSvg, ad: (t, b) => bul(t, b)[0][1], no: (t, b) => bul(t, b)[2], TG, YARIM, PW, PH, bitisSn: bitis.slice(0, 3).reduce((a, s) => a + s[0], 0), sureler: giris.map(s => s[0]), adlar: giris.map(s => s[1]), bitisler: bitis.map(s => [s[0], s[1]]) };
+  kok.Bekleme = { yer: () => yerX, renk: o => Object.assign(TIP.cizgi, o), svg, piksel, pikselSvg, ad: (t, b) => bul(t, b)[0][1], no: (t, b) => bul(t, b)[2], TG, YARIM, PW, PH, bitisSn: bitis.slice(0, 3).reduce((a, s) => a + s[0], 0), sureler: giris.map(s => s[0]), adlar: giris.map(s => s[1]), bitisler: bitis.map(s => [s[0], s[1]]) };
 })(typeof window === 'undefined' ? globalThis : window);
 if (typeof module !== 'undefined') module.exports = globalThis.Bekleme;

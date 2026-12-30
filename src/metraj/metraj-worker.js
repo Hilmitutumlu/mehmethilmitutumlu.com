@@ -50,8 +50,12 @@ self.onmessage = async ev => {
       self.postMessage({ id: m.id, type: 'done', r }, MetrajEngine.liteTransfer(r));
     } else if (m.cmd === 'danis') {
       self.postMessage({ id: m.id, type: 'done', r: MetrajEngine.danis(m.o) });
+    } else if (m.cmd === 'kopya') {
+      if (!self.MetrajTemizle) importScripts('temiz-sozluk.js' + Q, 'temizle.js' + Q);
+      const r = await MetrajEngine.kopya(m.req, () => {}, dwgConvert);
+      self.postMessage({ id: m.id, type: 'done', r }, [r.veri, r.resim.buffer]);
     } else throw new Error('Bilinmeyen komut: ' + m.cmd);
   } catch (e) {
-    self.postMessage({ id: m.id, type: 'error', message: String(e && e.message || e), code: e && e.code, dwgImport: (m.cmd === 'open' || m.cmd === 'tani') && m.req && m.req.ext === 'dwg' && !dwgLib && /import|module|Failed to fetch|dynamically/i.test(String(e && e.message || e)) });
+    self.postMessage({ id: m.id, type: 'error', message: String(e && e.message || e), code: e && e.code, dwgImport: (m.cmd === 'open' || m.cmd === 'tani' || m.cmd === 'kopya') && m.req && m.req.ext === 'dwg' && !dwgLib && /import|module|Failed to fetch|dynamically/i.test(String(e && e.message || e)) });
   }
 };

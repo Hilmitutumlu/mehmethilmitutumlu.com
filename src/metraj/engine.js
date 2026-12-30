@@ -128,7 +128,9 @@
       n = prep.fl.prims.length; geo = 0;
       for (const p of prep.fl.prims) if (p.t !== 'text') geo++;
     };
-    if (req.ext === 'dwg') {
+    if (req.ext === 'qr') { // Quantiroom'un kaydettiği temiz kopya (temizle.js): okunmuş çizimin kendisi
+      progress({ stage: 'read', pct: 0 }); doc = JSON.parse(new TextDecoder().decode(new Uint8Array(req.bytes || await req.file.arrayBuffer()))); if (doc.quantiroom !== 1) throw new Error('Bu dosya Quantiroom kopyası değil.'); check();
+    } else if (req.ext === 'dwg') {
       progress({ stage: 'read', pct: 0 });
       const bytes = req.bytes ? new Uint8Array(req.bytes) : new Uint8Array(await req.file.arrayBuffer());
       const head = new TextDecoder('latin1').decode(bytes.subarray(0, 6));
@@ -163,6 +165,16 @@
     }
     if (!n) throw new Error('Çizimin model alanında okunabilir çizgi bulunamadı.');
     return { doc, prep, cv, tah, n };
+  }
+  /** Quantiroom: dosyayı yeniden okur, kişi bilgisi silinmiş kopyayı sıkıştırılmış olarak verir. Çizim çözülemezse ya da silme hata verirse kopya çıkmaz. */
+  async function kopya(req, progress, dwgConvert) {
+    const T = root.MetrajTemizle; if (!T) throw new Error('Temizleyici yok.'); let doc = null; const say = d => d.entities.length + Object.values(d.blocks).reduce((n, b) => n + b.entities.length, 0);
+    if (req.ext === 'dwg') { const b = new Uint8Array(req.bytes || await req.file.arrayBuffer()); let en = 0; for (const conv of [dwgConvert, dwgConvert && dwgConvert.alt].filter(Boolean)) { let d; try { d = DXF.parseBytes(await conv(b, progress), () => {}); } catch (_) { continue; } const n = say(d); if (n > en) { en = n; doc = d; } if (n >= b.length / 3000) break; } }
+    else if (req.file && typeof req.file.stream === 'function') doc = await streamParse(req.file, progress); else doc = DXF.parseBytes(new Uint8Array(req.bytes || await req.file.arrayBuffer()), () => {});
+    if (!doc || !say(doc)) throw new Error('Çizim okunamadı.');
+    const { kopya: K, ozet } = T.temizle(doc); doc = null; const yazilar = T.yazilar(K), enc = new TextEncoder(), it = T.parcala(K);
+    const akis = new ReadableStream({ pull(c) { const p = it.next(); if (p.done) c.close(); else c.enqueue(enc.encode(p.value)); } }).pipeThrough(new CompressionStream('gzip')), P = [], r = akis.getReader(); let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; P.push(value); n += value.length; }
+    const veri = new Uint8Array(n); let i = 0; for (const p of P) { veri.set(p, i); i += p.length; } return { veri: veri.buffer, yazilar, ozet, resim: T.resim(K) };
   }
   /** Çizim ve yazı verisi, çizim biriminde. Hesap çizgileri yerinde metreye çevirdiği için ilk okunduğunda çıkarılır ve çizimle birlikte saklanır. */
   function cizimHazirla(K) { if (!K.draw) { K.draw = makeDraw(K.prep.fl.prims); K.extras = makeExtras(K.prep.fl); } return K; }
@@ -303,5 +315,5 @@
     return m;
   }
 
-  root.MetrajEngine = { open, tani, build, kirisBagla, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
+  root.MetrajEngine = { kopya, open, tani, build, kirisBagla, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
 })(typeof self !== 'undefined' ? self : globalThis);

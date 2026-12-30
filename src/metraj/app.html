@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="tr" class="qr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantiroom metraj</title>
+<meta name="description" content="AutoCAD çiziminden (DWG / DXF) oda oda ve toplam metraj: m², mtül, duvar alanı, kapı-pencere düşümü, süpürgelik.">
+<script>document.documentElement.className += ' kilitli';</script>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css?v=202612302018">
+<link rel="stylesheet" href="tema.css?v=202612302018">
+<link rel="stylesheet" href="app.css?v=202612302018">
+</head>
+<body>
+<header class="qust">
+  <div class="qkap">
+    <a class="qlogo" href="./" aria-label="Quantiroom" data-cevirme><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 4h20v20H4z" fill="none" stroke="currentColor" stroke-width="3.4"/><path d="M15 15l11.5 11.5" fill="none" stroke="#b93a1f" stroke-width="3.8"/></svg><b>Quantiroom</b> <i class="beta">Beta</i></a>
+    <nav><a href="./#dogruluk">Doğruluk</a><a href="./#sorular">Sorular</a></nav>
+    <label class="dilSec" data-cevirme><span class="gizliYazi">Dil / Language / Idioma</span><select id="dilSec"><option value="tr">Türkçe</option><option value="en">English</option><option value="es">Español</option></select></label>
+  </div>
+</header>
+<div class="qkap qbas"><h1>Metraj</h1><p class="lead">Projenin çizimlerini kendi alanlarına koyun. Odalar, alanlar, boylar ve adetler çizimden çıkar; her sayının nasıl bulunduğu yanında yazar.</p><p class="hint betaNot">Beta sürümü: araç hâlâ geliştiriliyor, bazı projelerde eksik ya da yanlış okuma çıkabilir. Önemli kalemleri çizimden kontrol edin.</p></div>
+
+<section class="wrap" id="kapi">
+  <div class="card kapiKart">
+    <h2>Şifreyle giriş</h2>
+    <p>Quantiroom beta sürümünde, yani hâlâ geliştiriliyor. Bu süre içinde şifreyle açılıyor.</p>
+    <form id="kapiForm" class="hidden" autocomplete="on">
+      <label for="kapiSifre">Şifre</label>
+      <div class="kapiSatir"><input type="password" id="kapiSifre" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="72"><button class="btn primary">Gir</button></div>
+    </form>
+    <p class="msg" id="kapiMsg" role="status"></p>
+    <button type="button" class="btn hidden" id="kapiTekrar">Yeniden dene</button>
+    <p class="hint"><button type="button" class="linklike" id="kapiSahip">Site sahibi girişi</button></p>
+    <p class="hint yasalBag"><a href="kosullar.html">Kullanım koşulları</a> · <a href="gizlilik.html">Aydınlatma metni</a> · <a href="ucretli.html">Ücretli hizmet koşulları</a></p>
+    <noscript><p class="msg err">Bu sayfa için tarayıcıda JavaScript açık olmalı.</p></noscript>
+  </div>
+</section>
+
+<main class="wrap">
+  <section class="card hidden" id="yonetimKart">
+    <h2>Yönetim <small>yalnız siz görürsünüz</small></h2>
+    <form id="yonSifreForm">
+      <label for="yonSifre">Giriş şifresi</label>
+      <div class="kapiSatir"><input type="text" id="yonSifre" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="72" placeholder="En az 8 karakter"><button class="btn primary">Şifreyi belirle</button></div>
+      <p class="hint"><span id="yonSifreDurum"></span> Başka yerde kullandığınız bir şifre olmasın. Şifreyi değiştirirseniz eski şifreyle girmiş olanlar yeniden girer.</p>
+    </form>
+    <label class="check inline"><input type="checkbox" id="yonKayit"> Yüklenen projeleri ve hata listelerini kaydet</label>
+    <p class="msg" id="yonetimMsg" role="status"></p>
+    <details open>
+      <summary>Kayıtlı projeler <small id="yonYer"></small></summary>
+      <div class="tablewrap yonTablo"><table class="qty" id="yonListe"></table></div>
+      <button type="button" class="btn small" id="yonYenile">Listeyi yenile</button>
+    </details>
+  </section>
+  <section class="card" id="ulkeKart">
+    <h2>Proje hangi ülkede uygulanacak?</h2>
+    <p class="hint">Kapı, pencere ve kat yazılarının okunuşu, boşluk düşme kuralı ve yasal sınırlar ülkeye göre değişir. Sonradan değiştirebilirsiniz.</p>
+    <div class="ulkeOneri" id="ulkeOneri"></div>
+    <label class="ulkeAra">Ülke ara <input type="search" id="ulkeAra" autocomplete="off" spellcheck="false"></label>
+    <div class="ulkeler" id="ulkeListe"></div>
+    <p class="hint hidden" id="ulkeYok">Aradığınız ülke listede yok. "Listede olmayan ülke" seçerseniz çizim kendi dilinden okunur ve bütün boşluklar düşülür.</p>
+  </section>
+  <section class="card hidden" id="girisKart">
+    <h2>Proje girişi</h2>
+    <p class="ulkeSatir">Projenin ülkesi: <b id="ulkeAdi"></b> <button type="button" class="linklike" id="ulkeDegis">Değiştir</button></p>
+    <div class="drop gizliDosya" id="drop"><input type="file" id="dosya" accept=".dxf,.dwg,.json,.pdf" multiple tabindex="-1" aria-hidden="true"></div>
+    <div class="alanlar" id="alanlar"></div>
+    <div class="alanAlt">
+      <button type="button" class="btn primary buyuk" id="alanBasla" disabled>Metrajı çıkar</button>
+      <p class="hint" id="alanNot">En az bir çizim koyun. Hepsini koymanız gerekmez.</p>
+    </div>
+    <p class="hint yukYasal" data-cevirme><span lang="tr">Çizimi yükleyerek <a href="kosullar.html" target="_blank" rel="noopener">kullanım koşullarını</a> kabul edersiniz. Bu metrajla girilen ihalede ya da verilen teklifte doğan zarardan, kanunun izin verdiği ölçüde Quantiroom sorumlu değildir.</span><span lang="en">By uploading a drawing you accept the <a href="kosullar.html" target="_blank" rel="noopener">terms of use</a>. To the extent the law allows, Quantiroom is not liable for losses from a tender or bid made with this takeoff.</span><span lang="es">Al subir un plano acepta las <a href="kosullar.html" target="_blank" rel="noopener">condiciones de uso</a>. En la medida en que la ley lo permita, Quantiroom no responde de las pérdidas de una licitación u oferta hecha con esta medición.</span></p>
+    <p class="hint" id="kayitNotu"></p>
+    <p class="hint">Denemek için: <button type="button" class="linklike" data-ornek="ornek/ornek-apartman.dxf">üç katlı apartman, 3 boyutlu gezilebilir</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-oda-sinirli.dxf">oda sınırları çizilmiş örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-daire-duvarli.dxf">yalnız duvar çizgili örnek</button> · <button type="button" class="linklike" data-ornek="ornek/ornek-kalip-plani.dxf">kalıp planı örneği</button></p>
+    <p class="msg" id="dosyaMsg" role="status"></p>
+    <div class="ulkeUyari hidden" id="ulkeUyari" role="status"><p></p><button type="button" class="btn small primary" id="ulkeUyariEvet"></button> <button type="button" class="btn small" id="ulkeUyariHayir">Böyle kalsın</button></div>
+    <p class="hint kayitDurum" id="kayitDurum" role="status"></p>
+    <p class="hint hidden" id="projeTuruNot"></p>
+    <label class="hint turSec hidden" id="turSecKutu"><span>Türü yanlışsa siz seçin:</span> <select id="turSec"></select></label>
+    <div class="toplu hidden" id="topluKart"><h3>Yüklenen dosyalar</h3><div id="topluListe"></div></div>
+    <div class="nasil">
+      <button type="button" class="btn small" id="turBtn">1 dakikalık tur (örnek çizimle)</button>
+      <details class="help" id="nasilKutu">
+        <summary>Nasıl kullanılır?</summary>
+        <ol>
+          <li><b>Dosyayı yükleyin.</b> DWG ya da DXF'i yukarıdaki kutuya bırakın. Çizim tarayıcınızda okunur.</li>
+          <li><b>Kat yüksekliği.</b> Çizimde kat kotları varsa oradan okunur; yoksa araç bir kez sorar. Kat kat ya da oda oda sonra değiştirebilirsiniz.</li>
+          <li><b>Ayarları ve katmanları kontrol edin.</b> Döşeme kalınlığı, kapı ve pencere yüksekliği, birim. Bir katman yanlış rolde görünüyorsa "Katmanlar ve rolleri" tablosundan düzeltin.</li>
+          <li><b>Planda eksik kalanları elle ölçün.</b> Uzunluk, Alan ya da Adet aracını seçip planda tıklayın; çift tıklama ya da Enter ile biter. Blok ve yazı sayımı da burada.</li>
+          <li><b>Oda oda metrajı gözden geçirin.</b> Her oda ölçülü çizimiyle gelir. Ad, duvar yüksekliği, ek düşüm ve ıslak hacim odanın üstünden değişir. Emin olunamayan kalemler hem m² hem mtül yazılır.</li>
+          <li><b>Excel'e aktarın.</b> Oda oda, genel toplam, kalıp, donatı, duvar ve maliyet sayfaları formüllü gelir. Türkiye için ortalama fiyatlar hazır gelir; yaklaşık maliyet ve takribi bütçe de çıkar.</li>
+        </ol>
+      </details>
+    </div>
+    <details class="help">
+      <summary>Hangi dosyalar okunur, çizim nasıl hazırlanmalı?</summary>
+      <ul>
+        <li><b>DWG</b> doğrudan okunur (AutoCAD 2000 ile 2018 ve sonrası biçimleri), en çok 150 MB. İlk açılışta okuyucu (yaklaşık 8 MB) bir kez indirilir.</li>
+        <li><b>Büyük dosyalar:</b> DXF 1 GB'a kadar açılır. Dosya parça parça, arka planda okunur; sayfa donmaz, ilerleme çubuğu görünür, isterseniz iptal edebilirsiniz. Çok büyük çizimlerde DWG yerine DXF daha az bellek ister.</li>
+        <li><b>Çalışma dosyası (.json):</b> elle ölçümleriniz, oda/katman düzeltmeleriniz ve birim fiyatlarınız tarayıcıda saklanır; başka bilgisayara taşımak için en alttaki "Çalışmayı kaydet" ile indirip çizimi yükledikten sonra buraya bırakın.</li>
+        <li><b>DXF</b> en hızlı ve en güvenli yoldur: AutoCAD'de <i>Farklı Kaydet (SAVEAS)</i> → dosya türü <i>AutoCAD DXF</i>. İkili (binary) değil, normal DXF seçin.</li>
+        <li><b>PDF de okunur</b>, ama yalnız AutoCAD'den "PDF olarak çiz" ile alınmış (vektörel) PDF. Taranmış resim PDF'ten metraj çıkmaz. Ölçek pafta yazısından (ÖLÇEK 1/50) okunur, bulunamazsa siz seçersiniz. Katman bilgisi olmayan PDF'te duvarlar çizgi kalınlığından tahmin edilir. En doğru sonuç için DWG ya da DXF kullanın.</li>
+        <li>Yalnız <b>model alanı</b> okunur; antet ve kağıt alanı hesaba girmez. Bloklar (kapı, pencere) açılarak okunur.</li>
+        <li><b>En doğru sonuç:</b> her odanın iç sınırını <i>BOUNDARY (SINIR)</i> komutuyla kapalı çoklu çizgi yapıp <i>ODA</i> adlı bir katmana koyun, oda adını odanın içine yazın. Oda sınırı yoksa araç odaları duvar çizgilerinden ve oda adı yazılarından bulmaya çalışır.</li>
+        <li>Kapılar: 90°lik kapı yayı (kanat açılışı) kapı sayılır, genişliği yayın yarıçapıdır. Pencereler: adı ya da katmanı PENCERE/WINDOW olan bloklar.</li>
+        <li>Metraj kalemleri katman katman çıkar: kapalı şekil ve taramalar m², açık çizgiler mtül. Katman rollerini aşağıdaki tablodan değiştirebilirsiniz.</li>
+      </ul>
+    </details>
+  </section>
+
+  <div id="sonuc" class="hidden">
+    <p class="onHesap" role="note">Bu bir ön hesaptır. İhaleye girmeden ya da teklif vermeden önce miktarları projeden kontrol edin. İhale ve teklif zararından, kanunun izin verdiği ölçüde Quantiroom sorumlu değildir.</p>
+    <section class="card hidden" id="guvenKart">
+      <h2>Güven özeti <small>neyin ölçüldüğü ve nereye bakmanız gerektiği</small></h2>
+      <ul class="guven" id="guvenListe"></ul>
+    </section>
+    <section class="card" id="ayarKart">
+      <h2><span class="step">2</span> Ayarlar <small id="dosyaAdi"></small></h2>
+      <div class="grid4">
+        <label>Kat yüksekliği (m) <small>projede bulunamazsa</small>
+          <input type="text" id="katH" autocomplete="off" inputmode="decimal">
+        </label>
+        <label>Döşeme kalınlığı (m)
+          <input type="text" id="dosemeT" autocomplete="off" value="0,15" inputmode="decimal">
+        </label>
+        <label>Boşluk yanağı derinliği
+          <select id="yanakMod">
+            <option value="duvar">çizimden: duvar kalınlığı</option>
+            <option value="sabit">sabit (aşağıdaki cm)</option>
+          </select>
+        </label>
+        <label>Boşluk yanağı (cm) <small>sabitte, ya da duvarı bulunamayınca</small>
+          <input type="text" id="yanak" autocomplete="off" value="10" inputmode="decimal">
+        </label>
+        <label>Süpürgelik yüksekliği (cm) <small>0 = yalnız mtül</small>
+          <input type="text" id="supH" autocomplete="off" value="10" inputmode="decimal">
+        </label>
+        <label>Seramik yüksekliği (cm) <small>ıslak hacim; 0 = tavana kadar</small>
+          <input type="text" id="fayansH" autocomplete="off" value="0" inputmode="decimal">
+        </label>
+        <label>Çizim birimi
+          <select id="birim">
+            <option value="mm">milimetre (mm)</option>
+            <option value="cm">santimetre (cm)</option>
+            <option value="m">metre (m)</option>
+            <option value="inch">inç</option>
+            <option value="ft">fit</option>
+          </select>
+        </label>
+        <label id="pdfOlcekKutu" class="hidden">PDF pafta ölçeği
+          <select id="pdfOlcek">
+            <option value="20">1/20</option>
+            <option value="25">1/25</option>
+            <option value="50">1/50</option>
+            <option value="100">1/100</option>
+            <option value="200">1/200</option>
+            <option value="250">1/250</option>
+            <option value="500">1/500</option>
+            <option value="1000">1/1000</option>
+          </select>
+        </label>
+        <label>Kapı yüksekliği (m)
+          <input type="text" id="kapiH" autocomplete="off" value="2,10" inputmode="decimal">
+        </label>
+        <label>Pencere yüksekliği (m)
+          <input type="text" id="pencereH" autocomplete="off" value="1,50" inputmode="decimal">
+        </label>
+        <label>Odaları bulma
+          <select id="yontem">
+            <option value="auto">Otomatik</option>
+            <option value="poly">Oda sınırı katmanındaki kapalı çizgiler</option>
+            <option value="face">Duvar çizgileri ve oda adlarından</option>
+          </select>
+        </label>
+        <label>Projenin ülkesi
+          <select id="ulkeSec"></select>
+        </label>
+        <label>Ölçme kuralı <small id="kuralBilgi"></small>
+          <select id="kural">
+            <option value="oto">Projenin ülkesindeki kural</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="sade" checked> Sade görünüm: odalarda yalnız oda pozları (zemin, tavan, sıva, boya, seramik, süpürgelik, denizlik). Katman tablosunda m² ya da mtül seçtiğiniz katmanlar yine eklenir.</label>
+      <p class="hint hidden" id="kuralNot"></p>
+      <p class="hint" id="birimNot"></p>
+      <div id="katlar"></div>
+      <ul class="warn" id="uyarilar"></ul>
+      <div id="kontrol"></div>
+      <div id="danisman"></div>
+      <div id="katBindir"></div>
+      <div id="merdKol"></div>
+      <details class="settings" id="katmanKutu">
+        <summary>Katmanlar ve rolleri <small id="katmanSay"></small></summary>
+        <p class="hint">Oda sınırı: odaların kapalı sınır çizgileri. Duvar: oda sınırı yoksa odaları bulmak için kullanılır. Metraj kalemi: içindeki şekiller oda oda ölçülür (otomatikte kapalı = m², açık = mtül, emin olunamayan = ikisi).</p>
+        <div class="tablewrap"><table class="layers" id="katmanTablo"><thead><tr><th>Katman</th><th>İçerik</th><th>Rol</th></tr></thead><tbody></tbody></table></div>
+      </details>
+    </section>
+
+    <section class="card" id="planKart">
+      <h2><span class="step">3</span> Plan ve elle ölçüm <small>tekerlek ile yakınlaş, sürükle</small></h2>
+      <div class="planbar">
+        <div class="araclar" role="group" aria-label="Ölçüm aracı">
+          <button type="button" class="btn small active" data-arac="pan">Kaydır / seç</button>
+          <button type="button" class="btn small" data-arac="len">Uzunluk (mtül)</button>
+          <button type="button" class="btn small" data-arac="area">Alan (m²)</button>
+          <button type="button" class="btn small" data-arac="count">Adet</button>
+          <button type="button" class="btn small" data-arac="duvar">Duvar (3 nokta)</button>
+        </div>
+        <label class="check inline"><input type="checkbox" id="yakala" checked> Uç, orta nokta ve kesişime yakala</label>
+        <button type="button" class="btn small" id="sigdir">Sığdır</button>
+        <button type="button" class="btn small" id="gezGit">3 boyutlu gez</button>
+        <label class="check inline"><input type="checkbox" id="tumCizim" checked> Tüm çizgileri göster</label>
+        <label class="check inline"><input type="checkbox" id="yazilar" checked> Yazı ve ölçüleri göster</label>
+      </div>
+      <p class="hint" id="aracNot"></p>
+      <div class="taslakbar hidden" id="taslakBar"><span id="taslakBilgi"></span> <button type="button" class="btn small" id="taslakGeri">Son noktayı geri al</button> <button type="button" class="btn small primary" id="taslakBitir">Bitir</button> <button type="button" class="btn small" id="taslakVazgec">Vazgeç</button></div>
+      <div id="plan" class="plan"></div>
+      <h3>Elle ölçümler</h3>
+      <div id="elleListe"></div>
+      <h3>Blok ve yazı sayımı</h3>
+      <div class="yaziara">
+        <input type="search" id="yaziAra" placeholder="Yazı ara ve say (ör. P1, S101, LAVABO)" autocomplete="off">
+        <label class="check inline"><input type="checkbox" id="yaziTam"> Tam eşleşme</label>
+        <button type="button" class="btn small" id="yaziGoster">Planda göster</button>
+        <button type="button" class="btn small" id="yaziSay">Adet ölçümü olarak ekle</button>
+        <span class="hint" id="yaziSonuc"></span>
+      </div>
+      <details class="settings"><summary>Bloklar (kapı, pencere, vitrifiye, armatür …) <small>adet, katman ve katlara göre</small></summary><div id="blokListe"></div></details>
+    </section>
+
+    <section class="card hidden" id="gezKart">
+      <h2><span class="step">3b</span> 3 boyutlu gezinti <small>okunan katların içinde yürüyün</small></h2>
+      <p class="hint">Bina, aracın ölçtüğü odalardan kurulur; yüzeyler metrajda sayıldıkları malzemenin renginde ve dokusundadır: boya, seramik, mermer, denizlik her odada aynıdır. Pembe taralı yüzey hiçbir kaleme sayılmamıştır. Malzemeler düğmesi oda renklerine döner; bir renk yanlış yere taşıyorsa o oda yanlış okunmuştur. Kırmızı yerlerde duvar çizgisi kapanmıyor ya da alan hiçbir odaya girmiyor; turuncu yerlerde iki oda arasında duvar yok.</p>
+      <p><button type="button" class="btn primary" id="gezAc">İçinde gez</button></p>
+      <div id="gez"></div>
+      <p class="hint hidden" id="duzOzet"></p>
+    </section>
+
+    <section class="card hidden" id="tesisatKart">
+      <h2><span class="step">4t</span> <span id="tesisatBaslik">Mekanik ve elektrik metrajı</span> <small id="tesisatOzet"></small></h2>
+      <p class="hint">Cihazlar sembolünden sayılır; adı lejanttan, yoksa yanındaki yazıdan ya da blok adından gelir. Borular, kanallar ve kablolar çizgilerinden ölçülür, çap ve kanal ölçüsü yanındaki yazıdan alınır. Planda görünmeyen düşey kolonlar ve cihaz inişleri bu boylara dahil değildir.</p>
+      <ul class="warn" id="tesisatNot"></ul>
+      <div class="tablewrap"><table class="qty" id="tesisatTablo"></table></div>
+      <details class="settings"><summary>Paftalar ve kat sayısı <small id="tesisatPaftaSay"></small></summary>
+        <p class="hint">Bir pafta birkaç katı temsil ediyorsa (ör. 2-3. kat planı) o kadar kez sayılır. Sayılmasını istemediğiniz paftanın işaretini kaldırın.</p>
+        <div class="tablewrap"><table id="tesisatPafta"></table></div>
+      </details>
+    </section>
+
+    <section class="card" id="odaKart">
+      <h2><span class="step">4</span> Oda oda metraj <small id="odaOzet"></small></h2>
+      <p class="hint">Oda adlarını ve oda yüksekliğini değiştirebilirsiniz. Her kalemin tek birimi var (m² ya da mtül); birimin nereden geldiği satırın notunda yazar.</p>
+      <div id="odalar"></div>
+    </section>
+
+    <section class="card hidden" id="kapanisKart">
+      <h2><span class="step">4a</span> Kapanış kontrolü: dıştan dışa alan <small id="kapanisOzet"></small></h2>
+      <p class="hint">Her katta duvar çizgilerinin kapladığı dıştan dışa alan ayrıca hesaplanır. Duvar, kapı eşiği, pencere boşluğu, şaft ve kolon alanları da ayrı ayrı bulunup bu alandan çıkarılır. Kalan, oda alanları toplamına eşit olmalıdır. Fark %0,1'i geçerse bir oda sınırı yanlıştır ya da üst üste binen veya hiçbir odaya girmeyen bir alan vardır; yerleri tablonun altında yazar.</p>
+      <div class="tablewrap"><table class="qty" id="kapanisTablo"></table></div>
+      <div id="kapanisNot"></div>
+    </section>
+
+    <section class="card hidden" id="kalipKart">
+      <h2><span class="step">4b</span> Kalıp planı: beton ve kalıp <small id="kalipOzet"></small></h2>
+      <p class="hint">Kalıp planındaki etiketlerden okunur: kolon/perde <b>S101 30/60</b> ya da iki satır <b>S101</b> / <b>(30/60)</b>, kiriş <b>K101 25/50</b>, döşeme <b>D101 h=15</b> ya da <b>D101</b> / <b>d=15cm</b>, temel <b>T1 (60/40)</b> (ölçüler cm). Her plan pafta başlığından ayrılır, kat yüksekliği kot farkından bulunur. Kolon/perde betonu kesit × H, kalıbı çevre × (H − döşeme). Kiriş betonu b × h × net boy, kalıbı (b + 2(h − döşeme)) × net boy. Döşeme kalıbı kirişler arası net alan, betonu alan × kalınlık. Temel betonu alan × yükseklik, kalıbı çevre × yükseklik.</p>
+      <div class="tablewrap"><table class="qty" id="kalipTablo"></table></div>
+    </section>
+
+    <section class="card hidden" id="donatiKart">
+      <h2><span class="step">4c</span> Donatı (demir) metrajı <small id="donatiOzet"></small></h2>
+      <p class="hint">Çizimdeki donatı etiketlerinden okunur: adet × çap × boy, ör. <b>10Ø12/20 l=310</b>, <b>2x7Ø8/20 l=388</b>, <b>12Ø14+8Ø12 l=145</b> (boy cm). Ağırlık 0,00617 × Ø² kg/m. Adedi ya da boyu yazmayan etiketler (kesitteki 4Ø14 gibi) sayılamaz; aşağıda listelenir. Aynı donatı iki katmanda birebir tekrar yazılmışsa bir kez sayılır. Bir katmanı hesaptan çıkarmak için kutusunu kaldırın.</p>
+      <p class="hint">Paftanın adında birden çok kat yazıyorsa ya da bir detay birkaç kolon içinse etiket o kadar çarpılır; boyu yazmayan kolon ve perde etriyesinin boyu kesit ölçüsünden bulunur.</p>
+      <div class="tablewrap"><table class="qty" id="donatiTablo"></table></div>
+      <div id="kesimListe"></div>
+      <div id="donatiKat"></div>
+      <details><summary>Katman katman kaynak ve sayılamayan etiketler</summary><div id="donatiKaynak"></div></details>
+    </section>
+
+    <section class="card hidden" id="duvarKart">
+      <h2><span class="step">4d</span> Duvar örgüsü <small id="duvarOzet"></small></h2>
+      <p class="hint">Duvar katmanındaki (kolon, perde, beton katmanları hariç) paralel çizgi çiftlerinden okunur: çizgiler arası mesafe kalınlık, çakışan boy uzunluktur. Yükseklik = kat yüksekliği − döşeme kalınlığı. Kapı ve pencere yerinde duvar çizgisi kesikse boşluğun üstündeki (pencerede altındaki de) duvar eklenir; çizgi boşluktan geçiyorsa boşluk düşülür. Sıva ve boya oda oda hesaplanır (bölüm 4). Gazbeton ile tuğla aynı katmanda çizilmişse araç ikisini ayıramaz; aynı kalınlık tek satırda toplanır.</p>
+      <div class="tablewrap"><table class="qty" id="duvarTablo"></table></div>
+      <div id="duvarNot"></div>
+    </section>
+
+    <section class="card hidden" id="cepheKart">
+      <h2><span class="step">4e</span> Dış cephe (yaklaşık) <small id="cepheOzet"></small></h2>
+      <p class="hint">Binanın dış çevresi oda sınırlarından bulunur: odalar ve aralarındaki duvarlar birleştirilir, dış duvar 25 cm kabul edilir. Brüt = dış çevre × kat yüksekliği (döşeme dahil, kattan kata). Dış duvara yakın pencereler ve tek odaya açılan dış kapılar düşülür. Sıva, boya ya da mantolama için kullanılır. Parapet, saçak, balkon alnı ve pencere yanakları dahil değildir.</p>
+      <div class="tablewrap"><table class="qty" id="cepheTablo"></table></div>
+      <div id="cepheNot"></div>
+    </section>
+
+    <section class="card hidden" id="catiKart">
+      <h2><span class="step">4f</span> Çatı <small id="catiOzet"></small></h2>
+      <p class="hint">Çatı planı oda oda değil, çatı kurallarıyla ölçülür: saçak çizgisi bulunur, her kenardan yazılı eğimle yükselen yüzeyler kurulur. Eğimli alan = plan alanı × √(1 + eğim²). Mahya, dere, saçak, parapet ve baca dibi metre olarak ayrı yazılır. Projede çatı planı yoksa en üst katın dış hattından tahmin edilir ve toplama girmez.</p>
+      <label class="catiEgim">Çatı eğimi (%) <input type="text" inputmode="decimal" id="catiEgim" size="5" placeholder="çizimden"></label>
+      <div class="tablewrap"><table class="qty" id="catiTablo"></table></div>
+      <div id="catiNot"></div>
+    </section>
+
+    <section class="card hidden" id="dogramaKart">
+      <h2><span class="step">4g</span> Kapı ve pencere çizelgesi <small id="dogramaOzet"></small></h2>
+      <p class="hint">Doğrama metrajı için kapı ve pencereler tip ve ölçüye göre toplanır. Ölçü, çizimdeki etiketten (ör. LK1 100/220) okunur; etiketi olmayanların genişliği çizimden, yüksekliği varsayılan değerden alınır. İki odaya açılan kapı bir kez sayılır. Toplam genişlik pencerede denizlik, kapıda eşik uzunluğu için kullanılır.</p>
+      <div class="tablewrap"><table class="qty" id="dogramaTablo"></table></div>
+      <p class="hint hidden" id="dogramaKg">Kamu keşfinde PVC, alüminyum ve demir doğrama tartıyla (kg) ölçülür. Buradaki m² ve adet, sipariş ve ön keşif içindir.</p>
+    </section>
+
+    <section class="card hidden" id="mahalKart">
+      <h2><span class="step">4h</span> Mahal listesi (kaplama tipleri) <small id="mahalOzet"></small></h2>
+      <p class="hint">Odaların içindeki "Döş / Duv / Tav / Süp" yazılarından her odanın kaplama tipi okunur ve aynı tipler toplanır. Döşeme ve tavan oda alanından, duvar net duvar alanından (kapı ve pencere düşülmüş), süpürgelik oda çevresinden gelir. Tiplerin ne olduğunu (ör. Tip1 = granit seramik) açıklama kutusuna yazabilirsiniz; Excel'e ve maliyete bu ad gider.</p>
+      <div class="tablewrap"><table class="qty" id="mahalTablo"></table></div>
+      <div id="mahalNot"></div>
+    </section>
+
+    <section class="card hidden" id="ekKart">
+      <h2><span class="step">4i</span> Ek metraj (kazı, iskele, şap, doğrama yan işleri) <small id="ekOzet"></small></h2>
+      <p class="hint">Çizimde ayrı çizilmeyen işler, yukarıdaki oda, cephe, kapı ve pencere ölçülerinden hesaplanır; ölçü kuralı Çevre, Şehircilik ve İklim Değişikliği Bakanlığı 2026 birim fiyat tariflerinden alındı. Yanında <b>tahmin</b> yazan satırda çizimde bulunmayan bir ölçü kabul edildi; kabulleri aşağıdan değiştirin. Bu satırlar oda toplamlarına ve kalem kalem maliyete katılmaz; takribi bütçede bu işler zaten yüzde olarak vardır.</p>
+      <div class="grid4" id="ekGirdi"></div>
+      <div class="tablewrap"><table class="qty" id="ekTablo"></table></div>
+    </section>
+
+    <section class="card hidden" id="hazirKart">
+      <h2><span class="step">4j</span> Çizimdeki hazır metraj cetveli <small id="hazirOzet"></small></h2>
+      <p class="hint">Bu cetvelleri projeyi çizen program (ör. Revit) paftaya koymuş; araç yalnız okur ve toplamını sınar. İki kez sayılmasın diye oda toplamlarına, kalıp ve beton metrajına, maliyete katılmaz. Boy, çizimde yazan birimdedir.</p>
+      <div id="hazirTablo"></div>
+    </section>
+
+    <section class="card" id="toplamKart">
+      <h2><span class="step">5</span> Genel toplam</h2>
+      <div class="tablewrap"><table class="qty" id="toplamTablo"></table></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="excelBtn">Excel'e aktar (.xlsx)</button>
+        <button type="button" class="btn" id="csvBtn">CSV indir</button>
+        <button type="button" class="btn" id="yazdirBtn">Yazdır</button>
+        <button type="button" class="btn" id="calismaKaydet">Çalışmayı kaydet (.json)</button>
+        <button type="button" class="btn" id="mobilKaydet" title="Metraj mobil uygulamasında açılacak dosya: kat, oda, duvar ve iş kalemleri">Mobil için kaydet</button>
+        <button type="button" class="btn hidden" id="hesabaKaydet" title="Projeyi hesabına kaydeder; mobil uygulamada aynı hesapla açılır">Hesabıma kaydet</button>
+      </div>
+      <p class="hint hidden" id="hesapDurum"></p>
+      <label class="check inline hidden" id="otoKaydetKutu"><input type="checkbox" id="otoKaydet"> Açtığım her projeyi hesabıma kendiliğinden kaydet</label>
+    </section>
+
+    <section class="card" id="maliyetKart">
+      <h2><span class="step">6</span> Yaklaşık maliyet <small id="maliyetAlt">ortalama fiyatlar hazır gelir, siz değiştirebilirsiniz</small></h2>
+      <div id="butceKutu" class="hidden"></div>
+      <h3>Kalem kalem maliyet</h3>
+      <p class="hint" id="maliyetNot"></p>
+      <label class="check inline" id="ortFiyatKutu"><input type="checkbox" id="ortFiyat" checked> Ortalama fiyatları kullan</label>
+      <p class="hint">Tutar = miktar × birim fiyat, pursantaj = kalem tutarı / toplam. Sizin yazdığınız fiyatlara eklenecek yüklenici kârı ve genel gider oranı: <input type="text" id="karOran" class="kucuk" inputmode="decimal" value="25"> %. Blok adetlerini eklemek için blok tablosunda "Maliyete ekle"yi işaretleyin.</p>
+      <div id="maliyetTablo"></div>
+      <div id="teklifKutu" class="hidden"></div>
+    </section>
+
+    <section class="card hidden" id="malzemeKart">
+      <h2><span class="step">7</span> Malzeme ihtiyaç listesi <small id="malzemeOzet"></small></h2>
+      <p class="hint">Yukarıdaki metrajın gerektirdiği tuğla, çimento, kum, boya ve öbür malzemeler. Birim sarfiyatlar Çevre, Şehircilik ve İklim Değişikliği Bakanlığı 2026 inşaat genel fiyat analizlerinden alındı ve olağan fireyi içerir. Şantiyenizde daha çok fire oluyorsa ek fire oranını yazın. Çizimde malzemesi yazmayan işte maliyet tablosundaki kabul kullanılır (ör. dış cephede 8 cm mantolama).</p>
+      <p class="hint">Bu liste metrajı ve bütçeyi değiştirmez ve yalnız metrajı çıkan işleri içerir: statik proje yüklü değilse beton ve demir listede yoktur. Kapı, pencere, denizlik, süpürgelik, yağmur oluğu, kalıp ve tesisat malzemesi burada yoktur; miktarları kendi tablolarındadır. Paket büyüklükleri kabuldür, aldığınız ürüne göre değiştirin.</p>
+      <div class="tablewrap"><table class="qty" id="malzemeTablo"></table></div>
+      <details id="sarfDetay"><summary>Hangi iş için ne kadar (birim sarfiyatları buradan değiştirin)</summary><div class="tablewrap"><table class="qty" id="sarfTablo"></table></div></details>
+      <p><button type="button" class="btn" id="sarfSifirla">Bakanlık sarfiyatlarına dön</button></p>
+    </section>
+
+    <section class="card hidden" id="kesifKart">
+      <h2><span class="step">8</span> Keşfinizle karşılaştırın</h2>
+      <p class="hint">Kendi keşif ya da metraj Excel'inizi seçin (.xlsx ya da .csv). Araç iş adı, birim ve miktar sütunlarını tahmin eder, siz onaylarsınız; sonra kalem kalem fark görünür. Dosyanız yalnız bu tarayıcıda okunur, siteye yüklenmez ve saklanmaz.</p>
+      <p><label class="btn" for="kesifDosya">Keşif Excel'i seç</label><input type="file" id="kesifDosya" class="gizliDosya" accept=".xlsx,.xlsm,.csv"></p>
+      <p class="msg err" id="kesifNot"></p>
+      <div id="kesifAyar"></div>
+      <div id="kesifSonuc"></div>
+    </section>
+
+    <section class="card hidden" id="yasalKart">
+      <h2><span class="step">9</span> Mevzuata uygunluk <small id="yasalOzet"></small></h2>
+      <p class="hint">Yönetmeliklerin istedikleri bu projede sağlanıyor mu, aracın ölçtüğü ve çizimde yazan sayılarla bakar. Metraj sayılarını değiştirmez.</p>
+      <div class="grid4" id="yasalGirdi"></div>
+      <div id="yasalListe"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="hesapDlg" class="ask">
+  <form method="dialog">
+    <h3>Hesabına giriş</h3>
+    <p class="hint">Projelerin hesabına kaydedilir ve Metraj mobil uygulamasında aynı hesapla açılır.</p>
+    <input type="email" id="hesapEposta" autocomplete="username" placeholder="E-posta">
+    <input type="password" id="hesapSifre" autocomplete="current-password" placeholder="Şifre (en az 8 karakter)">
+    <p class="msg" id="hesapMsg"></p>
+    <div class="actions"><button class="btn primary" id="hesapGiris">Giriş yap</button><button class="btn" id="hesapYeni">Hesap aç</button><button class="btn" id="hesapKapat">Vazgeç</button></div>
+  </form>
+</dialog>
+
+<dialog id="yukseklikSor" class="ask">
+  <form method="dialog" id="yukseklikForm">
+    <h3>Kat yüksekliği kaç metre?</h3>
+    <p class="hint" id="soruNot">Çizimde kat kotları bulunamadı. Döşeme üstünden bir üst döşemenin üstüne kat yüksekliğini yazın; duvar yüksekliği bundan döşeme kalınlığı düşülerek bulunur. Farklı yükseklikteki kat ya da odaları sonra tek tek değiştirebilirsiniz.</p>
+    <p class="tur-not hidden" id="soruTur">Tur: örnek çizim için 2,80 yazıldı. "Hesapla"ya basın, tur oradan devam eder.</p>
+    <input type="text" id="soruH" autocomplete="off" inputmode="decimal" placeholder="ör. 2,80" required>
+    <p class="msg err" id="soruMsg"></p>
+    <div class="actions"><button type="submit" class="btn primary" id="soruTamam">Hesapla</button></div>
+  </form>
+</dialog>
+
+<div id="bekleEkran" class="bekleEkran" role="status" aria-live="off">
+  <div id="bekleme" class="bekleme hidden" aria-hidden="true"><svg viewBox="0 0 640 160"></svg></div>
+  <ol class="bekleAdim" id="bekleAdim"><li data-a="oku">Dosya okunuyor</li><li data-a="hazir">Katmanlar ayrılıyor</li><li data-a="oda">Metraj çıkarılıyor</li></ol>
+  <div id="mesgul" class="busy hidden"><span></span><div class="bar"><i></i></div><button type="button" class="btn small">İptal</button></div>
+</div>
+
+<footer class="wrap foot">
+  <p class="yasalBag"><a href="kosullar.html">Kullanım koşulları</a> · <a href="gizlilik.html">Aydınlatma metni</a> · <a href="ucretli.html">Ücretli hizmet koşulları</a></p>
+  <p><a href="./">Tanıtım sayfası</a> · <a href="mailto:info@quantiroom.com" data-cevirme>info@quantiroom.com</a></p>
+  <p>Hesaplar yaklaşıktır ve çizimin doğruluğuna bağlıdır; ihale ve hakediş öncesi kontrol edin. DWG okuma <a href="https://github.com/mlightcad/libredwg-web">libredwg-web</a> (LibreDWG, GPL-3.0) ile yapılır.</p>
+</footer>
+
+<div id="tur" class="tur hidden" role="dialog" aria-live="polite" aria-labelledby="turBaslik">
+  <div class="tur-ust"><strong id="turBaslik"></strong><span id="turSay"></span></div>
+  <p id="turMetin"></p>
+  <div class="tur-alt"><button type="button" class="btn small" id="turKapat">Turu kapat</button><span><button type="button" class="btn small" id="turGeri">Geri</button> <button type="button" class="btn small primary" id="turIleri">İleri</button></span></div>
+</div>
+<script src="ulke-dil.js?v=202612302018"></script>
+<script src="i18n.js?v=202612302018"></script>
+<script src="i18n-ek.js?v=202612302018"></script>
+<script src="site-ceviri.js?v=202612302018"></script>
+<script src="dxf.js?v=202612302018"></script>
+<script src="tesisat.js?v=202612302018"></script>
+<script src="mekan.js?v=202612302018"></script>
+<script src="donati-ozet.js?v=202612302018"></script>
+<script src="birlesik.js?v=202612302018"></script>
+<script src="cati.js?v=202612302018"></script>
+<script src="kiris.js?v=202612302018"></script>
+<script src="demir-tekrar.js?v=202612302018"></script>
+<script src="ek-metraj.js?v=202612302018"></script>
+<script src="malzeme.js?v=202612302018"></script>
+<script src="demir-kesim.js?v=202612302018"></script>
+<script src="kesif.js?v=202612302018"></script>
+<script src="sarfiyat.js?v=202612302018"></script>
+<script src="cetvel-oku.js?v=202612302018"></script>
+<script src="yasal-tr.js?v=202612302018"></script>
+<script src="yasal-liste.js?v=202612302018"></script>
+<script src="ulke-veri.js?v=202612302018"></script>
+<script src="sozluk.js?v=202612302018"></script>
+<script src="ulke.js?v=202612302018"></script>
+<script src="core.js?v=202612302018"></script>
+<script src="uc-nokta.js?v=202612302018"></script>
+<script src="danisman.js?v=202612302018"></script>
+<script src="kural-tr.js?v=202612302018"></script>
+<script src="atif-tr.js?v=202612302018"></script>
+<script src="fiyat-tr.js?v=202612302018"></script>
+<script src="engine.js?v=202612302018"></script>
+<script src="xlsx.js?v=202612302018"></script>
+<script src="duzelt.js?v=202612302018"></script>
+<script src="gez.js?v=202612302018"></script>
+<script src="bekleme.js?v=202612302018"></script>
+<script src="app.js?v=202612302018"></script>
+<script src="alanlar.js?v=202612302018"></script>
+<script src="supabase-ayar.js?v=202612302018"></script>
+<script src="hesap.js?v=202612302018"></script>
+<script src="giris.js?v=202612302018"></script>
+<script src="kapi-don.js?v=202612302018"></script>
+</body>
+</html>
