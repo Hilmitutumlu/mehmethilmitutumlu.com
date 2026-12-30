@@ -218,5 +218,19 @@
     for (const b of c.bolum) { o.plan += b.plan; if (!b.K) { o.alan += b.alan; o.sacak += b.cevre; continue; } const T = b.K.yuz.reduce((t, y) => t + y.plan, 0) || 1; for (const y of b.K.yuz) { const e = y.egim * k; o.alan += y.plan / T * b.plan * Math.sqrt(1 + e * e); } for (const l of b.K.cizgi) { const g = l.plan ? Math.abs(l.z1 - l.z0) / l.plan * k : 0; o[l.tur] += l.plan * Math.sqrt(1 + g * g); } for (const e of b.K.kenar) o[e.s ? 'sacak' : 'kalkan'] += e.s ? e.L : e.L * Math.sqrt(1 + (c.egim * k) ** 2); o.hMax = Math.max(o.hMax, b.hMax * k); }
     return o;
   }
-  return { boylar, egimOku, isaretler, sade, temizle, kur, tutma, oku, bacalar, plan, alan, cevre, icinde };
+  /** Çatıyı delip üstüne çıkan odalar (merdiven kulesi, asansör makine dairesi, kat holü): çatı yüzeyi bunların içinden geçmez.
+   *  zk: saçağın kat döşemesinden yüksekliği, kt: eğim çarpanı. Çatı altında oturulan eğik tavanlı oda delmez: içinde ayakta durulacak yer vardır. */
+  function delen(c, zk, kt) {
+    const Y = c.bolum.flatMap(b => ((b.K && b.K.yuz) || []).filter(y => y.pts && y.n)); if (!Y.length) return [];
+    return (c.kule || []).filter(k => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of k.pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } const a = Math.max(0.1, Math.min(0.4, Math.sqrt(Math.abs(alan(k.pts))) / 8)), L = [];
+      for (let x = x0 + a / 2; x < x1; x += a) for (let y = y0 + a / 2; y < y1; y += a) { const p = { x, y }; if (!icinde(p, k.pts)) continue; const f = Y.find(f => icinde(p, f.pts)); if (f) L.push((zk || 0) + Math.max(0, ((x - f.a.x) * f.n.x + (y - f.a.y) * f.n.y) * f.egim * (kt || 1))); }
+      if (!L.length) return false; L.sort((p, q) => p - q); return (/MERDIVEN|ASANSOR|MAKINE|MAKINA|MAK\b|KULE|HOL|SAFT|HAVALANDIRMA/.test(norm(k.ad)) ? L[L.length >> 1] : L[L.length - 1]) < 2.1; });
+  }
+  /** Delen odaların çatı metrajından düşen payı: izdüşüm ve içeride kalan mahya, dere boyları. */
+  function delenPay(c, D, kt) {
+    const o = { plan: 0, mahya: 0, egik: 0, dere: 0, cevre: 0 }; for (const k of D) { let ic = 0, n = 0; { const X = k.pts.map(p => p.x), Y = k.pts.map(p => p.y), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), a = Math.max(0.05, Math.sqrt((x1 - x0) * (y1 - y0)) / 40); for (let x = x0 + a / 2; x < x1; x += a) for (let y = y0 + a / 2; y < y1; y += a) if (icinde({ x, y }, k.pts)) { n++; if (c.bolum.some(b => icinde({ x, y }, b.P))) ic++; } } o.plan += Math.abs(alan(k.pts)) * (n ? ic / n : 0); for (let i = 0; i < k.pts.length; i++) { const a = k.pts[i], b = k.pts[(i + 1) % k.pts.length], L = uz(a, b), n = Math.max(1, Math.round(L / 0.1)), s = alan(k.pts) > 0 ? 1 : -1; for (let j = 0; j < n; j++) { const t = (j + 0.5) / n, d = u => ({ x: a.x + (b.x - a.x) * t + (b.y - a.y) / L * s * u, y: a.y + (b.y - a.y) * t - (b.x - a.x) / L * s * u }); if (L > 1e-6 && !D.some(q => q !== k && [0.05, 0.15, 0.25, 0.35].some(u => icinde(d(u), q.pts)))) o.cevre += L / n; } } }
+    if (D.length) for (const b of c.bolum) for (const l of (b.K && b.K.cizgi) || []) { if (o[l.tur] === undefined || !(l.plan > 0)) continue; const n = Math.max(1, Math.ceil(l.plan / 0.05)), g = Math.abs(l.z1 - l.z0) / l.plan * (kt || 1); let ic = 0; for (let j = 0; j < n; j++) { const t = (j + 0.5) / n, p = { x: l.a.x + (l.b.x - l.a.x) * t, y: l.a.y + (l.b.y - l.a.y) * t }; if (D.some(q => icinde(p, q.pts))) ic++; } o[l.tur] += ic / n * l.plan * Math.sqrt(1 + g * g); }
+    return o;
+  }
+  return { delen, delenPay, boylar, egimOku, isaretler, sade, temizle, kur, tutma, oku, bacalar, plan, alan, cevre, icinde };
 });

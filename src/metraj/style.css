@@ -177,6 +177,7 @@ dialog.ask input { font-size: 1.3rem; }
 .kontrol ul { margin: .2rem 0 .5rem 1.1rem; padding: 0; }
 .kontrol li.bad { color: #9a3412; }
 .kontrol li.good { color: #166534; }
+.dargrup { margin: 1rem 0 .3rem; font-size: .95em; color: var(--muted, #64748b); }
 .plangrup { margin: 1.4rem 0 .4rem; font-size: 1.05em; border-bottom: 2px solid #1f6feb; padding-bottom: .2rem; }
 .roombody { display: block; }
 .roombody .sketch { max-width: 560px; margin: .25rem auto .75rem; }

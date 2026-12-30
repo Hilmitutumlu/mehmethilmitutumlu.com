@@ -13,6 +13,10 @@
   const KATON = window.MetrajSozluk ? new RegExp('(^|[^A-ZÇĞİÖŞÜ])(?:' + window.MetrajSozluk.KATMAN.map(k => k[0]).join('|') + ')·', 'g') : null;
   const kAd = s => KATON && S && !yurtici(S.ulke) && typeof s === 'string' ? s.replace(KATON, '$1') : s, yurtici = k => !k || k === 'tr';
   const escH = s => escA(kAd(String(s ?? '')));
+  // oda sayısı: şaft, asansör, hava boşluğu ve eni 85 cm'den dar yer oda değildir
+  const boslukMi = r => !!(r.bosluk || r.boslukTur) || /^(saft|havabosluk|asansor)$/.test((r.tahmin || {}).tur || ''), odaMi = r => !r.dar && !boslukMi(r);
+  const odaSayim = L => { const b = L.filter(boslukMi).length, d = L.filter(r => r.dar).length; return `${L.filter(odaMi).length} oda${b ? ` · ${b} şaft ve boşluk` : ''}${d ? ` · ${d} dar yer` : ''}`; };
+  const odaSayisi = pl => { const K = new Set(pl.rooms); return S.model.rooms.filter(r => K.has(r.key) && odaMi(r)).length; };
   const LS = 'metraj.';
 
   const DZM = window.MetrajDuzelt, DZ = { ek: null, gecmis: [] }; // 3 boyutluda elle ekleme ve çıkarma
@@ -794,7 +798,7 @@
     if (!pls.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<table><thead><tr><th>Kat planı</th><th>Oda</th><th>Döşeme kotu</th><th>Kat yüksekliği (m)</th><th title="Aynı çizilmiş katlar tek paftadaysa (2.,3. kat, normal kat) kaç kat sayılacağı">Kaç kat</th><th>Nereden</th></tr></thead><tbody>${pls.map(pl => {
       const ov = S.planOv[pl.id] && S.planOv[pl.id].H;
-      return `<tr><td>${escH(pl.name)}${pl.yerelAd && !yurtici(S.ulke) ? `<br><small data-cevirme>${escA(pl.yerelAd)}</small>` : ''}</td><td>${pl.rooms.length}</td><td>${pl.kotPair ? fmtKot(pl.kotPair[0]) + ' / ' + fmtKot(pl.kotPair[1]) : fmtKot(pl.kot)}</td>
+      return `<tr><td>${escH(pl.name)}${pl.yerelAd && !yurtici(S.ulke) ? `<br><small data-cevirme>${escA(pl.yerelAd)}</small>` : ''}</td><td>${odaSayisi(pl)}</td><td>${pl.kotPair ? fmtKot(pl.kotPair[0]) + ' / ' + fmtKot(pl.kotPair[1]) : fmtKot(pl.kot)}</td>
         <td><input type="text" inputmode="decimal" data-plan="${pl.id}" value="${ov ? fmtIn(ov) : (pl.H ? fmtIn(pl.H) : '')}" placeholder="${fmtIn(S.H)}"></td>
         <td>${pl.kopyaOf ? '<small>aynı pafta</small>' : `<input type="number" min="1" max="60" step="1" data-krep="${pl.id}" value="${pl.katSay || 1}" aria-label="Kaç kat">`}</td>
         <td class="note">${escH(ov ? 'elle girildi' : pl.H ? pl.Hsrc : 'bulunamadı, üstteki kat yüksekliği kullanılıyor')}</td></tr>`;
@@ -827,7 +831,7 @@
     const kontrol = [[{ v: 'Proje kontrolü', s: 'b' }]];
     const ch = S.model.checks; if (ch) {
       ch.summary.forEach(t => kontrol.push([t]));
-      (S.model.plans || []).forEach(pl => kontrol.push([`${pl.name}: ${pl.rooms.length} oda, döşeme kotu ${fmtKot(pl.kot)}, kat yüksekliği ${pl.H ? fmt(pl.H) + ' m (' + pl.Hsrc + ')' : 'bulunamadı'}`]));
+      (S.model.plans || []).forEach(pl => kontrol.push([`${pl.name}: ${odaSayisi(pl)} oda, döşeme kotu ${fmtKot(pl.kot)}, kat yüksekliği ${pl.H ? fmt(pl.H) + ' m (' + pl.Hsrc + ')' : 'bulunamadı'}`]));
       const sec = (title, arr) => { if (arr.length) { kontrol.push([]); kontrol.push([{ v: title, s: 'b' }]); arr.forEach(t => kontrol.push([{ v: typeof t === 'string' ? t : t.text, s: 'dt' }])); } };
       sec('Aracın kendi sonucunu denetimi (bakılması gereken yer aracın okumasıdır)', (S.res && S.res.denetim) || []); sec('Kat adedi', ch.katIssues || []); sec('Akslar', ch.axisIssues); sec('Mahal numaraları', ch.codeIssues); sec('Yazılı alan ile hesaplanan alan farklı, nedeni bulunamadı', ch.areaIssues); sec('Elle değiştirilmiş ölçü yazıları', ch.dimIssues); sec('Ölçü çizgisi ile oda kenarı farklı', ch.roomDimIssues || []);
       const sec2 = (title, arr) => { if (arr && arr.length) { kontrol.push([]); kontrol.push([{ v: title, s: 'b' }]); arr.forEach(t => kontrol.push([typeof t === 'string' ? t : t.text])); } }, gz = gezginSatir(); sec2('Hayali gezgin (içeride kapıdan kapıya, dışarıda bina çevresinde)', gz.iyi); if (gz.kotu.length) gz.kotu.forEach(t => kontrol.push([{ v: t, s: 'dt' }]));
@@ -868,7 +872,7 @@
     const li = (arr, cls) => arr.map(t => `<li class="${cls}">${escH(typeof t === 'string' ? t : t.text)}</li>`).join('');
     const rdi = ch.roomDimIssues || []; const katI = ch.katIssues || [], den = (S.res && S.res.denetim) || [], bad = den.length + katI.length + ch.axisIssues.length + ch.codeIssues.length + ch.areaIssues.length + ch.dimIssues.length + rdi.length;
     box.innerHTML = `<div class="kontrol"><h3>Proje kontrolü ${bad ? `· ${bad} nokta kontrol edilmeli` : '· sorun bulunmadı'}</h3>
-      <ul>${li(ch.summary, 'good')}${(S.model.plans || []).map(pl => `<li class="good">${escH(pl.name)}: ${pl.rooms.length} oda${pl.kot !== null ? ', döşeme kotu ' + fmtKot(pl.kot) : ''}${pl.H ? ', kat yüksekliği ' + fmt(pl.H) + ' m' : ''}</li>`).join('')}</ul>
+      <ul>${li(ch.summary, 'good')}${(S.model.plans || []).map(pl => `<li class="good">${escH(pl.name)}: ${odaSayisi(pl)} oda${pl.kot !== null ? ', döşeme kotu ' + fmtKot(pl.kot) : ''}${pl.H ? ', kat yüksekliği ' + fmt(pl.H) + ' m' : ''}</li>`).join('')}</ul>
       ${den.length ? `<strong>Aracın kendi sonucunu denetimi (bakılması gereken yer aracın okumasıdır)</strong><ul>${li(den, 'bad')}</ul>` : ''}
       ${katI.length ? `<strong>Kat adedi</strong><ul>${li(katI, 'bad')}</ul>` : ''}
       ${ch.axisIssues.length ? `<strong>Akslar</strong><ul>${li(ch.axisIssues, 'bad')}</ul>` : ''}
@@ -1887,7 +1891,7 @@
   const yerAdi = y => `${y.ad || ''}${y.alan ? ` ${fmt(y.alan)} m²` : ''}`.trim();
   function guvenOzet() {
     const m = S.model, g = m && m.odaYazi, res = S.res; if (!g || !res || !res.rooms) return null;
-    const Y = m.rooms.filter(r => r.drawnArea > 0), F = Y.filter(r => r.areaVerdict !== 'eksen' && Math.abs(r.area - r.drawnArea) > 0.03 * r.drawnArea), acik = F.filter(r => r.areaVerdict !== 'yazı'), sat = kontrolSay(res), tah = m.rooms.filter(r => r.tahmin).length, kat = new Map((m.plans || []).map(p => [p.id, p.name])), L = [];
+    const Y = m.rooms.filter(r => r.drawnArea > 0), F = Y.filter(r => r.areaVerdict !== 'eksen' && Math.abs(r.area - (r.nisPay || 0) - r.drawnArea) > 0.03 * r.drawnArea), acik = F.filter(r => r.areaVerdict !== 'yazı'), sat = kontrolSay(res), tah = m.rooms.filter(r => r.tahmin).length, kat = new Map((m.plans || []).map(p => [p.id, p.name])), L = [];
     L.push({ baslik: 'Kapsama', iyi: !g.yok.length, metin: `Çizimde adı ya da alanı yazan ${g.n} yerin ${g.olculen} tanesi ölçüldü.`, alt: g.yok.length ? 'Ölçülemeyen yerler:' : '', yer: g.yok.map(y => ({ ad: yerAdi(y), kat: y.plan, x: y.x, y: y.y })) });
     if (Y.length) L.push({ baslik: 'Yazılı alanla karşılaştırma', iyi: !acik.length, metin: `Alanı yazan ${Y.length} odanın ${Y.length - F.length} tanesinde hesap, yazıyla %3 içinde aynı.${F.length ? ` Farklı çıkan ${F.length} odanın ${F.length - acik.length} tanesinde neden bulundu.` : ''}`, alt: acik.length ? 'Farkının nedeni bulunamayan odalar (ölçülen / yazan):' : '', yer: acik.map(r => ({ ad: `${r.autoName}: ${fmt(r.area)} / ${fmt(r.drawnArea)} m²`, kat: kat.get(r.plan) || '', pts: r.pts })) });
     if (tah) L.push({ baslik: 'Adı yazmayan yerler', iyi: true, metin: `${tah} yerin adı çizimde yazmıyor; adını araç tahmin etti, listede "tahmin" yazar.`, alt: '', yer: [] });
@@ -1907,7 +1911,7 @@
     const inc = res.rooms.filter(r => !r.off);
     const totA = inc.reduce((s, r) => s + r.area, 0);
     const nDoubt = kontrolSay(res);
-    $('#odaOzet').textContent = res.rooms.length ? `· ${inc.length} oda · ${fmt(totA)} m² taban${nDoubt ? ` · ${nDoubt} kontrol notu` : ''}` : '';
+    $('#odaOzet').textContent = res.rooms.length ? `· ${odaSayim(inc)} · ${fmt(totA)} m² taban${nDoubt ? ` · ${nDoubt} kontrol notu` : ''}` : '';
     if (!res.rooms.length) {
       if (S.model.mode === 'tesisat') { box.innerHTML = `<p class="msg">Bu dosya bir tesisat projesi; metrajı yukarıda. Altındaki mimari planın odaları hesaplanmadı.</p><button type="button" class="btn small" id="altlikBtn">Altlıktaki mimari planın odalarını da ölç</button>`; $('#altlikBtn').addEventListener('click', async () => { S.altlik = true; await rebuild(); }); return; }
       box.innerHTML = res.kalip && res.kalip.rows.length ? `<p class="msg">Bu çizimde oda bulunmadı; kalıp planı olarak okundu. Kolon, kiriş ve döşeme metrajı aşağıda.</p>` : `<p class="msg err">Oda bulunamadı. Katman tablosunda odaların kapalı sınır çizgilerinin bulunduğu katmanı "Oda sınırı" yapın ya da duvar katmanlarını "Duvar / kolon çizgisi" seçin. En sağlam yol: AutoCAD'de her oda için BOUNDARY (SINIR) komutuyla kapalı çoklu çizgi oluşturup ODA adlı katmana koymak.</p>` +
@@ -1916,18 +1920,19 @@
       return;
     }
     let html = '';
-    let lastPlan = null;
+    let lastPlan = null, darPlan;
     res.rooms.slice().sort((a, b) => {
       const pa = S.model.plans.findIndex(p => p.id === a.plan), pb = S.model.plans.findIndex(p => p.id === b.plan);
-      return (pa < 0 ? 999 : pa) - (pb < 0 ? 999 : pb) || (a.code ? 0 : 1) - (b.code ? 0 : 1) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true });
+      return (pa < 0 ? 999 : pa) - (pb < 0 ? 999 : pb) || (a.dar ? 1 : 0) - (b.dar ? 1 : 0) || (a.code ? 0 : 1) - (b.code ? 0 : 1) || String(a.code || a.name).localeCompare(String(b.code || b.name), 'tr', { numeric: true });
     }).forEach(r => {
       const ov = S.roomOv[r.key] || {};
       if (r.plan !== lastPlan && S.model.plans.length) {
         lastPlan = r.plan;
         const pl = S.model.plans.find(p => p.id === r.plan);
         const rs = res.rooms.filter(x => x.plan === r.plan && !x.off);
-        html += `<h3 class="plangrup">${escH(pl ? pl.name : 'Kat planı dışında')} <small>· ${rs.length} oda · ${fmt(rs.reduce((s2, x) => s2 + x.area, 0))} m²${pl && r.H ? ` · kat yüksekliği ${fmt(r.H)} m` : ''}</small></h3>`;
+        html += `<h3 class="plangrup">${escH(pl ? pl.name : 'Kat planı dışında')} <small>· ${odaSayim(rs)} · ${fmt(rs.reduce((s2, x) => s2 + x.area, 0))} m²${pl && r.H ? ` · kat yüksekliği ${fmt(r.H)} m` : ''}</small></h3>`;
       }
+      if (r.dar && r.plan !== darPlan) { darPlan = r.plan; html += '<h4 class="dargrup">Oda sayılmayan dar yerler (eni 85 cm\'den az)</h4>'; }
       const doors = r.doors.length ? `${r.doors.length} kapı` : 'kapı yok';
       const wins = r.wins.length ? `${r.wins.length} pencere` : 'pencere yok';
       html += `<div class="roomcard foy${r.off ? ' off' : ''}${S.sel === r.key ? ' sel' : ''}" data-key="${escH(r.key)}">
