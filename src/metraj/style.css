@@ -78,6 +78,13 @@ table.qty td.neg { color: var(--bad); }
 .planbar { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .plan { height: 520px; border: 1px solid var(--line); border-radius: var(--radius); background: #fbfcfd; overflow: hidden; touch-action: none; cursor: grab; position: relative; }
 .plan.drag { cursor: grabbing; }
+.plan.bakis svg > g:not(#bakIm) { display: none; }
+.projeSek { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.projeSek [role="tab"] { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 260px; min-height: 44px; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.projeSek [role="tab"] span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #57534a; font-size: 12px; }
+.projeSek [role="tab"][aria-selected="true"] { background: #161512; border-color: #161512; color: #fff; }
+.projeSek [role="tab"][aria-selected="true"] span { color: #e4dfd6; }
+.projeSek .hint { flex-basis: 100%; margin: 2px 0 0; }
 .plan svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .plan canvas.cizim { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .plan .room { fill-opacity: .28; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; }

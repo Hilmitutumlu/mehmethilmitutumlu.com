@@ -234,7 +234,7 @@
     const D = root.MetrajDanisman, out = []; st.es = []; if (!D || !D.katEsle) return out;
     for (const o of havuz[tur === 'mimari' ? 'statik' : 'mimari']) {
       const mim = tur === 'mimari' ? ben : o, sta = tur === 'mimari' ? o : ben, E = D.katEsle(mim.model, sta.model).eslik, iyi = h => h && (h.h.n >= 6 && h.h.oran >= 0.55 || h.h.n >= 4 && h.h.oran >= 0.9), kat = E.filter(e => iyi(e.ust) || iyi(e.sec)).length;
-      const blok = !!(mim.blok && sta.blok && mim.blok !== sta.blok), sec = kullan[o.id], kirisli = kirisVar(sta.model), q = { ad: o.ad, id: o.id, kat, kirisli, kiris: 0, kullan: kat > 0 && (sec === true || sec !== false && !blok), neden: !kat ? '' : sec === false ? 'kapali' : blok && sec !== true ? 'blok' : '', bloklar: blok ? [mim.blok, sta.blok] : null };
+      const blok = !!(mim.blok && sta.blok && mim.blok !== sta.blok), sec = kullan[o.id], kirisli = kirisVar(sta.model), q = { ad: o.ad, id: o.id, kat, kirisli, kiris: 0, kullan: kat > 0 && (sec === true || sec !== false && !blok), yer: kat ? E.filter(e => e.mp && (iyi(e.sec) || iyi(e.ust))).map(e => { const P = (mim.model.plans || []).find(p => p.id === e.mp.id), h = q => iyi(q) ? { ad: String(q.p.name).split('\n')[0], dx: q.h.dx, dy: q.h.dy, kutu: q.p.box ? { x0: q.p.box.x0, y0: q.p.box.y0, x1: q.p.box.x1, y1: q.p.box.y1 } : null } : null; return P && P.bbox ? { kat: P.name, kutu: P.bbox, sec: h(e.sec), ust: h(e.ust) } : null; }).filter(Boolean) : null, neden: !kat ? '' : sec === false ? 'kapali' : blok && sec !== true ? 'blok' : '', bloklar: blok ? [mim.blok, sta.blok] : null };
       out.push(q); if (q.kullan) st.es.push(Object.assign({ eslik: E, kat }, o));
     }
     st.es.sort((a, b) => b.kat - a.kat); return out;
@@ -273,6 +273,9 @@
     const kural = {}; for (const b of bulgu) if (b.kural && !kural[b.kural]) { const k = D.kural(b.kural); kural[b.kural] = { durum: k.durum || '', madde: k.madde || '', kaynak: ((K || {}).kaynaklar || {})[k.kaynak] ? K.kaynaklar[k.kaynak].ad : '' }; }
     return { bulgu, kural, toplam: M ? M.toplam : [], statik, mimari: mim.ad, statikAd: sta ? sta.ad : '', capraz: X ? (tut ? X.es.filter(e => e.doseme || e.tavan).length : -1) : 0, sayim: Y && Y.asKat !== undefined ? { konut: Y.konut, kat: Y.asKat, asansor: Y.asansor, uyum: Y.uyum || [] } : null, ulke: K ? o.ulke : '', ulkeOzet: !!UV, sure: Date.now() - t0 };
   }
+
+  /** 3 boyutlu gezintide gösterilecek eşyalar: yalnız gezinti açılınca istenir, metraja girmez. */
+  function esya(o) { const D = root.MetrajDanisman, m = st.model; if (!D || !D.esyaListe || !m || !m.rooms || !m.prims) return []; try { return D.esyaListe(m, (o && o.roles) || (st.prep && st.prep.roles)); } catch (_) { return []; } }
 
   /** Sayfaya gönderilecek hafif model: şekil noktaları ve ham öğeler çıkarılır.
    *  Kalemler sütun sütun tipli dizilere çevrilir; yüz binlerce kalem sayfaya bir anda,
@@ -315,5 +318,5 @@
     return m;
   }
 
-  root.MetrajEngine = { kopya, open, tani, build, kirisBagla, danis, makeDraw, makeExtras, lite, liteTransfer, expandItems };
+  root.MetrajEngine = { kopya, open, tani, build, kirisBagla, danis, esya, makeDraw, makeExtras, lite, liteTransfer, expandItems };
 })(typeof self !== 'undefined' ? self : globalThis);

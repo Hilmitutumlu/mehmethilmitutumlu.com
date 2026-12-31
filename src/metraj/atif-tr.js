@@ -39,7 +39,7 @@
     'ad-esya': [{ k: 'mpde', m: 'uygulama projesi, planlar 9 ve 13', o: 'her mahalle adı ve numarası yazılır, sabit elemanları çizilir' }],
     'merdiven-kot': [{ k: 'mpde', m: 'uygulama projesi, planlar 18 ve 19', o: 'döşeme kotları ile merdivenin basamak adedi ve rıht yüksekliği yazılır' }, UYUM],
     'plan-kesit-kot': [{ k: 'mpde', m: 'uygulama projesi, kesitler 3 ve 4', o: 'bütün döşeme kotları ve kat yükseklikleri kesitte yazılır, paftalar birbirini tutar' }, P('madde 57, fıkra 3', 'bina kotları mimari projede gösterilir')],
-    'konsol-balkonsuz': [STATIK, UYUM], 'balkon-konsolsuz': [STATIK, UYUM], 'saft-kalipta-yok': [STATIK, UYUM], 'kolon-kapida': [STATIK, UYUM],
+    'konsol-balkonsuz': [STATIK, UYUM], 'konsol-sacak': [STATIK, UYUM], 'balkon-konsolsuz': [STATIK, UYUM], 'saft-kalipta-yok': [STATIK, UYUM], 'kolon-kapida': [STATIK, UYUM],
     'kiris-alti': [P('madde 39, fıkra 1, a bendi', 'kapı yüksekliği en az 2,10 m'), UYUM],
     'konsol-uzun': [{ k: 'isparta', m: 'konsol döşemeler', o: '2 m’yi geçen konsolun ucu kirişle dönülür' }],
     'konsol-ince': [{ k: 'ts500', m: 'madde 11.2.2', o: 'konsol döşeme kalınlığı serbest açıklığın 1/12’sinden az olamaz' }]

@@ -50,6 +50,8 @@ self.onmessage = async ev => {
       self.postMessage({ id: m.id, type: 'done', r }, MetrajEngine.liteTransfer(r));
     } else if (m.cmd === 'danis') {
       self.postMessage({ id: m.id, type: 'done', r: MetrajEngine.danis(m.o) });
+    } else if (m.cmd === 'esya') {
+      self.postMessage({ id: m.id, type: 'done', r: MetrajEngine.esya(m.o) });
     } else if (m.cmd === 'kopya') {
       if (!self.MetrajTemizle) importScripts('temiz-sozluk.js' + Q, 'temizle.js' + Q);
       const r = await MetrajEngine.kopya(m.req, () => {}, dwgConvert);

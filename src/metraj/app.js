@@ -150,7 +150,7 @@
   function topluCiz() {
     tazelenecek(false); turSecCiz();
     duyur('liste', { calisiyor: TOPLU.calisiyor, dosyalar: TOPLU.liste.filter(k => !k.is).map(k => ({ id: k.id, ad: k.ad, alan: k.alan || '', durum: k.durum, tur: k.durum === 'tamam' ? k.tur : '', turAd: k.durum === 'tamam' ? k.turAd : '', uyusmaz: k.uyusmaz || '', ozet: k.durum !== 'tamam' ? '' : k.mode === 'kalip' || (!k.oda && k.kalip) ? k.kalip + ' kalıp ve temel planı' : k.mode === 'tesisat' ? k.kalem + ' kalem' : k.oda ? k.oda + ' oda, ' + k.kat + ' kat planı' : '' })) });
-    const kart = $('#topluKart'); if (!kart) return; const L = TOPLU.liste;
+    projeSekCiz(); const kart = $('#topluKart'); if (!kart) return; const L = TOPLU.liste;
     kart.classList.toggle('hidden', L.length < 2);
     if (L.length < 2) return;
     // aynı bina: adı ya da parseli aynı olanlar ve kolonları birbirine oturanlar tek başlık altında
@@ -263,6 +263,7 @@
       if (cmd === 'tani') { prog({ stage: 'read', pct: 0 }); await tick(); return E.tani(data.req, prog, async b => { prog({ stage: 'dwg' }); await tick(); return dwgToDxf(b); }); }
       if (cmd === 'build') { prog({ stage: 'build', step: 0, of: 8 }); await tick(); return E.build(data.opts, prog); }
       if (cmd === 'danis') { await tick(); return E.danis(data.o); }
+      if (cmd === 'esya') { await tick(); return E.esya(data.o); }
       if (cmd === 'kopya') { await tick(); return E.kopya(data.req, prog, async b => dwgToDxf(b)); }
       throw new Error('Bilinmeyen komut');
     }
@@ -272,7 +273,7 @@
       const err = new Error('İptal edildi.'); err.code = 'CANCEL';
       pend.forEach(p => p.rej(err)); pend.clear();
     }
-    return { nesil: () => nesil, tani: (req, onp) => call('tani', { req }, onp), open: (req, onp) => call('open', { req }, onp), build: (opts, onp) => call('build', { opts }, onp), danis: o => call('danis', { o }), kopya: req => call('kopya', { req }), cancel, usesWorker: () => !!worker() };
+    return { nesil: () => nesil, tani: (req, onp) => call('tani', { req }, onp), open: (req, onp) => call('open', { req }, onp), build: (opts, onp) => call('build', { opts }, onp), danis: o => call('danis', { o }), esya: o => call('esya', { o }), kopya: req => call('kopya', { req }), cancel, usesWorker: () => !!worker() };
   })();
 
   // meşgul göstergesi
@@ -426,7 +427,7 @@
 
   async function openInput(req0) {
     const req = Object.assign({}, req0, { ulke: req0.ulke || S.ulkeSecili || 'tr' });
-    const name = req.name, size = req.size; $('#ulkeUyari').classList.add('hidden');
+    const name = req.name, size = req.size; $('#ulkeUyari').classList.add('hidden'); cizimSakla(); bakKapat();
     // bu dosyada birimi kullanıcı elle seçmişse çizim baştan o birimle okunur (başka ölçekteki paftalar da ona göre düzeltilir)
     if (req0.birim === undefined && !req.pdf) { try { const v = JSON.parse(localStorage.getItem(LS + 'f.' + name + '.' + size) || 'null'); if (v && v.birimElle && v.unit) req.birim = v.unit; } catch (_) { /* yok say */ } }
     msg('');
@@ -1000,13 +1001,15 @@
   const GEZ = { acik: null, dosya: '', zaman: 0 };
   function gezSahne() {
     const ad = new Map(((S.res && S.res.rooms) || []).map(r => [r.key, r])), D = S.draw;
-    return MetrajGez.sahne(MetrajGez.veri(S.model, { draw: D ? { ox: D.ox, oy: D.oy, k: kU(), layers: D.layers.filter(L => S.roles[L.layer] !== 'ignore_all') } : null, kapiH: S.doorH, penH: S.winH, catiEgim: S.catiEgim, fmt, ad: r => (ad.get(r.key) || {}).name || r.autoName, h: r => (ad.get(r.key) || {}).h || 0 }));
+    return MetrajGez.sahne(MetrajGez.veri(S.model, { draw: D ? { ox: D.ox, oy: D.oy, k: kU(), layers: D.layers.filter(L => S.roles[L.layer] !== 'ignore_all') } : null, kapiH: S.doorH, penH: S.winH, catiEgim: S.catiEgim, katH: id => { const p = (S.model.plans || []).find(p => p.id === id); return (S.planOv[id] && S.planOv[id].H) || (p && p.H) || S.H; }, fmt, ad: r => (ad.get(r.key) || {}).name || r.autoName, h: r => (ad.get(r.key) || {}).h || 0 }));
   }
+  /** Çizimdeki dolap, lavabo, yatak gibi eşyalar: gezinti ilk açıldığında bir kez istenir. */
+  function gezEsya() { const m = S.model; if (!m) return Promise.resolve([]); if (!m._esya) m._esya = ENG.esya({ roles: S.roles }).catch(() => { m._esya = null; return []; }); return m._esya; }
   function gezKur(tam) {
     const durum = GEZ.acik && GEZ.dosya === S.fileName ? GEZ.acik.durum() : null; if (GEZ.acik) { GEZ.acik.kapat(); GEZ.acik = null; }
     let sah = []; try { sah = gezSahne(); } catch (e) { console.error(e); } if (!sah.length) { $('#gez').innerHTML = '<p class="hint">Bu çizimde gezilecek oda bulunamadı.</p>'; return; }
     const metraj = () => { const E = [], K = S.res.kalip, T = S.res.tesisat; if (K && K.totals) K.totals.forEach(t => { if (t.beton > 0) E.push({ grup: 'Kalıp planı', ad: t.tip + ' betonu', birim: 'm³', v: t.beton }); }); if (T) T.satir.filter(s => s.tanim).slice(0, 60).forEach(s => E.push({ grup: 'Mekanik ve elektrik', ad: s.ad, birim: s.birim === 'adet' ? 'adet' : 'mtül', v: s.birim === 'adet' ? tesMiktar(s) : s.toplam || 0 })); return MetrajGez.kalemler(S.model, S.res, { doorH: S.doorH, winH: S.winH, fayansH: S.fayansH || 0, cm: cmT, cati: S.res.cati ? catiTopla(S.res.cati.planlar.filter(c => !c.doubt)) : [], ek: E, yuzey: S.duzelt ? S.duzelt.yuzey : [] }); };
-    GEZ.acik = MetrajGez.kur($('#gez'), sah, { fmt, metraj, fiyat: gezFiyat, tam: v => fmt(Math.round(v), 0), esc: escH, t: x => (window.MetrajDil ? MetrajDil.t(x) : x), kat: durum ? durum.kat : -1, goz: durum, duzelt: duzeltApi, dzAy: durum ? durum.dzAy : null }); GEZ.dosya = S.fileName; $('#gezAc').textContent = 'Kapat'; if (durum && durum.duz) { const yer = $('#gez .gez-sahne'); if (yer) yer.focus({ preventScroll: true }); } if (durum && durum.kip === 'kus') GEZ.acik.kipSec('kus', durum.tum); if (tam || (durum && durum.tam)) GEZ.acik.tam(true); duyur('degisti');
+    GEZ.acik = MetrajGez.kur($('#gez'), sah, { fmt, metraj, fiyat: gezFiyat, tam: v => fmt(Math.round(v), 0), esc: escH, t: x => (window.MetrajDil ? MetrajDil.t(x) : x), kat: durum ? durum.kat : -1, goz: durum, duzelt: duzeltApi, dzAy: durum ? durum.dzAy : null, esya: gezEsya, esyaAc: durum ? durum.esya : null }); GEZ.dosya = S.fileName; $('#gezAc').textContent = 'Kapat'; if (durum && durum.duz) { const yer = $('#gez .gez-sahne'); if (yer) yer.focus({ preventScroll: true }); } if (durum && durum.kip === 'kus') GEZ.acik.kipSec('kus', durum.tum); if (tam || (durum && durum.tam)) GEZ.acik.tam(true); duyur('degisti');
   }
   /** 3 boyutlu listedeki kalemin parası: maliyet tablosundaki aynı satırdan. Kapı ve pencerede çizelge satırlarının, mahal listesine giden kalemlerde o kaplamaların toplamı bölünür. */
   let GF = null;
@@ -1135,10 +1138,48 @@
   function svgEl(tag, attrs) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
   const P = p => `${+p.x.toFixed(3)},${+(-p.y).toFixed(3)}`;
   const kU = () => C.UNITS[S.unit] || 1;
-  const layerCls = l => { const r = S.roles[l] || 'auto'; return (r === 'wall' || r === 'window' || r === 'door' || r === 'room') ? 'wall' : r === 'ignore' ? 'dim' : 'geo'; };
+  // ---- yüklenen projeler arasında yana geçiş: öbür projenin çizimine yalnız bakılır, açık projenin metrajı ve ölçümleri değişmez
+  const gC = () => S.bak ? S.bak.c : S, gk = () => S.bak ? S.bak.c.k : kU();
+  const CIZIM_SINIR = (navigator.deviceMemory && navigator.deviceMemory < 4) || /Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 60e6 : 220e6;
+  /** Açık dosyanın çizimi listedeki satırında kalır; bellek dolarsa en eski çizim bırakılır (sekmesi durur, basılınca dosya yeniden açılır). */
+  function cizimSakla() {
+    const k = S.kimlik && S.draw && TOPLU.liste.find(x => x.id === S.kimlik); if (!k) return; const b = S.draw.layers.reduce((t, L) => t + L.segs.byteLength, 0) + ((S.extras && S.extras.texts) || []).length * 200;
+    k.cizim = { draw: S.draw, extras: S.extras, roles: S.roles, k: kU(), b, no: ++TOPLU.cizNo || (TOPLU.cizNo = 1) }; const L = TOPLU.liste.filter(x => x.cizim && x !== k).sort((p, q) => p.cizim.no - q.cizim.no); let t = L.reduce((a, x) => a + x.cizim.b, b); for (const x of L) { if (t <= CIZIM_SINIR) break; t -= x.cizim.b; x.cizim = null; }
+  }
+  /** Bir projedeki noktanın öbür projedeki yeri: mimari ile statik kolonlarından üst üste oturmuşsa bilinir. ust: katın döşemesi yerine tavanındaki kalıp planı. */
+  function yerEsle(a, b, p, ust, kat) {
+    const m = mimariMi(a) ? a : mimariMi(b) ? b : null, s = m === a ? b : a; if (!m || !s || !statikMi(s)) return null; const q = (m.okuma > s.okuma ? m : s), o = q === m ? s : m, L = [q, o].map(x => ((x.iliski || []).find(e => e.id === (x === m ? s : m).id) || {}).yer).find(y => y && y.length); if (!L) return null;
+    const ic = (k, p, d) => k && p.x > k.x0 - d && p.x < k.x1 + d && p.y > k.y0 - d && p.y < k.y1 + d;
+    if (a === m) { const e = L.find(e => ic(e.kutu, p, 3)); if (!e) return null; const h = (ust ? e.ust || e.sec : e.sec || e.ust); return { x: p.x + h.dx, y: p.y + h.dy, kat: e.kat, plan: h.ad, iki: !!(e.sec && e.ust), ust: h === e.ust }; }
+    const son = []; for (const e of L) for (const h of [e.sec, e.ust]) if (h && ic(h.kutu, p, 3)) son.push({ x: p.x - h.dx, y: p.y - h.dy, kat: e.kat, plan: h.ad, iki: false }); return son.find(q => q.kat === kat) || son[0] || null;
+  }
+  const kisaAd = ad => String(ad).replace(/\.[a-z0-9]{2,4}$/i, '');
+  function projeSekCiz() {
+    const E = $('#projeSek'); if (!E) return; const L = TOPLU.liste.filter(k => !k.is && k.durum === 'tamam'), ben = L.find(k => k.id === S.kimlik), on = S.bak ? S.bak.id : S.kimlik; E.classList.toggle('hidden', L.length < 2 || !ben); if (L.length < 2 || !ben) { E.innerHTML = ''; return; }
+    const e = S.bak && S.bak.es;
+    E.innerHTML = L.slice().sort((a, b) => a.no - b.no).map(k => `<button type="button" role="tab" aria-selected="${k.id === on}" tabindex="${k.id === on ? 0 : -1}" data-sek="${k.no}" title="${escH(k.ad)}"><b>${escH(k.turAd || 'Proje')}</b><span data-cevirme>${escH(kisaAd(k.ad))}</span></button>`).join('')
+      + (S.bak ? `<p class="hint">${e ? `<span>İki projede aynı yer gösteriliyor:</span> <b data-cevirme>${escH(e.kat)} ↔ ${escH(e.plan)}</b>. ` : ''}<span>Bu projeye yalnız bakıyorsunuz; ölçüm ve metraj açık olan projede kalır.</span>${e && e.iki ? ` <button type="button" class="linklike" id="sekUst">${e.ust ? 'Bu katın döşemesini göster' : 'Bu katın tavanını göster'}</button>` : ''} <button type="button" class="linklike" id="sekAc">Bu projeyi aç</button></p>` : '');
+    E.querySelectorAll('[data-sek]').forEach(b => { b.onclick = () => sekSec(L.find(k => k.no === +b.dataset.sek)); b.onkeydown = ev => { const y = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (!y) return; ev.preventDefault(); const T = [...E.querySelectorAll('[data-sek]')], n = T[(T.indexOf(b) + y + T.length) % T.length].dataset.sek; sekSec(L.find(k => k.no === +n)); const f = E.querySelector(`[data-sek="${n}"]`); if (f) f.focus(); }; });
+    const u = $('#sekUst'); if (u) u.onclick = () => sekSec(L.find(k => k.id === S.bak.id), !e.ust); const a = $('#sekAc'); if (a) a.onclick = () => { const k = L.find(k => k.id === S.bak.id); if (k) ac(k); };
+  }
+  /** Plan ekranında başka bir projeye geçer. Bakılan yer ve yakınlık korunur: iki proje oturuyorsa aynı köşe açılır. */
+  function sekSec(k, ust) {
+    if (!k) return; const L = TOPLU.liste, ben = L.find(x => x.id === S.kimlik), onceki = S.bak ? L.find(x => x.id === S.bak.id) : ben; if (!ben || (k === onceki && ust === undefined)) return; if (k !== ben && !k.cizim) { if (!TOPLU.calisiyor) ac(k); return; }
+    cizimSakla(); const v = S.view, orta = v && { x: v.cx, y: -v.cy }, kat = S.bak && S.bak.es ? S.bak.es.kat : ''; let es = null, yeni = null; if (ust !== undefined && S.bak && S.bak.ilk) { es = yerEsle(ben, k, S.bak.ilk, ust); if (es) yeni = { cx: es.x, cy: -es.y, s: v.s }; } else if (orta && onceki && onceki !== k) { es = yerEsle(onceki, k, orta, false, kat); if (es) yeni = { cx: es.x, cy: -es.y, s: v.s }; }
+    if (k === ben) { const g = S.bak ? S.bak.gor : null; S.bak = null; S.view = yeni || g; } else { const im = es && S.hl && S.hl.pts && onceki === ben ? S.hl.pts.slice(0, 200).map(p => yerEsle(ben, k, p, ust)).filter(q => q && q.plan === es.plan) : ust !== undefined && S.hl && S.hl.pts ? S.hl.pts.slice(0, 200).map(p => yerEsle(ben, k, p, ust)).filter(q => q && es && q.plan === es.plan) : [];
+      S.bak = { id: k.id, c: k.cizim, es, im, ilk: ust !== undefined && S.bak ? S.bak.ilk : onceki === ben ? orta : null, gor: S.bak ? S.bak.gor : v }; S.view = yeni; if (tool !== 'pan') setTool('pan'); }
+    bakUygula(); if (!S.view) fit(); applyView();
+  }
+  function bakUygula() {
+    cache = null; lastInteract = 0; planEl.classList.toggle('bakis', !!S.bak); $('#aracNot').classList.toggle('hidden', !!S.bak); document.querySelectorAll('[data-arac]').forEach(b => { b.disabled = !!S.bak && b.dataset.arac !== 'pan'; });
+    const svg = planEl.querySelector('svg'); if (svg) { let g = svg.querySelector('#bakIm'); if (!g) svg.appendChild(g = svgEl('g', { id: 'bakIm' })); g.innerHTML = ''; if (S.bak) S.bak.im.forEach(p => g.appendChild(svgEl('circle', { class: 'hl', cx: p.x, cy: -p.y, r: 1 }))); } projeSekCiz();
+  }
+  /** Açık projeye döner (metraj, ölçüm ya da uyarı planda bir yer gösterecekse). */
+  function bakKapat() { if (!S.bak) return; S.view = S.bak.gor; S.bak = null; bakUygula(); }
+  const layerCls = l => { const r = gC().roles[l] || 'auto'; return (r === 'wall' || r === 'window' || r === 'door' || r === 'room') ? 'wall' : r === 'ignore' ? 'dim' : 'geo'; };
 
   function renderPlan() {
-    const m = S.model;
+    bakKapat(); const m = S.model;
     planEl.innerHTML = '';
     const cv = document.createElement('canvas');
     cv.className = 'cizim';
@@ -1191,6 +1232,7 @@
     if (!S.view) fit();
     renderManualOnPlan();
     renderHighlight();
+    bakUygula();
     applyView();
   }
 
@@ -1199,7 +1241,8 @@
   function fit() {
     const m = S.model;
     let b = null;
-    if (m.rooms.length) {
+    if (S.bak) { const k = gk(), d = S.bak.c.draw.box; b = { x0: d.x0 * k, x1: d.x1 * k, y0: d.y0 * k, y1: d.y1 * k }; }
+    else if (m.rooms.length) {
       const xs = [], ys = [];
       m.rooms.forEach(r => { xs.push(r.bbox.x0, r.bbox.x1); ys.push(r.bbox.y0, r.bbox.y1); });
       b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
@@ -1219,7 +1262,7 @@
     svg.setAttribute('viewBox', `${cx - s * W / 2} ${cy - s * H / 2} ${s * W} ${s * H}`);
     const fs = s * 13;
     svg.querySelectorAll('.lbl').forEach(t => { t.style.fontSize = fs + 'px'; t.style.strokeWidth = fs * 0.25 + 'px'; t.querySelectorAll('tspan').forEach((x, i) => { if (i) x.setAttribute('dy', fs * 1.15); }); });
-    declutter(svg, fs);
+    if (!S.bak) declutter(svg, fs);
     svg.querySelectorAll('.mlbl').forEach(t => { t.style.fontSize = fs * 0.9 + 'px'; t.style.strokeWidth = fs * 0.22 + 'px'; });
     svg.querySelectorAll('circle.pt').forEach(c => c.setAttribute('r', s * 4));
     svg.querySelectorAll('circle.hl').forEach(c => c.setAttribute('r', s * 7));
@@ -1262,7 +1305,7 @@
   function scheduleDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; drawCanvas(); }); }
   function drawCanvas() {
     const cv = planEl.querySelector('canvas.cizim');
-    if (!cv || !S.draw || !S.view) return;
+    if (!cv || !gC().draw || !S.view) return;
     const { W, H } = planSize();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
@@ -1289,7 +1332,7 @@
     const ctx = cv.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
-    const { cx, cy, s } = S.view, k = kU(), D = S.draw;
+    const { cx, cy, s } = S.view, k = gk(), D = gC().draw;
     // ekran = a·x + bx , −a·y + by  (x, y: çizim biriminde, orijine göre)
     const a = k / s * dpr, bx = (D.ox * k - (cx - s * W / 2)) / s * dpr, by = (-D.oy * k - (cy - s * H / 2)) / s * dpr;
     const showAll = $('#tumCizim').checked;
@@ -1332,9 +1375,9 @@
   // Çizimdeki yazılar ve ölçü rakamları (TEXT, MTEXT, ATTRIB, ölçü yazısı)
   const TXT_COL = { wall: '#1d2733', geo: '#3f4a55', dim: '#5b6b7b' };
   function drawTexts(ctx, a, bx, by, cw, ch, dpr, showAll) {
-    const T = S.extras && S.extras.texts;
+    const X = gC().extras, T = X && X.texts;
     if (!T || !T.length || !$('#yazilar').checked) return;
-    const D = S.draw, minPx = 3.2 * dpr, maxPx = 400 * dpr;
+    const D = gC().draw, minPx = 3.2 * dpr, maxPx = 400 * dpr;
     let drawn = 0;
     ctx.save();
     for (const t of T) {
@@ -1457,6 +1500,7 @@
   };
   let tool = 'pan', draft = null;
   function setTool(t) {
+    if (t !== 'pan') bakKapat();
     if (draft) finishDraft();
     tool = t;
     document.querySelectorAll('[data-arac]').forEach(b => b.classList.toggle('active', b.dataset.arac === t));
@@ -1632,7 +1676,7 @@
     return Array.from(g.values());
   }
   function zoomTo(pts) {
-    if (!pts || !pts.length) return;
+    if (!pts || !pts.length) return; bakKapat();
     const b = C.bbox(pts), { W, H } = planSize();
     const w = Math.max(b.x1 - b.x0, 2), h = Math.max(b.y1 - b.y0, 2);
     S.view = { cx: (b.x0 + b.x1) / 2, cy: -(b.y0 + b.y1) / 2, s: Math.max(w / W, h / H) * 1.6 };
@@ -1689,7 +1733,7 @@
     }
     if (touches.size > 2) return;
     // telefonda "Kaydır" aracındayken noktalar yanlışlıkla kaymasın: orada yalnız fareyle
-    if (!draft && tool !== 'count' && (tool !== 'pan' || e.pointerType === 'mouse')) {
+    if (!S.bak && !draft && tool !== 'count' && (tool !== 'pan' || e.pointerType === 'mouse')) {
       const h = nearManualPt(e);
       if (h) { ptDrag = Object.assign(h, { orig: h.m.pts[h.i], moved: false }); planEl.classList.add('drag'); return; }
     }
@@ -2968,7 +3012,7 @@
       // satırın piyasa birim fiyatı, katsayı sayfasındaki hücrelerden: Σ poz payı × katsayı
       const kat_ = r => { const D = FT(), pay = new Map(); let sbt = 0; for (const [k, c] of r.fd.liste) { const g = D.PIYASA.find(q => (r.fd.cins === 'celik' ? q.k === 'celikkapi' : r.fd.cins === 'alu' ? q.k === 'alu' : q.poz.some(e => k === e || (e.endsWith('.') && k.startsWith(e))))), t = D.P[k][0] * c * r.cev; if (!g) sbt += t; else pay.set(g.k, (pay.get(g.k) || 0) + t * D.piyasaKat(g.seri, D.BU_AY)); } return { pay, sbt }; };
       const PG = ort ? katsayiGrup(C2) : [], pkR = k => 2 + PG.findIndex(g => g.k === k);
-      const piyF = r => { if (r.piyYok || r.elle || !r.fd) return null; const { pay, sbt } = kat_(r), a = [...pay].map(([k, t]) => `${Math.round(t * 1e4) / 1e4}*'Piyasa katsayıları'!$B$${pkR(k)}`); if (sbt) a.push(String(Math.round(sbt * 1e4) / 1e4)); return `ROUND(${a.join('+')},2)`; };
+      const piyF = r => { if (r.piyYok || r.elle || !r.fd) return null; const { pay, sbt } = kat_(r), a = [...pay].map(([k, t]) => `${Math.round(t * 1e6) / 1e6}*'Piyasa katsayıları'!$B$${pkR(k)}`); if (sbt) a.push(String(Math.round(sbt * 1e6) / 1e6)); return `ROUND(${a.join('+')},2)`; };
       mal.push([{ v: 'Poz no', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: `${ort ? 'Poz birim fiyatı' : 'Birim fiyat'}${para()}`, s: 'h' }, { v: `${ort ? 'Poz tutarı' : 'Tutar'}${para()}`, s: 'h' }].concat(ort ? [{ v: `Beklenen piyasa birim fiyatı${para()}`, s: 'h' }, { v: `Beklenen piyasa tutarı${para()}`, s: 'h' }] : [], [{ v: 'Pursantaj %', s: 'h' }]).concat(ort ? [{ v: 'İşçilik payı %', s: 'h' }, { v: 'Kâr eklensin mi (1 evet, 0 içinde)', s: 'h' }, { v: 'Fiyatın kaynağı', s: 'h' }, { v: 'İş grubu', s: 'h' }] : []));
       const r0 = 2, rN = r0 + C2.rows.length - 1, rT = rN + 2, rK = rT + 1, rG = rK + 1;
       C2.rows.forEach((r, i) => {
@@ -3028,7 +3072,7 @@
         if (pay.length) { const p0 = pay[0][0], p1 = pay[pay.length - 1][0]; for (const [R, q] of pay) but[R - 1][4] = { f: `SUM(E$${ilk}:E$${son})/(1-MIN(85,SUM(B$${p0}:B$${p1}))/100)*B${R}/100`, v: T * q.deger / 100, s: 'n' }; }
         for (const q of sat) { const R = but.length + 1, bf = Math.round(q.tutar / q.deger); ekle([q.ad, { v: q.deger, s: 'i' }, 'adet', { v: bf, s: 'i' }, { f: `B${R}*D${R}`, v: q.deger * bf, s: 'n' }]); }
         // piyasa sütunu: ölçülen işler fiyat sayfasından, taşıyıcı ve çatı poz tutarının piyasa oranıyla, öbürleri poz sütunuyla aynı
-        { const sira = B.satir.filter(q => q.k !== 'asansor').concat(sat); sira.forEach((q, i) => { const R = ilkR + i, e = but[R - 1][4], z = BP.satir.find(x => x.k === q.k), o = z && q.tutar > 0 ? z.tutar / q.tutar : 1; but[R - 1][5] = q.k === 'cizim' ? { f: `'Yaklaşık maliyet'!H${nM + 4}`, v: C2.genelP, s: 'n' } : Math.abs(o - 1) < 1e-6 ? { f: `E${R}`, v: e.v, s: 'n' } : { f: `E${R}*${Math.round(o * 1e4) / 1e4}`, v: e.v * Math.round(o * 1e4) / 1e4, s: 'n' }; }); }
+        { const sira = B.satir.filter(q => q.k !== 'asansor').concat(sat); sira.forEach((q, i) => { const R = ilkR + i, e = but[R - 1][4], z = BP.satir.find(x => x.k === q.k), o = z && q.tutar > 0 ? z.tutar / q.tutar : 1; but[R - 1][5] = q.k === 'cizim' ? { f: `'Yaklaşık maliyet'!H${nM + 4}`, v: C2.genelP, s: 'n' } : Math.abs(o - 1) < 1e-6 ? { f: `E${R}`, v: e.v, s: 'n' } : { f: `E${R}*${Math.round(o * 1e8) / 1e8}`, v: e.v * Math.round(o * 1e8) / 1e8, s: 'n' }; }); }
         const rS = but.length, binaP = but.slice(ilk - 1, rS).reduce((t, r) => t + (r[5] && r[5].v || 0), 0), bina = but.slice(ilk - 1, rS).reduce((t, r) => t + (r[4].v || 0), 0), rB = ekle([{ v: 'Binanın yapımı (KDV hariç)', s: 'b' }, '', '', '', { f: `SUM(E${ilk}:E${rS})`, v: bina, s: 'bt' }, { f: `SUM(F${ilk}:F${rS})`, v: binaP, s: 'bt' }]);
         ekle([{ v: 'm² başına, yalnız yapım (KDV hariç)', s: 'b' }, '', 'TL/m²', '', { f: `IF(B${rA}=0,0,E${rB}/B${rA})`, v: B.alan ? bina / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }, { f: `IF(B${rA}=0,0,F${rB}/B${rA})`, v: B.alan ? binaP / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }]);
         [['Bunun malzemesi, yaklaşık', B.malzeme], ['Bunun işçiliği, yaklaşık', B.iscilik], ['Bunun yüklenici kârı ve genel gideri', B.yuklenici]].forEach(([ad, v]) => { const R = but.length + 1, o = Math.round(1000 * v / B.bina) / 10; ekle([ad, { v: o, s: 'i' }, '%', '', { f: `E${rB}*B${R}/100`, v: bina * o / 100, s: 'n' }, '']); });
