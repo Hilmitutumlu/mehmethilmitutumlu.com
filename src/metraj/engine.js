@@ -203,7 +203,7 @@
   function build(opts, progress) {
     if (!st.prep) throw new Error('Önce bir çizim açın.');
     let k = 0;
-    const onStage = m => { const i = STAGES.findIndex(s => String(m).includes(s)); if (i >= 0) k = i + 1; progress({ stage: 'build', step: k, of: STAGES.length + 1 }); };
+    const onStage = m => { let i = -1; STAGES.forEach((s, j) => { if (String(m).includes(s) && (i < 0 || s.length > STAGES[i].length)) i = j; }); /* "açıklıkları odalara ata" ilk adım "açıklıklar"ı da içerir: en uzun eşleşme */ if (i >= 0) k = Math.max(k, i + 1); progress({ stage: 'build', step: k, of: STAGES.length + 1 }); };
     progress({ stage: 'build', step: 0, of: STAGES.length + 1 });
     const model = C.buildModel(st.doc, st.prep.fl, Object.assign({}, opts, { onStage }));
     model.unit = opts.unit; if (st.cv) st.cv.geri(model); // odanın çizimdeki özgün adı: yerelAd

@@ -359,11 +359,14 @@ input[type=search] { width: 100%; font: inherit; padding: 8px 10px; border: 1px 
 table.qty.butce input[type=text] { min-width: 0; width: 80px; text-align: right; }
 table.qty.butce tr.alt td { color: var(--muted); font-size: .92em; border-top: 0; }
 .fnot { color: var(--muted); }
+.butceIki { display: flex; flex-wrap: wrap; gap: 6px 34px; margin: 4px 0; } .butceIki .butceToplam b, .butceIki .butceToplam span { display: block; } .butceIki .piy b { color: var(--accent); }
+table.maliyet th.piy, table.maliyet td.piy { background: rgba(185, 58, 31, .05); } table.maliyet th { white-space: normal; vertical-align: bottom; } #piyasaKat { margin: 10px 0; } #piyasaKat summary { cursor: pointer; } #piyasaKat input { width: 70px; min-width: 0; text-align: right; } .dar { display: none; }
+@media (max-width: 700px) { .dar { display: block; } table.qty.butce { font-size: .88rem; } table.qty.butce th, table.qty.butce td { padding-left: 4px; padding-right: 4px; } }
 table.maliyet input.fiyat.ort { color: var(--muted); font-style: italic; }
 small.atif { color: var(--muted); } small.atif a { color: var(--accent); }
 /* dar ekranda fiyat tablosu: ad sütunu ve birim kutusu okunur kalsın, tablo yana kayar */
 table.maliyet td:nth-child(2) { min-width: 190px; } table.maliyet select { min-width: 74px; }
-@media (max-width: 700px) { table.maliyet input.poz { width: 92px; min-width: 92px; } table.maliyet input.fiyat { width: 92px; min-width: 92px; } #butceKutu { padding: 4px 10px 10px; } table.qty.butce input[type=text] { width: 62px; } table.qty.butce th { white-space: normal; } table.qty.butce td:first-child, table.qty.butce th:first-child { min-width: 130px; } }
+@media (max-width: 700px) { table.maliyet input.poz { width: 92px; min-width: 92px; } table.maliyet input.fiyat { width: 92px; min-width: 92px; } #butceKutu { padding: 4px 10px 10px; } table.qty.butce input[type=text] { width: 50px; } table.qty.butce th { white-space: normal; } table.qty.butce td:first-child, table.qty.butce th:first-child { min-width: 92px; } }
 p.hint.uyar { color: #b45309; }
 /* malzeme ihtiyaç listesi: küçük kutular, telefonda alınacak miktar ilk ekranda kalır */
 #malzemeKart table.qty input.kucuk { display: inline-block; width: 58px; min-width: 0; text-align: right; } #malzemeKart td.nw { white-space: nowrap; } #malzemeKart td.note { min-width: 0; }

@@ -1014,14 +1014,17 @@ dene(A, B, b1 - b0, e); }
     const W = opts.pencere, wx0 = W ? Math.max(mx, W.x0) : mx, wy0 = W ? Math.max(my, W.y0) : my, wx1 = W ? Math.max(wx0, Math.min(Mx, W.x1)) : Mx, wy1 = W ? Math.max(wy0, Math.min(My, W.y1)) : My;
     const CX = Math.floor(wx0 / cell), CY = Math.floor(wy0 / cell), NX = Math.floor(wx1 / cell) - CX + 1, NY = Math.floor(wy1 / cell) - CY + 1;
     const gozler = (q, is) => { if (W && (bx1[q] < wx0 || bx0[q] > wx1 || by1[q] < wy0 || by0[q] > wy1)) return; const x0 = Math.max(0, Math.floor(bx0[q] / cell) - CX), x1 = Math.min(NX - 1, Math.floor(bx1[q] / cell) - CX), y0 = Math.max(0, Math.floor(by0[q] / cell) - CY), y1 = Math.min(NY - 1, Math.floor(by1[q] / cell) - CY); for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) is(i, j, q); };
-    const splits = new Array(nS).fill(null), bol = (k, w) => { (splits[k] || (splits[k] = [0, 1])).push(w); };
+    const splits = new Array(nS).fill(null);
+    // opts.on: { n, K } ilk n çizgi aynı kalıp yalnız sona eklenenler değişerek yeniden aranıyorsa, o n çizginin kendi aralarındaki kesişimleri bir kez hesaplanıp K'da saklanır (kesişimler aşağıda sıralandığı için sonuç aynıdır)
+    const nT = opts.on ? opts.on.n : 0, KT = opts.on ? opts.on.K : null, hazirT = !!(KT && KT.sp), spT = KT ? KT.sp || (KT.sp = new Array(nT).fill(null)) : null; let hedef = splits; const bol = (k, w) => { (hedef[k] || (hedef[k] = [0, 1])).push(w); };
     const ciftler = (arr, p0, p1, ci, cj) => {
-      for (let u = p0; u < p1; u++) { const i = arr[u]; for (let v = u + 1; v < p1; v++) { const j = arr[v];
+      let ekB = p0; if (hazirT) { ekB = p1; while (ekB > p0 && arr[ekB - 1] >= nT) ekB--; if (ekB === p1) return; }
+      for (let u = p0; u < p1; u++) { const i = arr[u]; for (let v = u + 1 > ekB ? u + 1 : ekB; v < p1; v++) { const j = arr[v];
         let ox0 = bx0[i] > bx0[j] ? bx0[i] : bx0[j]; if (ox0 < wx0) ox0 = wx0; if (ox0 > bx1[i] || ox0 > bx1[j]) continue;
         let oy0 = by0[i] > by0[j] ? by0[i] : by0[j]; if (oy0 < wy0) oy0 = wy0; if (oy0 > by1[i] || oy0 > by1[j]) continue;
         // her çift yalnızca örtüşme kutusunun sol alt hücresinde işlenir
         if (Math.floor(ox0 / cell) !== ci || Math.floor(oy0 / cell) !== cj) continue;
-        intersect(segs[i], segs[j], i, j); } } };
+        hedef = j < nT ? spT : splits; intersect(segs[i], segs[j], i, j); } } };
     if (NX * NY <= 4e6) {
       const bas = havI('bas', NX * NY + 1).fill(0, 0, NX * NY + 1); let top = 0;
       { const say = (i, j) => { bas[i * NY + j + 1]++; top++; }; for (let q = 0; q < nS; q++) gozler(q, say); }
@@ -1058,6 +1061,7 @@ dene(A, B, b1 - b0, e); }
       const px = seg.a.x + w * dx - P.x, py = seg.a.y + w * dy - P.y;
       if (px * px + py * py <= tol * tol) bol(k, w);
     }
+    if (spT) for (let q = 0; q < nT; q++) if (spT[q]) splits[q] = splits[q] ? splits[q].concat(spT[q]) : spT[q].slice();
     // 2) köşe birleştirme: gözün anahtarı → o gözdeki köşeler (geliş sırasıyla), açık adresli tablo
     const verts = [], VX = Math.floor(mx / tol) - 128, VY = Math.floor(my / tol) - 128, KV = 67108864;
     let TB = 1024; while (TB < nS * 5) TB *= 2; let tk = havF('tk' + TB, TB).fill(-1), ti = havI('ti' + TB, TB), dolu = 0; const son = [], ard = [];
@@ -1873,8 +1877,8 @@ dene(A, B, b1 - b0, e); }
           const cell = Math.min(2, Math.max(0.25, lens[Math.floor(lens.length * 0.5)] || 1));
           // üç yorum: açıklıklar kapatılmadan, yalnızca pencere/kapı çizgisi olan açıklıklar kapatılarak, bütün karşılıklı duvar uçları kapatılarak.
           // Her oda adı için, kendi alan yazısına en yakın (yoksa başka oda adı içermeyen) yüzey seçilir.
-          const variants = [];
-          const addV = (extra, pri) => { const sg = extra.length ? segs.concat(extra.map(e => ({ a: e.a, b: e.b }))) : segs; variants.push({ pri, res: facesFromSegments(sg, { tol: 0.005, gap: 0.05, cell }) }); };
+          const variants = [], onSeg = {};
+          const addV = (extra, pri) => { const sg = extra.length ? segs.concat(extra.map(e => ({ a: e.a, b: e.b }))) : segs; variants.push({ pri, res: facesFromSegments(sg, { tol: 0.005, gap: 0.05, cell, on: { n: segs.length, K: onSeg } }) }); };
           addV(bridgesE, 0);
           if (bridgesAll.length > bridgesE.length) addV(bridgesAll, 1);
           if (bridgesE.length) addV([], 2);
@@ -2099,7 +2103,7 @@ dene(A, B, b1 - b0, e); }
               // farkın yeri belliyse (çamaşır makinesi nişi, kapı eşiği, köşedeki kolon) yüzey doğrudur: yazıya yaklaşsın diye başka çizgilerle kırpılmaz
               if (!force) { const sp = wq && snapPolygonToWalls(f.pts, wq, 0.05) || f.pts, nd = MEK.alanNedeni({ pts: sp, area: a0, perim: polyLen(sp, true), y: la, esya: ESYA.map(t => ({ p: t.p, ad: t.text })) }); if (nd && (nd.tur === 'esya' || (nd.l && nd.l.some(e => e.tur === 'esya')) || nd.tur === 'yuvarlama' || (nd.l && nd.l.length === 1 && /^(esik|kolon|kolonlar)$/.test(nd.tur)))) return null; }
               const b = bbox(f.pts), R = 1.2, box = { x0: b.x0 - R, x1: b.x1 + R, y0: b.y0 - R, y1: b.y1 + R };
-              const base2 = allK(box);
+              const base2 = allK(box), on2 = { n: base2.length, K: {} };
               
               const ok = g => g.area >= 0.8 && inside(g, t) && !hasShaft(g) && !labels.some(o => o !== t && !ayniAd(o, t) && inside(g, o)) &&
                 !others.some(o => inPoly(interiorPoint(g.pts), o.pts) || inPoly(interiorPoint(o.pts), g.pts));
@@ -2109,7 +2113,7 @@ dene(A, B, b1 - b0, e); }
               const auxL = auxK(box).filter(q => roleOf(q.L) !== 'door'), winL = winK(box); // kapı kanadı ve kasası oda sınırı değildir
               const both = auxL.concat(winL), layersHere = [...new Set(both.map(q => q.L))];
               const sets = [[winL, 'doğrama'], [auxL, 'yardımcı'], [both, 'yardımcı+doğrama']].concat(layersHere.length > 1 ? layersHere.map(Ln => [both.filter(q => q.L === Ln), Ln]) : []);
-              for (const [set, h] of sets) if (set.length && cizgiDeger(set, f.pts, 0.06)) tryRes(facesFromSegments(base2.concat(set), { tol: 0.005, gap: 0.05, cell: 0.5, pencere: box }), 'ince bölme/şaft çizgileri (' + h + ')');
+              for (const [set, h] of sets) if (set.length && cizgiDeger(set, f.pts, 0.06)) tryRes(facesFromSegments(base2.concat(set), { tol: 0.005, gap: 0.05, cell: 0.5, pencere: box, on: on2 }), 'ince bölme/şaft çizgileri (' + h + ')');
               if (la && (multi || a0 < la * 0.9)) {
                 const cand = [];
                 for (const th of thr) {
@@ -5994,9 +5998,14 @@ dene(A, B, b1 - b0, e); }
       if (kind !== 'kapi') return o.giydirme || o.camYuz || (o.h >= 2.8 && !(o.sill > 0.3)) ? 'camcephe' : o.icBolme ? 'cambolme' : ''; // döşemeden tavana cam da PVC pencere değildir
       const R = (o.rooms || []).map(k => adN.get(k)).filter(Boolean); if (o.camKapi) return 'camkapi';
       if (R.some(q => /YANGIN|KAZAN|TRAFO|SIGINAK|JENERATOR|TELEKOM|ENERJI ODA|ELEKTRIK (ODA|PANO)|ISI MERKEZ/.test(q.n))) return 'metal';
-      if (!(o.w >= 0.8)) return ''; const dis = R.some(q => q.giris), ev = R.some(evHol);
-      if (konut && o.w <= 1.3 && ev && (R.some(ortak) || dis || (R.length === 2 && R.some(q => /TERAS/.test(q.n))))) return 'celik';
-      return dis ? 'camkapi' : '';
+      if (R.some(q => /ASANSOR/.test(q.n) && !/HOL|MAK(?!INE ?DAIRESIZ)/.test(q.n))) return 'asansor'; // kat kapısı asansörle gelir
+      const dis = R.some(q => q.giris), ev = R.some(evHol), dam = q => /TERAS|BALKON|VERANDA/.test(q.n), hava = R.some(dam);
+      if (o.w >= 0.8 && konut && o.w <= 1.3 && ev && (R.some(ortak) || dis || (R.length === 2 && R.some(q => /TERAS/.test(q.n)) && !R.some(q => /SALON/.test(q.n))))) return 'celik';
+      // antreden dışarı açılan kapı evin giriş kapısıdır; çift kanatlısı 1,60 m'ye kadar olur. Kat holü olan binada dairenin girişi holdendir
+      if (o.w >= 0.9 && o.w <= 1.6 && konut && !katHol && R.length === 2 && (R.some(q => /TERAS/.test(q.n)) || adT.filter(n => /MUTFAK/.test(n)).length <= 2) && hava && R.some(q => !dam(q) && /ANTRE|VESTIYER|RUZGARLIK|^GIRIS/.test(q.n))) return 'celik';
+      if (o.w >= 0.8 && dis) return 'camkapi';
+      if (o.w >= 0.6 && hava) return 'balkon';
+      return o.w > 1.35 && o.w <= 2.4 && R.length === 2 && !/^P/i.test(o.code || '') ? 'cift' : ''; // iki yanı da bina içi: çift kanatlı iç kapı
     };
     const dogramaOf = (t, kind) => {
       if (!t || !t.set) return [];

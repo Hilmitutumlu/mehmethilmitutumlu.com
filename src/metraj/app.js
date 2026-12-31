@@ -279,7 +279,11 @@
   const busyEl = $('#mesgul');
   const STAGE_TXT = { read: 'Dosya okunuyor', parse: 'Çizim çözümleniyor', prepare: 'Katmanlar hazırlanıyor', draw: 'Plan çizimi hazırlanıyor', dwglib: 'DWG okuyucu yükleniyor (ilk seferde yaklaşık 8 MB)', dwg: 'DWG çözülüyor', dwglib2: 'İkinci DWG okuyucu yükleniyor (ilk seferde yaklaşık 1,3 MB)', dwg2: 'DWG ikinci okuyucuyla çözülüyor', pdflib: 'PDF okuyucu yükleniyor (ilk seferde yaklaşık 2 MB)', pdf: 'PDF çizgileri ölçeğe göre çevriliyor', build: 'Odalar ve kalemler çıkarılıyor', tur: 'Projenin türü bulunuyor' };
   // kalan süre: aşama başladığından beri geçen süre ve yüzdeye göre; yüzde yoksa geçen süre
-  const BZ = { stage: null, t0: 0, last: null, timer: null, size: 0, all0: 0, pc: null, on: '' };
+  const BZ = { stage: null, t0: 0, last: null, timer: null, size: 0, all0: 0, pc: null, on: '', gizli: 0, gz0: 0, tik: 0, kilit: null };
+  // telefon başka uygulama öndeyken sayfayı yavaşlatır ya da durdurur: bu süre "geçti" sayılmaz, ayrı yazılır; hesap sürerken ekranın kapanması da istenmez
+  const bzAtla = ms => { if (ms > 0 && BZ.all0) { BZ.all0 += ms; BZ.t0 += ms; BZ.gizli += ms; } };
+  async function kilitAl() { try { if (!navigator.wakeLock || BZ.kilit || document.visibilityState !== 'visible') return; const k = await navigator.wakeLock.request('screen'); if (!BZ.all0) { k.release(); return; } BZ.kilit = k; k.addEventListener('release', () => { if (BZ.kilit === k) BZ.kilit = null; }); } catch (_) { /* pil tasarrufunda ya da eski tarayıcıda verilmez */ } }
+  document.addEventListener('visibilitychange', () => { if (!BZ.all0) return; const z = performance.now(); if (document.visibilityState === 'hidden') BZ.gz0 = z; else { if (BZ.gz0) bzAtla(z - BZ.gz0); BZ.gz0 = 0; BZ.tik = z; kilitAl(); } });
   const sure = sn => sn < 60 ? `${Math.max(1, Math.round(sn))} sn` : `${Math.floor(sn / 60)} dk ${String(Math.round(sn % 60)).padStart(2, '0')} sn`;
   function busyText(p) {
     let t = STAGE_TXT[p.stage] || 'Hesaplanıyor', pct = null;
@@ -291,6 +295,8 @@
     if (p.stage === 'read' && BZ.size > 5e6 && pct !== null) parts.push(`${(BZ.size * pct / 100 / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} / ${(BZ.size / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} MB`);
     if ((p.stage === 'read' || p.stage === 'parse') && pct !== null && pct >= 3 && pct < 100 && el > 1.5) parts.push(`kalan yaklaşık ${sure(el * (100 - pct) / pct)}`);
     else if (all > 3) parts.push(`${sure(all)} geçti`);
+    if (BZ.gizli > 5000) parts.push(`sayfa ${sure(BZ.gizli / 1000)} arka planda kaldı`);
+    if (p.stage === 'build' && all > 8 && window.matchMedia && matchMedia('(pointer: coarse)').matches) parts.push('bitene kadar bu sayfada kalın');
     if (p.stage === 'build' && all > 20) parts.push('hesap yarıda kesilmez, bitince eksiksiz sonuç çıkar');
     return { t: (BZ.on ? BZ.on + ' · ' : '') + t + (parts.length ? ' · ' + parts.join(' · ') : '') + '…', pct };
   }
@@ -325,10 +331,10 @@
     if (!busyEl) return;
     if (on === busyEl.classList.contains('hidden')) bekle(on);
     busyEl.classList.toggle('hidden', !on);
-    if (!on) { clearInterval(BZ.timer); BZ.timer = null; BZ.stage = null; BZ.all0 = 0; return; }
+    if (!on) { clearInterval(BZ.timer); BZ.timer = null; BZ.stage = null; BZ.all0 = 0; BZ.gizli = 0; BZ.gz0 = 0; if (BZ.kilit) { const k = BZ.kilit; BZ.kilit = null; k.release().catch(() => { /* zaten bırakılmış */ }); } return; }
     if (!p) return;
     const now = performance.now();
-    if (!BZ.all0) BZ.all0 = now;
+    if (!BZ.all0) { BZ.all0 = now; BZ.gizli = 0; BZ.tik = now; kilitAl(); }
     const pc = p.pct !== undefined ? p.pct : (p.of ? p.step / p.of * 100 : null);
     if (p.stage !== BZ.stage || (pc !== null && BZ.pc !== null && pc < BZ.pc - 5)) { BZ.stage = p.stage; BZ.t0 = now; }
     BZ.pc = pc;
@@ -338,7 +344,7 @@
     busyEl.querySelector('i').style.width = (pct !== null ? pct : 30) + '%';
     busyEl.classList.toggle('belirsiz', pct === null);
     { const n = ADIM[p.stage]; document.querySelectorAll('#bekleAdim li').forEach((li, i) => { li.classList.toggle('bitti', i < n); li.classList.toggle('simdi', i === n); }); }
-    if (!BZ.timer) BZ.timer = setInterval(() => { if (BZ.last && !busyEl.classList.contains('hidden')) busyEl.querySelector('span').textContent = busyText(BZ.last).t; }, 1000);
+    if (!BZ.timer) BZ.timer = setInterval(() => { const z = performance.now(); if (!BZ.gz0 && z - BZ.tik > 10000) bzAtla(z - BZ.tik - 1000); /* görünürken de telefon sayfayı dondurmuş */ BZ.tik = z; if (BZ.last && !busyEl.classList.contains('hidden')) busyEl.querySelector('span').textContent = busyText(BZ.last).t; }, 1000);
   }
   document.addEventListener('metraj:mesgul', e => busy(!!e.detail, e.detail)); // yalnız önizleme: bekleme ekranını dosyasız gösterir (onizleme.js)
   if (busyEl) busyEl.querySelector('button').addEventListener('click', () => { TOPLU.dur = true; ENG.cancel(); busy(false); bekleKapat(); msg('İşlem iptal edildi.', 'err'); });
@@ -2226,7 +2232,7 @@
   }
   $('#catiEgim').addEventListener('change', () => { const t = $('#catiEgim').value.trim(), v = parseNum(t); if (!t) S.catiEgim = undefined; else if (v >= 0 && v <= 200) S.catiEgim = v / 100; save(); recompute(); });
 
-  const dogTur = k => k === 'kapi' ? 'Kapı' : 'Pencere', DOGCINS = { camcephe: 'cam cephe', cambolme: 'cam bölme', camkapi: 'camlı giriş kapısı', metal: 'metal kapı', celik: 'çelik kapı' }, dogCins = e => e.cins && yurtici(S.ulke) ? ' (' + DOGCINS[e.cins] + ')' : '';
+  const dogTur = k => k === 'kapi' ? 'Kapı' : 'Pencere', DOGCINS = { camcephe: 'cam cephe', cambolme: 'cam bölme', camkapi: 'camlı giriş kapısı', metal: 'metal kapı', celik: 'çelik kapı', cift: 'çift kanatlı iç kapı', balkon: 'camlı balkon kapısı', asansor: 'asansör kapısı' }, dogCins = e => e.cins && yurtici(S.ulke) ? ' (' + DOGCINS[e.cins] + ')' : '';
   function dogKat(e) { return e.plans.map(([n, c]) => (n || 'plan dışı') + ': ' + c).join(' · '); }
   function dogSum(list) { return list.reduce((a, e) => ({ adet: a.adet + e.adet, alan: a.alan + e.alan, boy: a.boy + e.boy }), { adet: 0, alan: 0, boy: 0 }); }
   function renderDograma() {
@@ -2416,7 +2422,7 @@
     if (res.walls) res.walls.totals.filter(t => !t.doubt).forEach(t => add('Duvar örgüsü', 'Duvar örgüsü ' + cmT(t.t) + (t.mat ? ' ' + t.mat.toLocaleLowerCase('tr') : ''), [['m²', t.net], ['mtül', t.len]], null, { t: t.t, mat: t.mat }));
     if (res.facade && res.facade.net > 0.005) add('Dış cephe', 'Dış cephe (sıva, boya ya da mantolama)', [['m²', res.facade.net], ['mtül', res.facade.perim]]);
     if (res.cati) catiTopla(res.cati.planlar.filter(c => !c.doubt)).forEach(r => add('Çatı', r.kalem, [[r.birim, r.v]]));
-    if (res.dograma) ['pencere', 'kapi'].forEach(k => res.dograma[k].forEach(e => add('Doğrama', dogTur(k) + ' ' + (e.yerel || e.code || 'etiketsiz') + ' ' + fmt(e.w) + '×' + fmt(e.h) + dogCins(e), [['adet', e.adet], ['m²', e.alan], ['mtül', e.boy]], null, { kod: e.code || '', en: e.w, boy: e.h, cins: e.cins })));
+    if (res.dograma) ['pencere', 'kapi'].forEach(k => res.dograma[k].forEach(e => { const ad = dogTur(k) + ' ' + (e.yerel || e.code || 'etiketsiz') + ' ' + fmt(e.w) + '×' + fmt(e.h); add('Doğrama', ad + dogCins(e), [['adet', e.adet], ['m²', e.alan], ['mtül', e.boy]], null, { kod: e.code || '', en: e.w, boy: e.h, cins: e.cins, adet: e.adet, eski: /^(cift|balkon|asansor)$/.test(e.cins || '') ? 'Doğrama|' + ad : '' }); }));
     if (res.mahal) MAHAL_TUR.forEach(([k, tur, birim]) => res.mahal[k].forEach(e => add('Mahal listesi', mahalKalem(k, tur, e.tip), [[birim, birim === 'mtül' ? e.mtul : e.m2]], tur + ' ' + e.tip, { tur: k, tip: finAdi(k, e.tip) || e.tip })));
     manualGroups().forEach(g => add('Elle ölçüm', g.ad, [[g.birim, g.v]]));
     (S.blockRows || []).filter(o => S.blokMal[o.n]).forEach(o => add('Blok sayımı', o.n, [['adet', o.pts.length]]));
@@ -2436,21 +2442,25 @@
     const Z = window.MetrajMalzeme, sn = Z && S.extras && S.extras.texts && res.kalip ? Z.sinif(S.extras.texts.map(t => t.s)).beton[0] : null, beton = sn ? { poz: Z.betonPoz(sn[0]), ad: Z.tamAd(sn[0]) } : null;
     return { zemin, mahal, H: S.H, beton };
   }
+  const PKEY = LS + 'piyasakat', piyasaKatsayi = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (_) { return {}; } };
   function costCalc() {
-    const D = ortAcik() ? FT() : null, bag = D && S.res ? fiyatBaglam() : null;
+    const PK = piyasaKatsayi(), D = ortAcik() ? FT() : null, bag = D && S.res ? fiyatBaglam() : null;
     const F = fiyatlar(), rows = costItems().map(it => {
-      const f = F[it.key] || {}, elle = f.fiyat > 0 || f.sifir === true, d = D ? D.fiyat(it, bag) : null, dop = d && !d.yok ? it.ops.find(o => o[0] === d.birim) : null;
+      const f = F[it.key] || (it.eski && F[it.eski]) || {}, elle = f.fiyat > 0 || f.sifir === true, d = D ? D.fiyat(it, bag) : null, dop = d && !d.yok ? it.ops.find(o => o[0] === d.birim) : null;
       const op = it.ops.find(o => o[0] === f.birim) || dop || it.ops[0];
       // ortalama fiyat kendi biriminde bellidir; kullanıcı başka birim seçerse tutar aynı kalacak biçimde çevrilir
       const ort = dop ? d.fiyat * (op === dop ? 1 : dop[1] / op[1]) : 0, fiyat = f.sifir === true ? 0 : elle ? f.fiyat : ort, tutar = op[1] * fiyat;
-      return Object.assign(it, { poz: f.poz || (dop && !elle ? d.poz : ''), birim: op[0], miktar: op[1], fiyat, tutar, elle, ort, ortAd: dop ? d.ad : '', tahmin: !!(d && d.tahmin), yok: d && d.yok ? d.yok : '', iscPay: dop ? d.isc : null });
+      // beklenen piyasa fiyatı: poz fiyatı × işin katsayısı; kendi fiyatınız yazılıysa iki sütunda da o durur
+      const py = dop && !elle ? D.piyasa(d, PK) : null, piy = elle ? fiyat : dop ? (py ? py.fiyat : d.fiyat) * (op === dop ? 1 : dop[1] / op[1]) : 0;
+      return Object.assign(it, { piy, piyT: op[1] * piy, piyYok: !!(dop && !elle && !py), piyTah: !!(py && py.tahmin), piyG: py ? py.gruplar : [], fd: dop && !elle ? d : null, piyIsc: py ? py.isc : dop ? d.isc : null, cev: dop && op !== dop ? dop[1] / op[1] : 1, poz: f.poz || (dop && !elle ? d.poz : ''), birim: op[0], miktar: op[1], fiyat, tutar, elle, ort, ortAd: dop ? d.ad : '', tahmin: !!(d && d.tahmin), yok: d && d.yok ? d.yok : '', iscPay: dop ? d.isc : null });
     });
     const toplam = rows.reduce((a, r) => a + r.tutar, 0), elleT = rows.reduce((a, r) => a + (r.elle ? r.tutar : 0), 0);
     const kar = (() => { const v = parseNum(localStorage.getItem(LS + 'kar')); return v >= 0 && v <= 100 ? v : 25; })();
     // Bakanlık fiyatlarının içinde %25 kâr ve genel gider vardır; oran yalnız elle yazılan fiyatlara eklenir
     const karT = elleT * kar / 100, genel = toplam + karT;
     const bilinen = rows.filter(r => r.tutar > 0 && r.iscPay !== null), bt = bilinen.reduce((a, r) => a + r.tutar, 0), iscOran = bt > 0 ? bilinen.reduce((a, r) => a + r.tutar * r.iscPay, 0) / bt : 0;
-    return { rows, toplam, elleT, kar, karT, genel, iscOran, isc: genel * iscOran, ort: !!D };
+    const toplamP = rows.reduce((a, r) => a + r.piyT, 0), genelP = toplamP + karT, bp = bilinen.reduce((a, r) => a + r.piyT, 0), iscP = genelP * (bp > 0 ? bilinen.reduce((a, r) => a + r.piyT * r.piyIsc, 0) / bp : 0);
+    return { rows, toplam, elleT, kar, karT, genel, iscOran, isc: genel * iscOran, ort: !!D, toplamP, genelP, iscP };
   }
   /** Takribi bütçe için binanın büyüklüğü: brüt alan, taban, kat ve daire sayısı, asansör */
   function binaOzet() {
@@ -2465,27 +2475,27 @@
     if (!alan && res.kalip && res.kalip.totals) { const d = res.kalip.totals.find(t => /^Döşeme/.test(t.tip)), sb = (res.kalip.katlar || []).filter(k => /SU ?BASMAN/.test(duzAd(k.kat))).reduce((t, k) => t + (((k.tipler || []).find(q => q.tip === 'Döşeme') || {}).beton || 0), 0), dB = d ? (d.beton > sb + 0.01 ? d.beton - sb : d.beton) : 0; /* su basman döşemesi inşaat alanına katılan ayrı bir kat değildir */ if (dB > 0) { alan = dB / (S.t > 0.05 ? S.t : 0.15) * 1.1; kat = Math.max(1, (res.kalip.plans || []).length); } }
     return { alan, taban, kat: kat || 1, daire, asansor: { adet: asn, durak: kat } };
   }
-  function butceCalc(C2) {
+  function butceCalc(C2, piyasa) {
     const D = FT(); if (!D || !ortAcik()) return null; const b = binaOzet() || { alan: 0, taban: 0, kat: 1, daire: 0, asansor: { adet: 0, durak: 0 } }, top = src => C2.rows.filter(r => r.src === src).reduce((a, r) => a + r.tutar, 0), kt = (S.res.kalip && S.res.kalip.totals) || [], beton = kt.reduce((a, t) => a + (t.beton || 0), 0);
     const ince = top('Oda kalemleri') > 0;
-    return Object.assign(D.butce(Object.assign(b, { cizim: C2.genel, cizimIsc: C2.isc, ince, statik: ince && top('Kalıp planı') > 0 && beton > 0.05 * b.alan, demirVar: top('Donatı') > 0, beton, catiVar: C2.rows.some(r => r.src === 'Çatı' && r.tutar > 0 && !/^(Teras, bahçe|Giriş saçağı)/.test(r.kalem)), /* otopark üstü ve giriş saçağı binanın çatısı değildir */ H: S.H, tas: S.model && S.model.tasiyici || null }), S.butce || {}), { g: b });
+    return Object.assign(D.butce(Object.assign(b, { cizim: piyasa ? C2.genelP : C2.genel, cizimIsc: piyasa ? C2.iscP : C2.isc, piyasa: piyasa ? piyasaKatsayi() : null, ince, statik: ince && top('Kalıp planı') > 0 && beton > 0.05 * b.alan, demirVar: top('Donatı') > 0, beton, catiVar: C2.rows.some(r => r.src === 'Çatı' && r.tutar > 0 && !/^(Teras, bahçe|Giriş saçağı)/.test(r.kalem)), /* otopark üstü ve giriş saçağı binanın çatısı değildir */ H: S.H, tas: S.model && S.model.tasiyici || null }), S.butce || {}), { g: b });
   }
   const tl = v => fmt(Math.round(v), 0), mlyn = v => v >= 1e6 ? fmt(v / 1e6, v >= 1e8 ? 0 : 1) + ' milyon TL' : tl(Math.round(v / 1000) * 1000) + ' TL';
   function renderButce(C2) {
-    const box = $('#butceKutu'); if (!box) return; const B = butceCalc(C2); box.classList.toggle('hidden', !B); if (!B) { box.innerHTML = ''; return; }
+    const box = $('#butceKutu'); if (!box) return; const B = butceCalc(C2), BP = B && butceCalc(C2, true); box.classList.toggle('hidden', !B); if (!B) { box.innerHTML = ''; return; }
     const alanKutu = `<label>İnşaat alanı <input type="text" class="kucuk" inputmode="decimal" data-b="alan" value="${B.alan > 0 ? fmtIn(Math.round(B.alan)) : ''}"> m²</label>`;
     if (B.yontem === 'alan') { box.innerHTML = `<h3>Takribi bütçe</h3><p class="hint">Bu çizimden binanın alanı okunamadı. Toplam inşaat alanını yazarsanız yaklaşık bütçe çıkar. ${alanKutu}</p>`; bagla(); return; }
-    const sat = q => `<tr><td>${escH(q.ad)}</td><td class="n">${q.deger !== undefined ? `<input type="text" class="kucuk" inputmode="decimal" data-b="${q.k}" value="${fmtIn(q.deger)}"> ${q.birim}` : ''}${q.k === 'asansor' ? ` × <input type="text" class="orta" inputmode="decimal" data-b="asansorF" value="${fmtIn(Math.round(q.bf))}"> TL` : ''}</td><td class="n">${tl(q.tutar)}</td></tr>`;
-    let h = `<h3>Takribi bütçe, binanın tamamı</h3><p class="butceToplam"><b>${mlyn(B.bina)}</b> <span>binanın yapımı, KDV hariç · m² başına ${tl(B.m2Yapim)} TL</span></p>`;
-    h += `<p>Proje, ruhsat, denetim, beklenmeyen giderler ve KDV eklenince <b>${mlyn(B.toplam)}</b>, m² başına ${tl(B.m2)} TL. Arsa hariçtir.</p>`;
-    h += `<p class="hint">Yapım için yaklaşık aralık ${mlyn(B.bina * 0.85)} ile ${mlyn(B.bina * 1.15)} arası. Müteahhitten alacağınız m² fiyatını yapım fiyatıyla karşılaştırın. ${alanKutu}</p>`;
-    h += `<div class="tablewrap"><table class="qty butce"><thead><tr><th>Gider</th><th class="n">Oran ya da birim (değiştirebilirsiniz)</th><th class="n">Tutar (TL)</th></tr></thead><tbody>`;
-    h += B.satir.map(sat).join('') + `<tr class="total"><td>Binanın yapımı</td><td class="n">KDV hariç</td><td class="n">${tl(B.bina)}</td></tr>`;
-    h += `<tr class="alt"><td>Bunun malzemesi</td><td class="n">%${fmt(100 * B.malzeme / B.bina, 0)}</td><td class="n">${tl(B.malzeme)}</td></tr><tr class="alt"><td>Bunun işçiliği</td><td class="n">%${fmt(100 * B.iscilik / B.bina, 0)}</td><td class="n">${tl(B.iscilik)}</td></tr><tr class="alt"><td>Bunun yüklenici kârı ve genel gideri</td><td class="n">%${fmt(100 * B.yuklenici / B.bina, 0)}</td><td class="n">${tl(B.yuklenici)}</td></tr>`;
-    h += B.ek.map(sat).join('') + sat({ k: 'kdv', ad: 'KDV', deger: B.kdvOran, birim: '%', tutar: B.kdv }) + `<tr class="strong"><td>Takribi toplam (arsa hariç)</td><td></td><td class="n">${tl(B.toplam)}</td></tr></tbody></table></div>`;
+    const sat = q => `<tr><td>${escH(q.ad)}</td><td class="n">${q.deger !== undefined ? `<input type="text" class="kucuk" inputmode="decimal" data-b="${q.k}" value="${fmtIn(q.deger)}"> ${q.birim}` : ''}${q.k === 'asansor' ? ` × <input type="text" class="orta" inputmode="decimal" data-b="asansorF" value="${fmtIn(Math.round(q.bf))}"> TL` : ''}</td><td class="n">${tl(q.tutar)}</td><td class="n">${tl(pt(q.k))}</td></tr>`, pt = k => { const q = BP.satir.concat(BP.ek).find(e => e.k === k); return q ? q.tutar : k === 'kdv' ? BP.kdv : 0; };
+    let h = `<h3>Takribi bütçe, binanın tamamı</h3><div class="butceIki"><p class="butceToplam"><span>Poz fiyatlarıyla (Bakanlık)</span><b>${mlyn(B.bina)}</b><span>m² başına ${tl(B.m2Yapim)} TL</span></p>${B.yontem === 'm2' ? '' : `<p class="butceToplam piy"><span>Beklenen piyasa fiyatıyla</span><b>${mlyn(BP.bina)}</b><span>m² başına ${tl(BP.m2Yapim)} TL</span></p>`}</div><p class="hint">${B.yontem === 'm2' ? 'Binanın yapımıdır, KDV hariçtir. Bu çizimde odalar okunmadığı için bina Bakanlığın m² maliyetinden hesaplandı; piyasa sütunu bu yüzden aynıdır.' : 'İkisi de binanın yapımıdır, KDV hariçtir; yüklenici kârı ikisinin de içindedir.'}</p>`;
+    h += `<p>Proje, ruhsat, denetim, beklenmeyen giderler ve KDV eklenince ${B.yontem === 'm2' ? `<b>${mlyn(B.toplam)}</b>` : `poz fiyatlarıyla <b>${mlyn(B.toplam)}</b>, beklenen piyasa fiyatıyla <b>${mlyn(BP.toplam)}</b>`}. Arsa hariçtir.</p>`;
+    h += `<p class="hint">Müteahhitten alacağınız m² fiyatını piyasa sütunuyla karşılaştırın; gerçek tutar bunun %15 altında ya da üstünde çıkabilir. ${alanKutu}</p>`;
+    h += `<div class="tablewrap"><table class="qty butce"><thead><tr><th>Gider</th><th class="n">Oran ya da birim (değiştirebilirsiniz)</th><th class="n">Poz fiyatıyla (TL)</th><th class="n">Beklenen piyasa (TL)</th></tr></thead><tbody>`;
+    h += B.satir.map(sat).join('') + `<tr class="total"><td>Binanın yapımı</td><td class="n">KDV hariç</td><td class="n">${tl(B.bina)}</td><td class="n">${tl(BP.bina)}</td></tr>`;
+    h += `<tr class="alt"><td>Bunun malzemesi</td><td class="n">%${fmt(100 * B.malzeme / B.bina, 0)}</td><td class="n">${tl(B.malzeme)}</td><td class="n">${tl(BP.malzeme)}</td></tr><tr class="alt"><td>Bunun işçiliği</td><td class="n">%${fmt(100 * B.iscilik / B.bina, 0)}</td><td class="n">${tl(B.iscilik)}</td><td class="n">${tl(BP.iscilik)}</td></tr><tr class="alt"><td>Bunun yüklenici kârı ve genel gideri</td><td class="n">%${fmt(100 * B.yuklenici / B.bina, 0)}</td><td class="n">${tl(B.yuklenici)}</td><td class="n">${tl(BP.yuklenici)}</td></tr>`;
+    h += B.ek.map(sat).join('') + sat({ k: 'kdv', ad: 'KDV', deger: B.kdvOran, birim: '%', tutar: B.kdv }) + `<tr class="strong"><td>Takribi toplam (arsa hariç)</td><td></td><td class="n">${tl(B.toplam)}</td><td class="n">${tl(BP.toplam)}</td></tr></tbody></table></div>`;
     { const t = B.g.tas; if (t && B.satir.some(q => q.k === 'statik')) h += `<p class="hint">Taşıyıcı sistem birlikte yüklediğiniz statik projeden alındı (${escH(t.dosya.join(', '))}): ${fmt(t.beton)} m³ beton, ${fmt(t.kalip)} m² kalıp, ${t.kat} kat.</p>`; else if (t && B.satir.some(q => q.k === 'karkas')) h += `<p class="hint">Birlikte yüklediğiniz statikte binanın bütün katları okunamadı (${fmt(t.beton)} m³ beton bulundu). Taşıyıcı sistem bu yüzden m² kabulüyle hesaplandı.</p>`; }
     h += `<p class="hint">Karşılaştırma: Bakanlığın 2026 yapı maliyeti ${B.sinif} sınıfı için ${tl(B.m2Resmi)} TL/m²; Aralık fiyatlarıyla yaklaşık ${tl(B.m2Guncel)} TL/m². Bu ortalamayla binanın yalnız yapımı ${mlyn(B.resmi)} eder; yukarıdaki "Binanın yapımı" satırıyla (${mlyn(B.bina)}) karşılaştırın. KDV, proje, ruhsat ve beklenmeyen giderler ikisinde de yoktur.</p>`;
-    h += `<details><summary>Bu sayılar nereden geliyor?</summary><p class="hint">Ölçülen işlerin fiyatı ${escH(FT().KAYNAK)} ortalamalarıdır. Taşıyıcı sistem, çizimde statik proje yoksa m² başına 0,39 m³ beton, 37 kg demir ve 2,2 m² kalıp kabulüyle hesaplanır. Kalıp ve alçı levha asma tavan piyasa fiyatındandır; Bakanlığın bu iki işteki işçilik saati sahadakinin çok üstündedir. Bu iki fiyat TÜİK bina inşaatı maliyet endeksine bağlıdır (son yıllık artış %${fmt(FT().piyasaNot.yillik)}) ve her ay kendiliğinden artar; bugün Aralık 2026 fiyatının ${fmt(FT().piyasaNot.kat)} katıdır. Tesisat, elektrik, kazı ve küçük işler, imalat yüzdeleri cetvelindeki payların Bakanlığın m² maliyetine uygulanmasıyla eklenir; ölçülen işler pahalı çıkınca bunlar büyümez. Yapı denetim oranı 4708 sayılı Kanunun 5. maddesindendir. KDV genel oran %20'dir. Proje, ruhsat, bağlantı ve beklenmeyen gider payları yaygın kabullerdir; teklif aldıkça değiştirin.</p></details>`;
+    h += `<details><summary>Bu sayılar nereden geliyor?</summary><p class="hint">Ölçülen işlerin fiyatı ${escH(FT().KAYNAK)} ortalamalarıdır. Taşıyıcı sistem, çizimde statik proje yoksa m² başına 0,39 m³ beton, 37 kg demir ve 2,2 m² kalıp kabulüyle hesaplanır. Beklenen piyasa fiyatı, poz fiyatının işin türüne göre bir katsayıyla çarpılmasıdır; katsayılar aşağıdaki fiyat tablosunun altındadır ve değiştirilebilir. Piyasa fiyatları TÜİK bina inşaatı maliyet endeksine bağlıdır (son yıllık artış %${fmt(FT().piyasaNot.yillik)}) ve her ay kendiliğinden artar; bugün Aralık 2026 fiyatının ${fmt(FT().piyasaNot.kat)} katıdır. Kazı, tesisat, elektrik, küçük işler ve asansör iki sütunda da aynıdır. Tesisat, elektrik, kazı ve küçük işler, imalat yüzdeleri cetvelindeki payların Bakanlığın m² maliyetine uygulanmasıyla eklenir; ölçülen işler pahalı çıkınca bunlar büyümez. Yapı denetim oranı 4708 sayılı Kanunun 5. maddesindendir. KDV genel oran %20'dir. Proje, ruhsat, bağlantı ve beklenmeyen gider payları yaygın kabullerdir; teklif aldıkça değiştirin.</p></details>`;
     if (S.butce && Object.keys(S.butce).length) h += `<p><button type="button" class="linklike" id="butceSifirla">Bütçedeki değerleri ortalamaya döndür</button></p>`;
     box.innerHTML = h; bagla();
     function bagla() {
@@ -2615,24 +2625,33 @@
     return { T, L, ara, kdv, toplam: y(ara + kdv), haric };
   }
   const teklifHaric = (rows, H) => { if (!H.length) return; rows.push(['', { v: 'Teklife dahil olmayan işler:', s: 'b' }]); H.slice(0, 16).forEach(k => rows.push(['', { v: k, s: 'w', span: 2 }])); if (H.length > 16) rows.push(['', `ve ${H.length - 16} kalem daha`]); };
+  const TEKLIF_NOT = 'Bu teklifteki miktarlar projeden çıkarılan ön hesaptır, resmî belge değildir. Sözleşmeden önce miktarlar ve fiyatlar projeden ve yerinde kontrol edilmelidir. Quantiroom bu teklifin tarafı değildir; miktar, fiyat ve tutarlardan doğan zarardan sorumlu tutulamaz. Kast, ağır kusur ve tüketicinin kanundaki hakları saklıdır.'; // hukuk/kisa-yazilar.md
+  const teklifUyari = rows => rows.push([], ['', { v: 'Ön hesap ve sorumluluk', s: 'b' }], ['', { v: TEKLIF_NOT, s: 'w', span: 2 }]);
   /** Müşteriye giden tek sayfa: formül, oran ya da iç hesap yok */
   function teklifMusteri(V) {
     const b = v => ({ v, s: 'b' }), r = [['', b('TEKLİF')], []]; [['Firma', V.T.firma], ['Müşteri', V.T.musteri], ['İşin adı', V.T.is], ['Tarih', V.T.tarih]].forEach(([ad, v]) => r.push(['', b(ad), v]));
     r.push([], ['No', 'Yapılacak iş', 'Tutar (TL, KDV hariç)'].map(v => ({ v, s: 'h' }))); V.L.forEach((q, i) => r.push([String(i + 1), q.ad, { v: q.tutar, s: 'n' }]));
     r.push(['', b('Ara toplam'), { v: V.ara, s: 'bt' }], ['', `KDV (%${fmtIn(V.T.kdv)})`, { v: V.kdv, s: 'n' }], ['', b('Genel toplam (KDV dahil)'), { v: V.toplam, s: 'bt' }], [], ['', b('Kapsam ve notlar')], ['', { v: 'Miktarlar projeden ölçülmüştür; proje değişirse tutar yeniden hesaplanır.', s: 'w', span: 2 }], ['', `Bu teklif ${V.T.gun} gün geçerlidir.`]);
-    teklifHaric(r, V.haric); r.push([], [], ['', b('Teklifi veren (kaşe, imza)'), b('Onaylayan (kaşe, imza)')]); return r;
+    teklifHaric(r, V.haric); teklifUyari(r); r.push([], [], ['', b('Teklifi veren (kaşe, imza)'), b('Onaylayan (kaşe, imza)')]); return r;
   }
   function renderTeklif(C2) {
     const box = $('#teklifKutu'), V = teklifVeri(C2); if (!box) return; box.classList.toggle('hidden', !V); if (!V) { box.innerHTML = ''; return; } const T = V.T, acik = box.querySelector('details') && box.querySelector('details').open;
     const kt = (k, ad, v, say) => `<label>${ad}<input type="text" autocomplete="off" data-tek="${k}"${say ? ' inputmode="decimal"' : ''} value="${escA(v)}"></label>`;
     box.innerHTML = `<details${acik ? ' open' : ''}><summary>Müşteriye teklif hazırla</summary><p class="hint">İndirilen dosyada yalnız iş adları ve tutarlar vardır; genel gider ve kâr oranınız, maliyet hesabınız ve formüller girmez. Yazdıklarınız yalnız bu tarayıcıda kalır.</p><div class="grid4">${kt('firma', 'Firmanızın adı', T.firma)}${kt('musteri', 'Müşterinin adı', T.musteri)}${kt('is', 'İşin adı', T.is)}${kt('gun', 'Geçerlilik süresi (gün)', T.gun, 1)}${kt('gg', 'Genel gider (%)', fmtIn(T.gg), 1)}${kt('kr', 'Kâr (%)', fmtIn(T.kr), 1)}${kt('kdv', 'KDV (%)', fmtIn(T.kdv), 1)}</div>
       <p class="hint">Çizimde olmayan işleri ekleyin (ör. tesisat, elektrik, asansör). Tutarı kârsız yazın; genel gider ve kârınız üstüne eklenir.</p>${T.ek.concat([{ ad: '', tutar: 0 }]).map((q, i) => `<div class="ekis" data-ekis="${i}"><input type="text" data-e="ad" placeholder="İşin adı" aria-label="İşin adı" value="${escA(q.ad)}"><input type="text" data-e="tutar" inputmode="decimal" placeholder="Kârsız tutar (TL)" aria-label="Kârsız tutar (TL)" value="${q.tutar ? fmtIn(q.tutar) : ''}"></div>`).join('')}
-      <p><span>Ara toplam</span>: ${fmt(V.ara)} TL · <span>KDV</span>: ${fmt(V.kdv)} TL · <b><span>Genel toplam (KDV dahil)</span>: ${fmt(V.toplam)} TL</b></p><p><button type="button" class="btn" id="teklifIndir">Müşteri için teklifi indir</button></p></details>`;
+      <p><span>Ara toplam</span>: ${fmt(V.ara)} TL · <span>KDV</span>: ${fmt(V.kdv)} TL · <b><span>Genel toplam (KDV dahil)</span>: ${fmt(V.toplam)} TL</b></p><p class="hint">Teklifin altında ön hesap ve sorumluluk notu yazar; müşteriniz de görür.</p><p><button type="button" class="btn" id="teklifIndir">Müşteri için teklifi indir</button></p></details>`;
     box.querySelectorAll('[data-tek]').forEach(c => c.addEventListener('change', () => { const k = c.dataset.tek, v = c.value.trim(); if (/^(gun|gg|kr|kdv)$/.test(k)) { const n = v === '' ? NaN : parseNum(v); T.yaz(k, n >= 0 && n <= (k === 'gun' ? 3650 : 100) ? (k === 'gun' ? Math.round(n) : n) : null); } else T.yaz(k, v); renderTeklif(costCalc()); }));
     box.querySelectorAll('[data-ekis]').forEach(d => d.querySelectorAll('input').forEach(c => c.addEventListener('change', () => {
       const i = +d.dataset.ekis, ad = d.querySelector('[data-e=ad]').value.trim(), t = parseNum(d.querySelector('[data-e=tutar]').value), E = T.ek.map(q => ({ ad: q.ad, tutar: q.tutar }));
       if (!ad && !(t > 0)) E.splice(i, 1); else if (ad && t > 0) E[i] = { ad: ad.slice(0, 80), tutar: t }; else return; T.yaz('ek', E); renderTeklif(costCalc()); })));
     $('#teklifIndir').addEventListener('click', () => { const W = teklifVeri(costCalc()); if (!W) return; download(new Blob([window.MetrajXLSX.build([{ name: 'Teklif', cols: [6, 62, 28], rows: teklifMusteri(W), fit: true }])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'teklif-' + ((W.T.is || baseName()).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'is') + '.xlsx'); });
+  }
+  function katsayiYaz(o) { try { localStorage.setItem(PKEY, JSON.stringify(o)); } catch (_) { /* dolu */ } renderCost(); }
+  /** Bu projede kullanılan piyasa grupları; taşıyıcı sistem ve çatı kabulle geliyorsa onların grupları da */
+  const katsayiGrup = C2 => { const K = new Set(C2.rows.flatMap(r => r.piyG || [])), B = butceCalc(C2); if (B && B.satir) for (const q of B.satir) if (/^(statik|karkas|temel)$/.test(q.k)) { K.add('beton'); K.add('kalip'); K.add('demir'); } else if (q.k === 'demirKg') K.add('demir'); else if (q.k === 'cati') ['cati', 'catiortu', 'catiyun'].forEach(k => K.add(k)); return FT().PIYASA.filter(g => K.has(g.k)); };
+  function katsayiKutu(C2, acik) {
+    if (!C2.ort) return ''; const G = katsayiGrup(C2), o = piyasaKatsayi(); if (!G.length) return '';
+    return `<details id="piyasaKat"${acik ? ' open' : ''}><summary>Piyasa katsayıları</summary><p class="hint">Beklenen piyasa fiyatı = poz fiyatı × katsayı. Katsayılar Kasım ve Aralık 2026'da yayımlanmış firma ve taşeron fiyatlarından çıkarıldı; kendi teklifinize göre değiştirebilirsiniz. "tahmin" yazanların kaynağı az ya da kaynakları birbirini tutmuyor. Burada olmayan işte güvenilir piyasa fiyatı bulunamadı, poz fiyatı kullanıldı.</p><div class="tablewrap"><table class="qty"><thead><tr><th>İş</th><th class="n">Katsayı</th><th class="n">Aralık</th><th>Dayanağı (KDV hariç)</th></tr></thead><tbody>${G.map(g => `<tr><td>${escH(g.ad)}${g.tahmin ? ' <small class="fnot">tahmin</small>' : ''}</td><td class="n"><input type="text" class="kucuk" inputmode="decimal" data-pk="${g.k}" aria-label="${escA(g.ad)}" value="${fmtIn(o[g.k] > 0 ? o[g.k] : g.kat)}"></td><td class="n">${escH(g.aralik)}</td><td class="note">${escH(g.not)}</td></tr>`).join('')}</tbody></table></div>${Object.keys(o).length ? '<p><button type="button" class="linklike" id="piyasaSifirla">Katsayıları başa döndür</button></p>' : ''}</details>`;
   }
   function renderCost() {
     GF = null; if (GEZ.acik && GEZ.acik.fiyatTaze) GEZ.acik.fiyatTaze();
@@ -2643,29 +2662,33 @@
     $('#karOran').value = fmtIn(C2.kar);
     $('#ortFiyatKutu').classList.toggle('hidden', !tr); $('#ortFiyat').checked = ortAcik();
     $('#maliyetAlt').textContent = ortAcik() ? 'ortalama fiyatlar hazır gelir, siz değiştirebilirsiniz' : 'poz no ve birim fiyatı siz yazın';
-    $('#maliyetNot').textContent = tr ? `Miktarlar yukarıdaki metrajdan gelir. Fiyatlar ${FT().KAYNAK} ortalamalarıdır; KDV hariçtir, yüklenici kârı ve genel gider içindedir. Bu tablo yalnız çizimden ölçülen işlerdir, binanın tamamı yukarıdaki takribi bütçededir. Bir fiyatı değiştirmek için üstüne yazın; kutuyu boşaltırsanız ortalama geri gelir. Yazdığınız fiyatlar bu tarayıcıda kalem adına göre saklanır.` : 'Miktarlar yukarıdaki metrajdan gelir. Birim fiyatı kendi teklifinizden ya da analizinizden yazın. Yazdığınız fiyatlar bu tarayıcıda kalem adına göre saklanır.';
+    $('#maliyetNot').textContent = tr ? `Miktarlar yukarıdaki metrajdan gelir. Poz fiyatları ${FT().KAYNAK} ortalamalarıdır. Yanındaki beklenen piyasa fiyatı, poz fiyatının işin türüne göre bir katsayıyla çarpılmasıdır. İkisi de KDV hariçtir, yüklenici kârı ve genel gider içindedir. Bu tablo yalnız çizimden ölçülen işlerdir, binanın tamamı yukarıdaki takribi bütçededir. Bir fiyatı değiştirmek için üstüne yazın; kutuyu boşaltırsanız ortalama geri gelir. Yazdığınız fiyatlar bu tarayıcıda kalem adına göre saklanır.` : 'Miktarlar yukarıdaki metrajdan gelir. Birim fiyatı kendi teklifinizden ya da analizinizden yazın. Yazdığınız fiyatlar bu tarayıcıda kalem adına göre saklanır.';
     renderButce(C2); renderTeklif(C2);
     if (!C2.rows.length) { box.innerHTML = '<p class="hint">Maliyete eklenecek kalem yok.</p>'; return; }
-    let h = '<div class="tablewrap"><table class="qty maliyet"><thead><tr><th>Poz no</th><th>Kalem</th><th class="n">Miktar</th><th>Birim</th><th class="n">Birim fiyat' + para() + '</th><th class="n">Tutar' + para() + '</th><th class="n">Pursantaj</th></tr></thead><tbody>';
+    let h = '<div class="tablewrap"><table class="qty maliyet"><thead><tr><th>Poz no</th><th>Kalem</th><th class="n">Miktar</th><th>Birim</th><th class="n">' + (C2.ort ? 'Poz birim fiyatı' : 'Birim fiyat') + para() + '</th><th class="n">' + (C2.ort ? 'Poz tutarı' : 'Tutar') + para() + '</th>' + (C2.ort ? '<th class="n piy">Beklenen piyasa birim fiyatı' + para() + '</th><th class="n piy">Beklenen piyasa tutarı' + para() + '</th>' : '') + '<th class="n">Pursantaj</th></tr></thead><tbody>';
+    const ps = v => C2.ort ? `<td class="n piy"></td><td class="n piy">${v ? fmt(v) : ''}</td>` : '';
     let src = '';
     C2.rows.forEach((r, i) => {
-      if (r.src !== src) { src = r.src; h += `<tr class="sub"><td colspan="7">${escH(src)}</td></tr>`; }
+      if (r.src !== src) { src = r.src; h += `<tr class="sub"><td colspan="${C2.ort ? 9 : 7}">${escH(src)}</td></tr>`; }
+      const tane = r.adet > 0 && r.tutar > 0 && C2.ort ? `<br><small class="fnot">1 ${/^Kapı/.test(r.kalem) ? 'kapı' : 'pencere'}: ${tl(r.tutar / r.adet)} TL${r.elle ? '' : `, piyasada ${r.piyYok ? 'fiyatı bulunamadı' : 'yaklaşık ' + tl(r.piyT / r.adet) + ' TL'}`}</small>` : '';
       const acik = r.elle ? (r.ort ? `<small class="fnot">Sizin fiyatınız · ortalaması ${fmt(r.ort)}</small>` : '') : r.ort ? `<small class="fnot">${escH(r.ortAd)}${r.tahmin ? ' · tip tanınmadı, ortalama kaplama sayıldı' : ''}</small>` : r.yok ? `<small class="fnot">Ayrı fiyat verilmedi: ${escH(r.yok)}</small>` : '';
-      h += `<tr data-i="${i}"><td><input type="text" class="poz" data-c="poz" value="${escH(r.poz)}" title="${escH(r.poz)}" placeholder="${yurtici(S.ulke) ? 'ör. 15.xxx' : ''}"></td><td>${escH(r.kalem)}${acik ? '<br>' + acik : ''}</td><td class="n">${r.birim === 'adet' ? r.miktar : fmt(r.miktar)}</td><td>${r.ops.length > 1 ? `<select data-c="birim">${r.ops.map(o => `<option${o[0] === r.birim ? ' selected' : ''}>${o[0]}</option>`).join('')}</select>` : r.birim}</td><td class="n"><input type="text" class="fiyat${!r.elle && r.ort ? ' ort' : ''}" data-c="fiyat" inputmode="decimal" value="${r.fiyat ? fmtIn(Math.round(r.fiyat * 100) / 100) : r.elle ? '0' : ''}"></td><td class="n">${r.tutar ? fmt(r.tutar) : ''}</td><td class="n">${r.tutar && C2.toplam ? fmt(100 * r.tutar / C2.toplam) + ' %' : ''}</td></tr>`;
+      h += `<tr data-i="${i}"><td><input type="text" class="poz" data-c="poz" value="${escH(r.poz)}" title="${escH(r.poz)}" placeholder="${yurtici(S.ulke) ? 'ör. 15.xxx' : ''}"></td><td>${escH(r.kalem)}${acik ? '<br>' + acik : ''}${tane}${C2.ort && r.tutar ? `<small class="dar">Poz ${tl(r.tutar)} TL · Piyasa ${tl(r.piyT)} TL</small>` : ''}</td><td class="n">${r.birim === 'adet' ? r.miktar : fmt(r.miktar)}</td><td>${r.ops.length > 1 ? `<select data-c="birim">${r.ops.map(o => `<option${o[0] === r.birim ? ' selected' : ''}>${o[0]}</option>`).join('')}</select>` : r.birim}</td><td class="n"><input type="text" class="fiyat${!r.elle && r.ort ? ' ort' : ''}" data-c="fiyat" inputmode="decimal" value="${r.fiyat ? fmtIn(Math.round(r.fiyat * 100) / 100) : r.elle ? '0' : ''}"></td><td class="n">${r.tutar ? fmt(r.tutar) : ''}</td>${C2.ort ? `<td class="n piy">${r.piy ? fmt(r.piy) : ''}${r.piyYok ? '<br><small class="fnot">piyasa fiyatı bulunamadı, poz fiyatı</small>' : r.piyTah ? '<br><small class="fnot">tahmin</small>' : ''}</td><td class="n piy">${r.piyT ? fmt(r.piyT) : ''}</td>` : ''}<td class="n">${r.tutar && C2.toplam ? fmt(100 * r.tutar / C2.toplam) + ' %' : ''}</td></tr>`;
     });
-    h += `<tr class="total"><td></td><td>Çizimden ölçülen işlerin toplamı</td><td></td><td></td><td></td><td class="n">${fmt(C2.toplam)}</td><td class="n">${C2.toplam ? '100 %' : ''}</td></tr>`;
-    h += `<tr><td></td><td>${C2.ort ? `Yüklenici kârı ve genel gider, yalnız sizin yazdığınız fiyatlara (%${fmt(C2.kar)})` : `Yüklenici kârı ve genel gider (%${fmt(C2.kar)})`}</td><td></td><td></td><td></td><td class="n">${fmt(C2.karT)}</td><td></td></tr>`;
-    h += `<tr class="strong"><td></td><td>Ölçülen işlerin yaklaşık maliyeti (KDV hariç)</td><td></td><td></td><td></td><td class="n">${fmt(C2.genel)}</td><td></td></tr>`;
-    if (C2.iscOran > 0) h += `<tr><td></td><td>Bunun işçiliği, yaklaşık %${fmt(100 * C2.iscOran, 0)}</td><td></td><td></td><td></td><td class="n">${fmt(C2.isc)}</td><td></td></tr>`;
-    { const B = butceCalc(C2); if (B && B.yontem === 'cizim' && B.toplam > 0) h += `<tr class="strong"><td></td><td>Binanın tamamının yapımı, takribi (KDV hariç)<br><small class="fnot">kaba inşaat, tesisat, elektrik ve asansörle; ayrıntısı bu bölümün başında</small></td><td></td><td></td><td></td><td class="n">${tl(B.bina)}</td><td></td></tr>`; }
-    box.innerHTML = h + '</tbody></table></div>';
+    h += `<tr class="total"><td></td><td>Çizimden ölçülen işlerin toplamı</td><td></td><td></td><td></td><td class="n">${fmt(C2.toplam)}</td>${ps(C2.toplamP)}<td class="n">${C2.toplam ? '100 %' : ''}</td></tr>`;
+    h += `<tr><td></td><td>${C2.ort ? `Yüklenici kârı ve genel gider, yalnız sizin yazdığınız fiyatlara (%${fmt(C2.kar)})` : `Yüklenici kârı ve genel gider (%${fmt(C2.kar)})`}</td><td></td><td></td><td></td><td class="n">${fmt(C2.karT)}</td>${ps(C2.karT)}<td></td></tr>`;
+    h += `<tr class="strong"><td></td><td>Ölçülen işlerin yaklaşık maliyeti (KDV hariç)</td><td></td><td></td><td></td><td class="n">${fmt(C2.genel)}</td>${ps(C2.genelP)}<td></td></tr>`;
+    if (C2.iscOran > 0) h += `<tr><td></td><td>Bunun işçiliği, yaklaşık %${fmt(100 * C2.iscOran, 0)}</td><td></td><td></td><td></td><td class="n">${fmt(C2.isc)}</td>${ps(C2.iscP)}<td></td></tr>`;
+    { const B = butceCalc(C2); if (B && B.yontem === 'cizim' && B.toplam > 0) h += `<tr class="strong"><td></td><td>Binanın tamamının yapımı, takribi (KDV hariç)<br><small class="fnot">kaba inşaat, tesisat, elektrik ve asansörle; ayrıntısı bu bölümün başında</small></td><td></td><td></td><td></td><td class="n">${tl(B.bina)}</td>${C2.ort ? `<td class="n piy"></td><td class="n piy">${tl(butceCalc(C2, true).bina)}</td>` : ''}<td></td></tr>`; }
+    box.innerHTML = h + '</tbody></table></div>' + katsayiKutu(C2, box.querySelector('#piyasaKat') && box.querySelector('#piyasaKat').open);
+    box.querySelectorAll('[data-pk]').forEach(el => el.addEventListener('change', () => { const o = piyasaKatsayi(), v = parseNum(el.value), g = FT().PIYASA.find(q => q.k === el.dataset.pk); if (v > 0 && v <= 10 && Math.abs(v - g.kat) > 1e-9) o[g.k] = v; else delete o[g.k]; katsayiYaz(o); }));
+    { const b = box.querySelector('#piyasaSifirla'); if (b) b.addEventListener('click', () => katsayiYaz({})); }
     box.querySelectorAll('tr[data-i]').forEach(tr => {
       const r = C2.rows[+tr.dataset.i];
       tr.querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => {
         const F = fiyatlar(), f = F[r.key] || {};
         if (el.dataset.c === 'fiyat') { const v = parseNum(el.value); delete f.sifir; f.fiyat = v > 0 ? v : 0; if (C2.ort && v === 0 && el.value.trim()) f.sifir = true; }
         else f[el.dataset.c] = el.value.trim();
-        F[r.key] = f;
+        F[r.key] = f; if (r.eski) delete F[r.eski];
         try { localStorage.setItem(FKEY + ulkeEk(), JSON.stringify(F)); } catch (_) { /* dolu */ }
         renderCost();
       }));
@@ -2941,30 +2964,37 @@
     const C2 = costCalc();
     if (C2.rows.length) {
       // Excel'de birim fiyatı değiştirince tutar, toplam, kâr ve pursantaj kendiliğinden hesaplansın
-      const ort = C2.ort, nc = ort ? 10 : 7;
-      mal.push([{ v: 'Poz no', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: `Birim fiyat${para()}`, s: 'h' }, { v: `Tutar${para()}`, s: 'h' }, { v: 'Pursantaj %', s: 'h' }].concat(ort ? [{ v: 'İşçilik payı %', s: 'h' }, { v: 'Kâr eklensin mi (1 evet, 0 içinde)', s: 'h' }, { v: 'Fiyatın kaynağı', s: 'h' }, { v: 'İş grubu', s: 'h' }] : []));
+      const ort = C2.ort, nc = ort ? 12 : 7, PS = ort ? 'I' : 'G', y2 = v => Math.round(v * 100) / 100; // ortalama fiyatlarda G ve H beklenen piyasa fiyatıdır
+      // satırın piyasa birim fiyatı, katsayı sayfasındaki hücrelerden: Σ poz payı × katsayı
+      const kat_ = r => { const D = FT(), pay = new Map(); let sbt = 0; for (const [k, c] of r.fd.liste) { const g = D.PIYASA.find(q => (r.fd.cins === 'celik' ? q.k === 'celikkapi' : r.fd.cins === 'alu' ? q.k === 'alu' : q.poz.some(e => k === e || (e.endsWith('.') && k.startsWith(e))))), t = D.P[k][0] * c * r.cev; if (!g) sbt += t; else pay.set(g.k, (pay.get(g.k) || 0) + t * D.piyasaKat(g.seri, D.BU_AY)); } return { pay, sbt }; };
+      const PG = ort ? katsayiGrup(C2) : [], pkR = k => 2 + PG.findIndex(g => g.k === k);
+      const piyF = r => { if (r.piyYok || r.elle || !r.fd) return null; const { pay, sbt } = kat_(r), a = [...pay].map(([k, t]) => `${Math.round(t * 1e4) / 1e4}*'Piyasa katsayıları'!$B$${pkR(k)}`); if (sbt) a.push(String(Math.round(sbt * 1e4) / 1e4)); return `ROUND(${a.join('+')},2)`; };
+      mal.push([{ v: 'Poz no', s: 'h' }, { v: 'Kalem', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Birim', s: 'h' }, { v: `${ort ? 'Poz birim fiyatı' : 'Birim fiyat'}${para()}`, s: 'h' }, { v: `${ort ? 'Poz tutarı' : 'Tutar'}${para()}`, s: 'h' }].concat(ort ? [{ v: `Beklenen piyasa birim fiyatı${para()}`, s: 'h' }, { v: `Beklenen piyasa tutarı${para()}`, s: 'h' }] : [], [{ v: 'Pursantaj %', s: 'h' }]).concat(ort ? [{ v: 'İşçilik payı %', s: 'h' }, { v: 'Kâr eklensin mi (1 evet, 0 içinde)', s: 'h' }, { v: 'Fiyatın kaynağı', s: 'h' }, { v: 'İş grubu', s: 'h' }] : []));
       const r0 = 2, rN = r0 + C2.rows.length - 1, rT = rN + 2, rK = rT + 1, rG = rK + 1;
       C2.rows.forEach((r, i) => {
         const R = r0 + i;
-        mal.push([{ v: r.poz, s: 'w' }, { v: r.kalem, s: 'w' }, num(r.miktar), r.birim, { v: r.fiyat ? Math.round(r.fiyat * 100) / 100 : '', s: 'i' }, { f: `C${R}*E${R}`, v: r.miktar * Math.round(r.fiyat * 100) / 100, s: 'nz' }, { f: `IF($F$${rT}=0,0,F${R}/$F$${rT}*100)`, v: C2.toplam ? 100 * (r.tutar || 0) / C2.toplam : 0, s: 'nz' }].concat(ort ? [r.iscPay !== null && r.tutar ? { v: Math.round(r.iscPay * 1000) / 10, s: 'i' } : '', r.fiyat ? { v: r.elle ? 1 : 0, s: 'i' } : '', { v: r.elle ? 'sizin fiyatınız' : r.ort ? `Bakanlık, ${FT().DONEM}: ${r.ortAd}` : r.yok ? `ayrı fiyat verilmedi: ${r.yok}` : '', s: 'w' }, teklifGrup(r)] : []));
+        mal.push([{ v: r.poz, s: 'w' }, { v: r.kalem, s: 'w' }, num(r.miktar), r.birim, { v: r.fiyat ? Math.round(r.fiyat * 100) / 100 : '', s: 'i' }, { f: `C${R}*E${R}`, v: r.miktar * Math.round(r.fiyat * 100) / 100, s: 'nz' }].concat(ort ? [r.piy ? (pf => pf ? { f: pf, v: y2(r.piy), s: 'n' } : { f: `E${R}`, v: y2(r.piy), s: 'n' })(piyF(r)) : '', { f: `C${R}*G${R}`, v: r.miktar * y2(r.piy || 0), s: 'nz' }] : [], [{ f: `IF($F$${rT}=0,0,F${R}/$F$${rT}*100)`, v: C2.toplam ? 100 * (r.tutar || 0) / C2.toplam : 0, s: 'nz' }]).concat(ort ? [r.iscPay !== null && r.tutar ? { v: Math.round(r.iscPay * 1000) / 10, s: 'i' } : '', r.fiyat ? { v: r.elle ? 1 : 0, s: 'i' } : '', { v: r.elle ? 'sizin fiyatınız' : r.ort ? `Bakanlık, ${FT().DONEM}: ${r.ortAd}${r.adet > 0 && r.tutar > 0 ? `. 1 ${/^Kapı/.test(r.kalem) ? 'kapı' : 'pencere'}: poz ${tl(r.tutar / r.adet)} TL${r.piyYok ? '' : `, piyasa ${tl(r.piyT / r.adet)} TL`}` : ''}${r.piyYok ? '. Piyasa fiyatı bulunamadı, poz fiyatı kullanıldı' : r.piyTah ? '. Piyasa fiyatı tahmindir' : ''}` : r.yok ? `ayrı fiyat verilmedi: ${r.yok}` : '', s: 'w' }, teklifGrup(r)] : []));
       });
       mal.push([]);
-      mal.push(['', { v: 'Toplam', s: 'b' }, '', '', '', { f: `SUM(F${r0}:F${rN})`, v: C2.toplam, s: 'bt' }, { f: `SUM(G${r0}:G${rN})`, v: C2.toplam ? 100 : 0, s: 'nz' }]);
-      mal.push(['', { v: 'Yüklenici kârı ve genel gider oranı (%) →', s: 'w' }, '', '', { v: C2.kar, s: 'i' }, ort ? { f: `SUMPRODUCT(F${r0}:F${rN},I${r0}:I${rN})*E${rK}/100`, v: C2.karT, s: 'n' } : { f: `F${rT}*E${rK}/100`, v: C2.karT, s: 'n' }]);
-      mal.push(['', { v: 'Yaklaşık maliyet (KDV hariç)', s: 'b' }, '', '', '', { f: `F${rT}+F${rK}`, v: C2.genel, s: 'bt' }]);
-      if (ort) mal.push(['', 'Bunun işçiliği, yaklaşık', '', '', '', { f: `IF(F${rT}=0,0,F${rG}*SUMPRODUCT(F${r0}:F${rN},H${r0}:H${rN})/100/F${rT})`, v: C2.toplam ? C2.genel * C2.rows.reduce((t, r) => t + r.tutar * (r.iscPay !== null && r.tutar ? Math.round(r.iscPay * 1000) / 1000 : 0), 0) / C2.toplam : 0, s: 'n' }]);
+      mal.push(['', { v: 'Toplam', s: 'b' }, '', '', '', { f: `SUM(F${r0}:F${rN})`, v: C2.toplam, s: 'bt' }].concat(ort ? ['', { f: `SUM(H${r0}:H${rN})`, v: C2.toplamP, s: 'bt' }] : [], [{ f: `SUM(${PS}${r0}:${PS}${rN})`, v: C2.toplam ? 100 : 0, s: 'nz' }]));
+      mal.push(['', { v: 'Yüklenici kârı ve genel gider oranı (%) →', s: 'w' }, '', '', { v: C2.kar, s: 'i' }].concat(ort ? [{ f: `SUMPRODUCT(F${r0}:F${rN},K${r0}:K${rN})*E${rK}/100`, v: C2.karT, s: 'n' }, '', { f: `SUMPRODUCT(H${r0}:H${rN},K${r0}:K${rN})*E${rK}/100`, v: C2.karT, s: 'n' }] : [{ f: `F${rT}*E${rK}/100`, v: C2.karT, s: 'n' }]));
+      mal.push(['', { v: 'Yaklaşık maliyet (KDV hariç)', s: 'b' }, '', '', '', { f: `F${rT}+F${rK}`, v: C2.genel, s: 'bt' }].concat(ort ? ['', { f: `H${rT}+H${rK}`, v: C2.genelP, s: 'bt' }] : []));
+      if (ort) mal.push(['', 'Bunun işçiliği, yaklaşık', '', '', '', { f: `IF(F${rT}=0,0,F${rG}*SUMPRODUCT(F${r0}:F${rN},J${r0}:J${rN})/100/F${rT})`, v: C2.toplam ? C2.genel * C2.rows.reduce((t, r) => t + r.tutar * (r.iscPay !== null && r.tutar ? Math.round(r.iscPay * 1000) / 1000 : 0), 0) / C2.toplam : 0, s: 'n' }]);
       mal.filterEnd = rN;
       acikla(mal, nc, [
         `Yeşil hücreler (birim fiyat ve kâr oranı) doldurulabilir. Tutar = miktar × birim fiyat; toplam, kâr ve pursantaj formüllüdür ve fiyatı değiştirdiğiniz anda kendiliğinden yeniden hesaplanır.`,
-        `Miktarlar bu dosyanın öteki sayfalarındaki metrajlardan gelir. ${ort ? `Fiyatlar ${FT().KAYNAK} ortalamalarıdır; KDV hariçtir, %25 yüklenici kârı ve genel gider içindedir. Kendi teklif fiyatınızı yazdığınız satırda "Kâr eklensin mi" sütununa 1 yazarsanız kâr oranı yalnız o satıra eklenir.` : 'Birim fiyatları kendi teklif fiyatlarınızdan alın.'}`,
+        `Miktarlar bu dosyanın öteki sayfalarındaki metrajlardan gelir. ${ort ? `Poz fiyatları ${FT().KAYNAK} ortalamalarıdır. Beklenen piyasa fiyatı, poz fiyatının işin türüne göre bir katsayıyla çarpılmasıdır; katsayılar "Piyasa katsayıları" sayfasındadır, orada değiştirince piyasa sütunları kendiliğinden yenilenir. İki fiyat da KDV hariçtir, %25 yüklenici kârı ve genel gider içindedir. Pursantaj poz tutarındandır. Kendi teklif fiyatınızı yazdığınız satırda "Kâr eklensin mi" sütununa 1 yazarsanız kâr oranı yalnız o satıra eklenir.` : 'Birim fiyatları kendi teklif fiyatlarınızdan alın.'}`,
         `Pursantaj % = o kalemin tutarı / toplam tutar × 100; hakediş ve iş programında kalemin işteki payını gösterir.`,
-        ort ? `İşçilik payı, Bakanlığın 2026 birim fiyat analizlerindeki işçilik satırlarının malzeme ve işçilik toplamına oranıdır. Pencere fiyatı ölçüsüne göre değişir: küçük pencerede m² başına düşen profil çoktur; 1,20 × 1,40 m pencere m² başına 13 kg PVC doğrama ve 0,75 m² çift camdır. İç kapı fiyatı m² başına 0,85 m² kanat ve 1,05 m² kasa kabulüyledir. Cam cephe, camlı giriş kapısı, çelik kapı ve metal kapı ayrı fiyatlanır; kilogramları kabuldür.` : `Yüklenici kârı ve genel gider oranı resmi yaklaşık maliyet hesabında genelde %25 alınır; oranı yeşil hücreden değiştirebilirsiniz. Sonuç KDV hariçtir.`,
+        ort ? `İşçilik payı, Bakanlığın 2026 birim fiyat analizlerindeki işçilik satırlarının malzeme ve işçilik toplamına oranıdır. Pencere fiyatı ölçüsüne göre değişir: küçük pencerede m² başına düşen profil çoktur; 1,20 × 1,40 m pencere m² başına 13 kg PVC doğrama ve 0,75 m² çift camdır. İç kapı fiyatı m² başına 0,85 m² kanat ve 1,05 m² kasa kabulüyledir. Kapının cinsi iki yanındaki yerlerden anlaşılır: evin girişi çelik, balkona ve terasa açılan camlı PVC, iki oda arasındaki geniş kapı çift kanatlı iç kapıdır. Cam cephe, camlı giriş kapısı, çelik kapı ve metal kapı ayrı fiyatlanır; kilogramları kabuldür.` : `Yüklenici kârı ve genel gider oranı resmi yaklaşık maliyet hesabında genelde %25 alınır; oranı yeşil hücreden değiştirebilirsiniz. Sonuç KDV hariçtir.`,
         ort ? `Aynı iş iki yerden çıkıyorsa (ör. oda kalemleri ve mahal listesi) yalnız birine fiyat verilir; öbür satır "ayrı fiyat verilmedi" yazar.` : ''
       ]);
     }
+    const katS = []; if (C2.ort && C2.rows.length) { const G = katsayiGrup(C2), o = piyasaKatsayi(); if (G.length) {
+      katS.push([{ v: 'İş', s: 'h' }, { v: 'Katsayı', s: 'h' }, { v: 'Aralık', s: 'h' }, { v: 'Dayanağı (KDV hariç)', s: 'h' }]); G.forEach(g => katS.push([g.ad + (g.tahmin ? ' (tahmin)' : ''), { v: o[g.k] > 0 ? o[g.k] : g.kat, s: 'i' }, g.aralik, { v: g.not, s: 'w' }]));
+      acikla(katS, 4, ['Beklenen piyasa fiyatı = poz fiyatı × katsayı. Yeşil hücredeki katsayıyı değiştirince Yaklaşık maliyet sayfasındaki piyasa sütunları yenilenir. Takribi bütçede taşıyıcı sistem ve çatı satırları dosyanın indirildiği andaki katsayılarladır.', 'Katsayılar Kasım ve Aralık 2026\'da yayımlanmış firma ve taşeron fiyatlarından çıkarıldı. Malzemeli firma teklifinin kârı kendi içinde sayıldı; malzeme ve taşeron işçiliği ayrı bulunduysa toplamına %25 yüklenici kârı ve genel gider eklendi.', '"tahmin" yazanların kaynağı az ya da kaynakları birbirini tutmuyor. Listede olmayan işte güvenilir piyasa fiyatı bulunamadı, orada poz fiyatı kullanıldı.', 'Bir ay sonra indirilen dosyada piyasa fiyatlarına TÜİK bina inşaatı maliyet endeksinin artışı da eklenir.']); } }
     // teklif: iç hesap ayrı sayfada (genel gider, kâr, KDV yeşil hücre), müşteriye giden sayfa ondan formülle dolar
     const tekH = [], tekS = [], TV = teklifVeri(C2); if (TV) {
-      const y = v => Math.round(v * 100) / 100, r0 = 2, rN = r0 + C2.rows.length - 1, MS = "'Yaklaşık maliyet'!", al = c => `${MS}$${c}$${r0}:$${c}$${rN}`, F = al('F'), I = al('I'), K = al('K'), var_ = TEKLIF_GRUP.filter(g => C2.rows.some(r => r.tutar > 0 && teklifGrup(r) === g)), { gg, kr, kdv: kd, ek: EK } = TV.T, kt1 = 1 + (gg + kr) / 100;
+      const y = v => Math.round(v * 100) / 100, r0 = 2, rN = r0 + C2.rows.length - 1, MS = "'Yaklaşık maliyet'!", al = c => `${MS}$${c}$${r0}:$${c}$${rN}`, F = al('F'), I = al('K'), K = al('M'), var_ = TEKLIF_GRUP.filter(g => C2.rows.some(r => r.tutar > 0 && teklifGrup(r) === g)), { gg, kr, kdv: kd, ek: EK } = TV.T, kt1 = 1 + (gg + kr) / 100;
       const hs = L => L.map(v => ({ v, s: 'h' })); tekH.push([{ v: 'Teklif hesabı (müşteriye vermeyin)', s: 'b' }], []);
       [['Firmanızın adı', TV.T.firma], ['Müşterinin adı', TV.T.musteri], ['İşin adı', TV.T.is], ['Teklif tarihi', TV.T.tarih], ['Geçerlilik süresi (gün)', TV.T.gun], ['Genel gider (%)', gg], ['Kâr (%)', kr], ['KDV (%)', kd]].forEach(([ad, v]) => tekH.push([ad, { v, s: 'i' }])); tekH.push([]); // 3..10
       tekH.push(hs(['İş grubu', 'Listedeki tutar (TL)', 'Kârsız maliyet (TL)', 'Genel gider (TL)', 'Kâr (TL)', 'Teklif tutarı (TL)'])); const g0 = tekH.length + 1;
@@ -2976,15 +3006,15 @@
       const H = "'Teklif hesabı'!", met = (c, v) => ({ f: `IF(${H}${c}="","",${H}${c})`, v: v || '' }), top = T(5); tekS.push(['', { v: 'TEKLİF', s: 'b' }], []); [['Firma', 'B3', TV.T.firma], ['Müşteri', 'B4', TV.T.musteri], ['İşin adı', 'B5', TV.T.is], ['Tarih', 'B6', TV.T.tarih]].forEach(([ad, c, v]) => tekS.push(['', { v: ad, s: 'b' }, met(c, v)])); tekS.push([], hs(['No', 'Yapılacak iş', 'Tutar (TL, KDV hariç)'])); const t0 = tekS.length + 1;
       var_.forEach((g, i) => tekS.push([{ v: String(i + 1) }, { f: `${H}A${g0 + i}`, v: g }, { f: `${H}F${g0 + i}`, v: tekH[g0 + i - 1][5].v, s: 'n' }])); for (let R = e0; R <= e1; R++) { const q = EK[R - e0], n = var_.length + R - e0 + 1; tekS.push([{ f: `IF(${H}A${R}="","",${n})`, v: q ? n : '' }, met('A' + R, q ? q.ad : ''), { f: `${H}F${R}`, v: q ? q.tutar * kt1 : 0, s: 'nz' }]); } const t1 = tekS.length, rA = t1 + 1;
       tekS.push(['', { v: 'Ara toplam', s: 'b' }, { f: `SUM(C${t0}:C${t1})`, v: T(5), s: 'bt' }], ['', { f: `"KDV (%"&${H}B10&")"`, v: `KDV (%${kd})` }, { f: `C${rA}*${H}B10/100`, v: top * kd / 100, s: 'n' }], ['', { v: 'Genel toplam (KDV dahil)', s: 'b' }, { f: `C${rA}+C${rA + 1}`, v: top * (1 + kd / 100), s: 'bt' }], []);
-      tekS.push(['', { v: 'Kapsam ve notlar', s: 'b' }], ['', { v: 'Miktarlar projeden ölçülmüştür; proje değişirse tutar yeniden hesaplanır.', s: 'w', span: 2 }], ['', { f: `"Bu teklif "&${H}B7&" gün geçerlidir."`, v: `Bu teklif ${TV.T.gun} gün geçerlidir.` }]); teklifHaric(tekS, TV.haric);
+      tekS.push(['', { v: 'Kapsam ve notlar', s: 'b' }], ['', { v: 'Miktarlar projeden ölçülmüştür; proje değişirse tutar yeniden hesaplanır.', s: 'w', span: 2 }], ['', { f: `"Bu teklif "&${H}B7&" gün geçerlidir."`, v: `Bu teklif ${TV.T.gun} gün geçerlidir.` }]); teklifHaric(tekS, TV.haric); teklifUyari(tekS);
       tekS.push([], [], ['', { v: 'Teklifi veren (kaşe, imza)', s: 'b' }, { v: 'Onaylayan (kaşe, imza)', s: 'b' }]);
     }
     // takribi bütçe: yüzdeler ve birimler yeşil hücre, hepsi formüllü
-    const but = []; { const B = C2.rows.length || S.res ? butceCalc(C2) : null;
+    const but = []; { const B = C2.rows.length || S.res ? butceCalc(C2) : null, BP = B && B.yontem !== 'alan' ? butceCalc(C2, true) : null;
       if (B && B.yontem !== 'alan') {
         const sat = [], ekle = r => { but.push(r); return but.length; }, malVar = C2.rows.length > 0, nM = C2.rows.length + 1;
-        ekle([{ v: 'Gider', s: 'h' }, { v: 'Oran ya da birim', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Tutar (TL)', s: 'h' }]);
-        const rA = ekle(['Toplam inşaat alanı', { v: Math.round(B.alan * 100) / 100, s: 'i' }, 'm²', '', '']), taban = Math.round(B.g.taban * 100) / 100, bet = Math.round(B.g.beton * 100) / 100; let ilk = 0, son = 0; const pay = [];
+        ekle([{ v: 'Gider', s: 'h' }, { v: 'Oran ya da birim', s: 'h' }, { v: 'Birim', s: 'h' }, { v: 'Miktar', s: 'h' }, { v: 'Poz fiyatıyla (TL)', s: 'h' }, { v: 'Beklenen piyasa (TL)', s: 'h' }]);
+        const rA = ekle(['Toplam inşaat alanı', { v: Math.round(B.alan * 100) / 100, s: 'i' }, 'm²', '', '']), taban = Math.round(B.g.taban * 100) / 100, bet = Math.round(B.g.beton * 100) / 100; let ilk = 0, son = 0; const pay = [], ilkR = but.length + 1;
         for (const q of B.satir) { const R = but.length + 1;
           if (q.k === 'statik') { ekle([{ v: q.ad, s: 'w' }, { v: Math.round(B.g.tas.beton * 100) / 100, s: 'n' }, 'm³ beton', '', { v: Math.round(q.tutar * 100) / 100, s: 'n' }]); son = R; }
           else if (q.k === 'temel') { ekle([{ v: q.ad, s: 'w' }, { v: q.deger, s: 'i' }, q.birim, { v: taban, s: 'i' }, { f: `B${R}*D${R}*${Math.round(q.bf)}`, v: q.deger * taban * Math.round(q.bf), s: 'n' }]); son = R; }
@@ -2997,15 +3027,18 @@
         const v1 = but.slice(ilk - 1, son).reduce((t, r) => t + (r[4].v || 0), 0), top = pay.reduce((t, q) => t + q[1].deger, 0), T = v1 / (1 - Math.min(85, top) / 100);
         if (pay.length) { const p0 = pay[0][0], p1 = pay[pay.length - 1][0]; for (const [R, q] of pay) but[R - 1][4] = { f: `SUM(E$${ilk}:E$${son})/(1-MIN(85,SUM(B$${p0}:B$${p1}))/100)*B${R}/100`, v: T * q.deger / 100, s: 'n' }; }
         for (const q of sat) { const R = but.length + 1, bf = Math.round(q.tutar / q.deger); ekle([q.ad, { v: q.deger, s: 'i' }, 'adet', { v: bf, s: 'i' }, { f: `B${R}*D${R}`, v: q.deger * bf, s: 'n' }]); }
-        const rS = but.length, bina = but.slice(ilk - 1, rS).reduce((t, r) => t + (r[4].v || 0), 0), rB = ekle([{ v: 'Binanın yapımı (KDV hariç)', s: 'b' }, '', '', '', { f: `SUM(E${ilk}:E${rS})`, v: bina, s: 'bt' }]);
-        ekle([{ v: 'm² başına, yalnız yapım (KDV hariç)', s: 'b' }, '', 'TL/m²', '', { f: `IF(B${rA}=0,0,E${rB}/B${rA})`, v: B.alan ? bina / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }]);
-        [['Bunun malzemesi, yaklaşık', B.malzeme], ['Bunun işçiliği, yaklaşık', B.iscilik], ['Bunun yüklenici kârı ve genel gideri', B.yuklenici]].forEach(([ad, v]) => { const R = but.length + 1, o = Math.round(1000 * v / B.bina) / 10; ekle([ad, { v: o, s: 'i' }, '%', '', { f: `E${rB}*B${R}/100`, v: bina * o / 100, s: 'n' }]); });
-        const e0 = but.length + 1; for (const q of B.ek) { const R = but.length + 1; ekle([{ v: q.ad, s: 'w' }, { v: q.deger, s: 'i' }, '%', '', { f: `E$${rB}*B${R}/100`, v: bina * q.deger / 100, s: 'n' }]); } const e1 = but.length, ekT = B.ek.reduce((t, q) => t + bina * q.deger / 100, 0);
-        const rV = ekle(['KDV', { v: B.kdvOran, s: 'i' }, '%', '', { f: `(E${rB}+SUM(E${e0}:E${e1}))*B${e1 + 1}/100`, v: (bina + ekT) * B.kdvOran / 100, s: 'n' }]), gen = (bina + ekT) * (1 + B.kdvOran / 100), rT = ekle([{ v: 'Takribi toplam (arsa hariç, KDV dahil)', s: 'b' }, '', '', '', { f: `E${rB}+SUM(E${e0}:E${rV})`, v: gen, s: 'bt' }]);
-        ekle(['m² başına, bütün giderlerle (KDV dahil)', '', 'TL/m²', '', { f: `IF(B${rA}=0,0,E${rT}/B${rA})`, v: B.alan ? gen / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }]);
-        acikla(but, 5, [
+        // piyasa sütunu: ölçülen işler fiyat sayfasından, taşıyıcı ve çatı poz tutarının piyasa oranıyla, öbürleri poz sütunuyla aynı
+        { const sira = B.satir.filter(q => q.k !== 'asansor').concat(sat); sira.forEach((q, i) => { const R = ilkR + i, e = but[R - 1][4], z = BP.satir.find(x => x.k === q.k), o = z && q.tutar > 0 ? z.tutar / q.tutar : 1; but[R - 1][5] = q.k === 'cizim' ? { f: `'Yaklaşık maliyet'!H${nM + 4}`, v: C2.genelP, s: 'n' } : Math.abs(o - 1) < 1e-6 ? { f: `E${R}`, v: e.v, s: 'n' } : { f: `E${R}*${Math.round(o * 1e4) / 1e4}`, v: e.v * Math.round(o * 1e4) / 1e4, s: 'n' }; }); }
+        const rS = but.length, binaP = but.slice(ilk - 1, rS).reduce((t, r) => t + (r[5] && r[5].v || 0), 0), bina = but.slice(ilk - 1, rS).reduce((t, r) => t + (r[4].v || 0), 0), rB = ekle([{ v: 'Binanın yapımı (KDV hariç)', s: 'b' }, '', '', '', { f: `SUM(E${ilk}:E${rS})`, v: bina, s: 'bt' }, { f: `SUM(F${ilk}:F${rS})`, v: binaP, s: 'bt' }]);
+        ekle([{ v: 'm² başına, yalnız yapım (KDV hariç)', s: 'b' }, '', 'TL/m²', '', { f: `IF(B${rA}=0,0,E${rB}/B${rA})`, v: B.alan ? bina / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }, { f: `IF(B${rA}=0,0,F${rB}/B${rA})`, v: B.alan ? binaP / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }]);
+        [['Bunun malzemesi, yaklaşık', B.malzeme], ['Bunun işçiliği, yaklaşık', B.iscilik], ['Bunun yüklenici kârı ve genel gideri', B.yuklenici]].forEach(([ad, v]) => { const R = but.length + 1, o = Math.round(1000 * v / B.bina) / 10; ekle([ad, { v: o, s: 'i' }, '%', '', { f: `E${rB}*B${R}/100`, v: bina * o / 100, s: 'n' }, '']); });
+        const e0 = but.length + 1; for (const q of B.ek) { const R = but.length + 1; ekle([{ v: q.ad, s: 'w' }, { v: q.deger, s: 'i' }, '%', '', { f: `E$${rB}*B${R}/100`, v: bina * q.deger / 100, s: 'n' }, { f: `F$${rB}*B${R}/100`, v: binaP * q.deger / 100, s: 'n' }]); } const e1 = but.length, ekO = B.ek.reduce((t, q) => t + q.deger / 100, 0), ekT = bina * ekO, ekP = binaP * ekO;
+        const rV = ekle(['KDV', { v: B.kdvOran, s: 'i' }, '%', '', { f: `(E${rB}+SUM(E${e0}:E${e1}))*B${e1 + 1}/100`, v: (bina + ekT) * B.kdvOran / 100, s: 'n' }, { f: `(F${rB}+SUM(F${e0}:F${e1}))*B${e1 + 1}/100`, v: (binaP + ekP) * B.kdvOran / 100, s: 'n' }]), genP = (binaP + ekP) * (1 + B.kdvOran / 100), gen = (bina + ekT) * (1 + B.kdvOran / 100), rT = ekle([{ v: 'Takribi toplam (arsa hariç, KDV dahil)', s: 'b' }, '', '', '', { f: `E${rB}+SUM(E${e0}:E${rV})`, v: gen, s: 'bt' }, { f: `F${rB}+SUM(F${e0}:F${rV})`, v: genP, s: 'bt' }]);
+        ekle(['m² başına, bütün giderlerle (KDV dahil)', '', 'TL/m²', '', { f: `IF(B${rA}=0,0,E${rT}/B${rA})`, v: B.alan ? gen / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }, { f: `IF(B${rA}=0,0,F${rT}/B${rA})`, v: B.alan ? genP / (Math.round(B.alan * 100) / 100) : 0, s: 'n' }]);
+        acikla(but, 6, [
+          `"Poz fiyatıyla" sütunu Bakanlığın birim fiyatlarıyla, "Beklenen piyasa" sütunu bu fiyatların işin türüne göre katsayıyla çarpılmasıyla hesaplanır. Kazı, tesisat, elektrik, küçük işler ve asansör iki sütunda aynıdır.`,
           `Bu sayfa inşaata başlamadan önce fikir vermek içindir; teklif ya da resmî yaklaşık maliyet yerine geçmez. Arsa bedeli yoktur. Gerçek tutar bu değerin %15 altında ya da üstünde çıkabilir.`,
-          `Ölçülen işlerin tutarı Yaklaşık maliyet sayfasından gelir. Taşıyıcı sistem, çizimde statik proje yoksa m² başına 0,39 m³ beton, 37 kg demir ve 2,2 m² kalıp kabulüyle hesaplanır. Kalıp ve alçı levha asma tavan piyasa fiyatındandır; Bakanlığın bu iki işteki işçilik saati sahadakinin çok üstündedir. Bu iki fiyat TÜİK bina inşaatı maliyet endeksine bağlıdır (son yıllık artış %${fmt(FT().piyasaNot.yillik)}) ve her ay kendiliğinden artar; bugün Aralık 2026 fiyatının ${fmt(FT().piyasaNot.kat)} katıdır.`,
+          `Ölçülen işlerin tutarı Yaklaşık maliyet sayfasından gelir. Taşıyıcı sistem, çizimde statik proje yoksa m² başına 0,39 m³ beton, 37 kg demir ve 2,2 m² kalıp kabulüyle hesaplanır. Piyasa fiyatları TÜİK bina inşaatı maliyet endeksine bağlıdır (son yıllık artış %${fmt(FT().piyasaNot.yillik)}) ve her ay kendiliğinden artar; bugün Aralık 2026 fiyatının ${fmt(FT().piyasaNot.kat)} katıdır.`,
           `Kazı, tesisat, elektrik ve küçük işler = inşaat alanı × Bakanlığın m² maliyeti × pay; paylar imalat yüzdeleri cetvelindendir. Ölçülen işler pahalı çıkınca bunlar büyümez. Asansör fiyatı Bakanlığın Ocak 2026 listesindeki 630 kg'lık asansörden alındı (35.710.11xx). %25 yüklenici kârı bu fiyatın içindedir; teklif aldıysanız kendi fiyatınızı yazın.`,
           `Yapı denetim oranı 4708 sayılı Yapı Denetimi Hakkında Kanunun 5. maddesindendir; 200 m²'yi geçmeyen iki katlı müstakil yapılarda yoktur (madde 1). KDV genel oran %20'dir.`,
           `Proje, ruhsat, bağlantı ve beklenmeyen gider payları yaygın kabullerdir; yeşil hücreleri teklif aldıkça değiştirin, toplam kendiliğinden yenilenir.`,
@@ -3222,13 +3255,13 @@
       `Kalıp ve beton kalıp planındaki etiketlerden, donatı demir etiketlerinden, duvar örgüsü çift duvar çizgilerinden, dış cephe oda sınırlarından, doğrama kapı ve pencere etiketlerinden, mahal listesi odalardaki kaplama tipi yazılarından hesaplandı. Her birinin ayrıntısı ve kabulleri kendi sayfasındadır.`,
       `Aynı imalat birden çok yoldan çıkabilir: örneğin duvar sıvası oda oda (iç yüzden), duvar örgüsü ise duvar çizgilerinden (eksenden) hesaplanır. Bu ikisi farklı imalatlardır, birbirine eklenmez.`
     ]);
-    return { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, ekSay, hazirSay, malzS, sarfS, demS, kesS, guvenS, kesS2, yasS, tekH, tekS, cetvel, elle, blok, mal, but };
+    return { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, ekSay, hazirSay, malzS, sarfS, demS, kesS, guvenS, kesS2, yasS, tekH, tekS, cetvel, elle, blok, mal, but, katS };
   }
   const num = (v, d) => v === undefined ? '' : { v, s: d ? 'd' : 'n' };
 
   $('#excelBtn').addEventListener('click', () => {
     if (!S.res) return;
-    const { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, ekSay, hazirSay, malzS, sarfS, demS, kesS, guvenS, kesS2, yasS, tekH, tekS, cetvel, elle, blok, mal, but } = exportRows();
+    const { odaRows, tot, info, kontrol, danisS, tesisat, kalip, donati, duvar, kapanis, cephe, cati, dograma, mahal, ekSay, hazirSay, malzS, sarfS, demS, kesS, guvenS, kesS2, yasS, tekH, tekS, cetvel, elle, blok, mal, but, katS } = exportRows();
     const merdKol = []; if (S.merdKol) { const M = S.merdKol, N = v => ({ v: +v.toFixed(3), s: 'n' });
       if (M.merdiven.length) { merdKol.push(['Merdiven', 'Yeri', 'Basamak', 'Genişlik (m)', 'Rıht (cm)', 'Basamak (mtül)', 'Kaplama (m²)', '']); M.merdiven.forEach(m => merdKol.push([m.kat + (m.adet > 1 ? ` (×${m.adet})` : ''), m.oda || 'dışarıda', m.basamak, N(m.en), N(m.riht * 100), N(m.mtul), N(m.kaplama), ''])); const a = 2, b = merdKol.length; merdKol.push([{ v: 'Hepsi', s: 'b' }, '', '', '', '', { f: `SUM(F${a}:F${b})`, v: M.merdiven.reduce((q, m) => q + m.mtul, 0), s: 'n' }, { f: `SUM(G${a}:G${b})`, v: M.merdiven.reduce((q, m) => q + m.kaplama, 0), s: 'n' }, '']); merdKol.push([]); }
       if (M.kolon.length) { merdKol.push([{ v: 'Kolon ve perde', s: 'h' }, { v: 'Adet', s: 'h' }, { v: 'Kesit alanı (m²)', s: 'h' }, { v: 'Kat yüksekliği (m)', s: 'h' }, { v: 'Beton (m³)', s: 'h' }, { v: 'Kalıp (m²)', s: 'h' }, { v: 'Kesitler (cm)', s: 'h' }, '']); const a = merdKol.length + 1; M.kolon.forEach(k => merdKol.push([k.kat + (k.adet > 1 ? ` (×${k.adet})` : ''), k.n, N(k.alan), N(k.H), N(k.beton), N(k.kalip), k.kesit.map(q => `${q.ad} ×${q.n}`).join(', '), ''])); const b = merdKol.length; merdKol.push([{ v: 'Hepsi', s: 'b' }, M.kolon.reduce((q, k) => q + k.n, 0), '', '', { f: `SUM(E${a}:E${b})`, v: M.kolon.reduce((q, k) => q + k.beton, 0), s: 'n' }, { f: `SUM(F${a}:F${b})`, v: M.kolon.reduce((q, k) => q + k.kalip, 0), s: 'n' }, '', '']); }
@@ -3257,8 +3290,9 @@
       ...(blok.length ? [{ name: 'Blok sayımı', cols: [36, 8, 30, 60], rows: blok, freeze: 1, filter: 1, filterEnd: blok.filterEnd, titles: 1, fit: true }] : []),
       ...(yasS.length ? [{ name: 'Mevzuata uygunluk', cols: [44, 26, 13, 8, 28, 70, 44], rows: yasS, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       ...(tekS.length ? [{ name: 'Teklif', cols: [6, 62, 28], rows: tekS, fit: true }, { name: 'Teklif hesabı', cols: [44, 22, 20, 18, 18, 20], rows: tekH, landscape: true, fit: true }] : []),
-      ...(but.length ? [{ name: 'Takribi bütçe', cols: [52, 16, 10, 14, 20], rows: but, titles: 1, fit: true }] : []),
-      ...(mal.length ? [{ name: 'Yaklaşık maliyet', cols: mal[0].length > 7 ? [16, 50, 14, 8, 16, 18, 12, 10, 14, 60, 30] : [14, 50, 14, 8, 16, 18, 12], rows: mal, freeze: 1, filter: 1, filterEnd: mal.filterEnd, titles: 1, landscape: true, fit: true }] : []),
+      ...(but.length ? [{ name: 'Takribi bütçe', cols: [52, 16, 10, 14, 20, 20], rows: but, titles: 1, fit: true }] : []),
+      ...(mal.length ? [{ name: 'Yaklaşık maliyet', cols: mal[0].length > 7 ? [16, 50, 14, 8, 16, 18, 18, 18, 12, 10, 14, 60, 30] : [14, 50, 14, 8, 16, 18, 12], rows: mal, freeze: 1, filter: 1, filterEnd: mal.filterEnd, titles: 1, landscape: true, fit: true }] : []),
+      ...(katS.length ? [{ name: 'Piyasa katsayıları', cols: [40, 12, 14, 80], rows: katS, freeze: 1, titles: 1, fit: true }] : []),
       ...(demS.length ? [{ name: 'Demir siparişi', cols: [10, 14, 10, 14, 18, 14, 10, 20], rows: demS, freeze: 1, titles: 1, fit: true }, { name: 'Demir kesim planı', cols: [10, 14, 70, 12], rows: kesS, freeze: 1, filter: 1, titles: 1, fit: true }] : []),
       ...(kesS2.length ? [{ name: 'Keşif karşılaştırma', cols: [58, 14, 14, 14, 11, 9, 34], rows: kesS2, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
       ...(malzS.length ? [{ name: 'Malzeme listesi', cols: [24, 38, 14, 9, 18, 12, 14, 16, 12, 10], rows: malzS, freeze: 1, titles: 1, landscape: true, fit: true }, { name: 'Malzeme sarfiyatı', cols: [40, 32, 36, 14, 10, 13, 14, 14, 14], rows: sarfS, freeze: 1, titles: 1, landscape: true, fit: true }] : []),
