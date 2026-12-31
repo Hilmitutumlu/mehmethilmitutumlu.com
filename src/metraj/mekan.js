@@ -1095,7 +1095,7 @@
     let n = Y.norm(String(ad || '')); if (kod) n = n.replace(Y.norm(String(kod)), ''); n = n.replace(/[^A-Z0-9. ]/g, ' ').replace(/MAKIN[AE] ?DAIRESIZ/, ' ').replace(/\s+/g, ' ').trim(); // makine dairesiz asansör kuyunun kendisidir, makine dairesi değil
     if (/ (BACASI|SAFTI)$/.test(n)) return 'saft'; // kazan dairesi bacası bacadır, kazan dairesi değil
     if (!n || /HOL|ODA|DAIRE|MAKINE|KORIDOR|ONU|MERDIVEN|SAHANLIK/.test(n)) return null;
-    if (/^(ENGELLI |HASTA |YUK |SEDYE |SERVIS )?(ASANSOR|ASN\.?|LIFT)( KUYUSU| BOSLUGU| KABINI)?( ?\d{1,2})?$/.test(n)) return 'asansor';
+    if (/^(ENGELLI |HASTA |YUK |SEDYE |SERVIS )?(ASANSORU?|ASN\.?|LIFT)( KUYUSU| BOSLUGU| KABINI)?( ?\d{1,2})?$/.test(n)) return 'asansor';
     if (/^(HAVA|HAVALANDIRMA|AYDINLIK|GALERI|ISIK) ?(BOSLUGU|BOS\.?|BOSL\.?|B\.?)?( ?\d{1,2})?$|^H\.? ?B\.?( ?\d{1,2})?$|^AYDINLIK$|^ISIKLIK$/.test(n)) return 'havabosluk';
     if (/(^| )(SAFT|SAFTI|BACA|BACASI)( ?\d{1,2})?$/.test(n)) return 'saft';
     return null;
