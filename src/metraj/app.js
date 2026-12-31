@@ -770,7 +770,7 @@
     yap: o => { duzIz(); const D = S.duzelt, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
       if (o.tur === 'duvar') { const L = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y), kx = -(o.b.y - o.a.y) / L * o.t / 2, ky = (o.b.x - o.a.x) / L * o.t / 2, k = p => ({ x: p.x - kx, y: p.y - ky }); S.manual.push({ id, tip: 'duvar', ad: `${dilde('Duvar')} ${elleDuvar().length + 1}`, pts: [k(o.a), k(o.b)], t: o.t, yan: 1, kapali: false, mat: '', dus: false, yuz: true }); }
       else if (o.tur === 'acik') D.acik.push({ id, kapi: o.kapi, w: o.w, h: o.h, sill: o.sill, mid: o.mid, ux: o.ux, uy: o.uy, t: o.t, odalar: o.odalar, ic: o.ic || undefined, plan: o.plan }); else if (o.tur === 'acSil') { const i = o.id ? D.acik.findIndex(q => q.id === o.id) : -1; if (i >= 0) D.acik.splice(i, 1); else D.acikSil.push({ kapi: o.kapi, x: o.x, y: o.y, plan: o.plan }); }
-      else if (o.tur === 'elleSil') S.manual = S.manual.filter(m => m.id !== o.id); else if (o.tur === 'duvarSil') D.duvarSil.push({ a: o.a, b: o.b, t: o.t, plan: o.plan }); duvarDegisti(); }
+      else if (o.tur === 'elleSil') S.manual = S.manual.filter(m => m.id !== o.id); else if (o.tur === 'duvarSil') D.duvarSil.push({ a: o.a, b: o.b, t: o.t, plan: o.plan, kapak: o.kapak || undefined }); duvarDegisti(); }
   };
   function duvarDegisti() { save(); recompute(); renderManual(); renderManualOnPlan(); applyView(); if (GEZ.acik) gezKur(false); }
 
@@ -868,7 +868,7 @@
     const kontrol = duz(kontrolSatir()).concat(duz(katSatir())), K = kapanisKat(), gz = GEZ.acik && GEZ.dosya === S.fileName && GEZ.acik.bulgu ? GEZ.acik.bulgu() : null;
     return {
       surum: VER.replace('?v=', ''), maliyet: para2,
-      ozet: { tur: S.tur ? S.tur.ad : '', mod: m.mode, oda: m.rooms.length, kat: (m.plans || []).length, kapi: (m.doors || []).length, pencere: (m.windows || []).length, hata: kontrol.filter(q => q.k).length, uyumsuz: m.rooms.filter(r => r.drawnArea > 0 && r.areaVerdict !== 'eksen' && Math.abs(r.area - r.drawnArea) > 0.03 * r.drawnArea).length },
+      ozet: { tur: S.tur ? S.tur.ad : '', mod: m.mode, oda: m.rooms.length, kat: (m.plans || []).length, kapi: (m.doors || []).length, pencere: (m.windows || []).length, hata: kontrol.filter(q => q.k).length, uyumsuz: m.rooms.filter(r => r.drawnArea > 0 && r.areaVerdict !== 'eksen' && Math.abs(r.area - (r.nisPay || 0) - r.drawnArea) > 0.03 * r.drawnArea).length },
       kontrol, kapanis: K ? kapanisNotlar(K) : [], gezinti: gz, uyari: m.warnings || [], birim: S.unit, katlar: (m.plans || []).map(p => ({ ad: p.name, kot: p.kot, H: p.H, nereden: p.Hsrc, oda: p.rooms.length })),
       odalar: m.rooms.slice(0, 3000).map(r => ({ ad: r.autoName, kat: kat.get(r.plan) || '', alan: y2(r.area), yazi: r.drawnArea || undefined, cevre: y2(r.perim), not: r.note || undefined, tahmin: r.tahmin ? r.tahmin.tur : undefined })),
       danisman: S.danis ? S.danis.bulgu.slice(0, 60).map(b => ({ id: b.id, onem: b.onem, metin: b.metin })) : undefined, roller: S.roles, ayar: workState(), dil: window.MetrajDil ? window.MetrajDil.dil : 'tr', ulke: S.ulke, ulkeOkuma: S.ulkeBilgi || undefined, tarih: new Date().toISOString() };
