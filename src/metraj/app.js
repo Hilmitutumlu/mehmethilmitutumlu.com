@@ -14,6 +14,7 @@
   const kAd = s => KATON && S && !yurtici(S.ulke) && typeof s === 'string' ? s.replace(KATON, '$1') : s, yurtici = k => !k || k === 'tr';
   const escH = s => escA(kAd(String(s ?? '')));
   // oda sayısı: şaft, asansör, hava boşluğu ve eni 85 cm'den dar yer oda değildir
+  const tabanA = r => r.altVar ? 0 : r.area || 0; // iki kat yüksek salonun döşemesi altta bir kez sayılır
   const boslukMi = r => !!(r.bosluk || r.boslukTur) || /^(saft|havabosluk|asansor)$/.test((r.tahmin || {}).tur || ''), odaMi = r => !r.dar && !boslukMi(r);
   const odaSayim = L => { const b = L.filter(boslukMi).length, d = L.filter(r => r.dar).length; return `${L.filter(odaMi).length} oda${b ? ` · ${b} şaft ve boşluk` : ''}${d ? ` · ${d} dar yer` : ''}`; };
   const odaSayisi = pl => { const K = new Set(pl.rooms); return S.model.rooms.filter(r => K.has(r.key) && odaMi(r)).length; };
@@ -1964,7 +1965,7 @@
     const box = $('#odalar');
     const roomOpts = res.rooms.map(r => ({ key: r.key, name: r.name }));
     const inc = res.rooms.filter(r => !r.off);
-    const totA = inc.reduce((s, r) => s + r.area, 0);
+    const totA = inc.reduce((s, r) => s + tabanA(r), 0);
     const nDoubt = kontrolSay(res);
     $('#odaOzet').textContent = res.rooms.length ? `· ${odaSayim(inc)} · ${fmt(totA)} m² taban${nDoubt ? ` · ${nDoubt} kontrol notu` : ''}` : '';
     if (!res.rooms.length) {
@@ -2389,7 +2390,7 @@
         const net = r.rows.find(x => /^(Duvar sıvası|Dış sıva)/.test(x.kalem));
         h += `<tr><td>${escH(r.name)}</td>${cell(r.area)}${cell(r.perim)}<td class="note">${escH(r.planName ? r.planName + ' · ' : '')}taban alanı ve çevre · duvar sıvası ${fmt(net ? net.m2 : undefined)} m² · duvar yük. ${fmt(r.h)} m</td></tr>`;
       });
-      h += `<tr class="total"><td>Toplam taban alanı</td>${cell(inc.reduce((s, r) => s + r.area, 0))}${cell(inc.reduce((s, r) => s + r.perim, 0))}<td class="note">çevre toplamı mtül sütununda</td></tr>`;
+      h += `<tr class="total"><td>Toplam taban alanı</td>${cell(inc.reduce((s, r) => s + tabanA(r), 0))}${cell(inc.reduce((s, r) => s + r.perim, 0))}<td class="note">çevre toplamı mtül sütununda</td></tr>`;
     }
     const odaT = res.totals.filter(t => t.group === 'oda');
     const katT = res.totals.filter(t => t.group !== 'oda');
@@ -2403,7 +2404,7 @@
           const rs = inc.filter(r => r.plan === pl.id);
           if (!rs.length) return;
           const sum = k => rs.reduce((s2, r) => { const x = r.rows.find(q => q.kalem.startsWith(k)); return s2 + (x ? ((k === 'Süpürgelik' ? x.mtul : (x.m2 || x.mtul)) || 0) : 0); }, 0);
-          h += `<tr><td>${escH(pl.name)}</td>${cell(rs.reduce((s2, r) => s2 + r.area, 0))}${cell(sum('Süpürgelik'))}<td class="note">${rs.length} oda · zemin m² · süpürgelik mtül · duvar sıvası ${fmt(sum('Duvar sıvası'))} m² · boya ${fmt(sum('Duvar boyası'))} m² · seramik ${fmt(sum('Duvar seramiği'))} m²</td></tr>`;
+          h += `<tr><td>${escH(pl.name)}</td>${cell(rs.reduce((s2, r) => s2 + tabanA(r), 0))}${cell(sum('Süpürgelik'))}<td class="note">${rs.length} oda · zemin m² · süpürgelik mtül · duvar sıvası ${fmt(sum('Duvar sıvası'))} m² · boya ${fmt(sum('Duvar boyası'))} m² · seramik ${fmt(sum('Duvar seramiği'))} m²</td></tr>`;
         });
       }
     }
@@ -2517,7 +2518,7 @@
     const od = {}; res.rooms.forEach(r => { if (r.bosluk) return; (od[r.plan] = od[r.plan] || []).push(r); });
     let alan = 0, daire = 0, asn = 0; for (const p of pl) {
       const R = od[p.id] || []; if (!R.length) continue; const k = K && K.plans.find(q => q.id === (p.kopyaOf || p.id)), ic = R.reduce((a, r) => a + (r.area || 0), 0), a = k && k.gross > ic * 0.9 ? k.gross : ic * 1.18;
-      alan += a; daire += R.filter(r => /MUTFAK/.test(duzAd(r.name || r.autoName)) && !/OFIS|DOLAP/.test(duzAd(r.name || r.autoName))).length;
+      alan += Math.max(0, a - R.reduce((q, r) => q + (r.altVar ? r.area || 0 : 0), 0)); /* iki kat yüksek salonun üst katında döşeme yoktur */ daire += R.filter(r => /MUTFAK/.test(duzAd(r.name || r.autoName)) && !/OFIS|DOLAP/.test(duzAd(r.name || r.autoName))).length;
       const b = bl.get(p.blok || '') || { a: [], asn: 0 }; b.a.push(a); b.asn = Math.max(b.asn, res.rooms.filter(r => r.plan === p.id && (r.boslukTur === 'asansor' || r.bosluk === 'asansor' || (/ASANSOR/.test(duzAd(r.name || r.autoName)) && !/MAK(?!INE ?DAIRESIZ)|HOL/.test(duzAd(r.name || r.autoName)) && r.area < 14))).length); bl.set(p.blok || '', b);
     }
     let taban = 0, kat = 0; for (const b of bl.values()) { const x = Math.max(...b.a); taban += x; kat = Math.max(kat, b.a.filter(v => v >= 0.25 * x).length); asn += b.asn; }
@@ -2841,7 +2842,7 @@
     if (inc.length) {
       tot.push([{ v: 'Oda listesi', s: 'b' }]);
       inc.forEach(r => tot.push([r.name, r.area, r.perim, r.area * r.h, '', `${r.planName ? r.planName + ' · ' : ''}duvar yüksekliği ${fmt(r.h)} m`]));
-      tot.push([{ v: 'Toplam taban alanı', s: 'b' }, { v: inc.reduce((s, r) => s + r.area, 0), s: 'bt' }, { v: inc.reduce((s, r) => s + r.perim, 0), s: 'bt' }]);
+      tot.push([{ v: 'Toplam taban alanı', s: 'b' }, { v: inc.reduce((s, r) => s + tabanA(r), 0), s: 'bt' }, { v: inc.reduce((s, r) => s + r.perim, 0), s: 'bt' }]);
       tot.push([]);
     }
     const odaT = res.totals.filter(t => t.group === 'oda');
